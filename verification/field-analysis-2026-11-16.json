@@ -1,0 +1,32 @@
+{
+  "date": "2026-11-16",
+  "scope": "Offline KWP field analysis and ECU identification research; Android app/ECU commands/DTC catalog unchanged",
+  "python_tests": 10,
+  "python_test_failures": 0,
+  "report_regeneration_byte_identical": true,
+  "input_sha256": [
+    "2170aa1e54bb999fcee87eaf148d997b7f9baf2b087f2e5de2474bc027f5f767",
+    "ba678330545a25a0f3272d43bb40b0680f21c3347b51c743b70a124a9561f253"
+  ],
+  "accepted_frames": {
+    "carscanner": 66129,
+    "rexton": 8
+  },
+  "rejected_carscanner_length_mismatch": 4,
+  "car_scanner_request_context_unconfirmed": 1,
+  "native_non_vehicle_sessions_excluded": 5,
+  "byte_positions_mapped": 73,
+  "ecuid900052_is_installed_ecu_identity": false,
+  "exact_vehicle_ecu_identity_confirmed": false,
+  "historical_assistant_c2i_claim_used_as_hardware_proof": false,
+  "new_vehicle_commands": [],
+  "new_physical_calibration_data": false,
+  "app_artifact_unchanged": "v0.4.0",
+  "full_private_logs_or_conversations_published": false,
+  "output_sha256": {
+    "docs/research/kwp-fields-2026-11-16/carscanner-2170aa1e54bb.csv": "1acd177131fcfe138d44de62c9d6d249c10be0f784a719dc5ec665469b4d05f9",
+    "docs/research/kwp-fields-2026-11-16/carscanner-2170aa1e54bb.json": "ea1c3972f6aa089d7515463a4968b9230cc5c758a2b958ad6e3e365ea86f5b22",
+    "docs/research/kwp-fields-2026-11-16/rexton-ba678330545a.csv": "259c0901eda0a4b2a45699a433b8d4b84263b8876100e6c2a621eebdfda50ad7",
+    "docs/research/kwp-fields-2026-11-16/rexton-ba678330545a.json": "a3f10198c3a9a31d1d712811cc3b238d6daf455e5bc382e3a677766b287261d7"
+  }
+}
