@@ -1,0 +1,706 @@
+{
+  "schema_version": 1,
+  "purpose": "static interoperability research; not executable ECU profiles",
+  "research_date": "2026-11-16",
+  "runtime_enabled": false,
+  "source": {
+    "package": "com.ovz.carscanner.rustore",
+    "version_name": "2.2.42",
+    "version_code": 42002043,
+    "apk_sha256": "712672c1ff1e58423ed073f1d5ae7c2bb4f305f249bdfefe67ebe6a9d30fe386",
+    "decoded_bson_sha256": "f5de0d54a4cf36bcce8219fd121881e80ec0276f30bb51da0b1a5e8435b4950f",
+    "total_profiles_in_database": 1330
+  },
+  "scope": {
+    "selection": "Brands contains SsangYong OR BrandForDTC is SsangYong OR name contains rexton/kyron/actyon/action new",
+    "matching_profile_count": 12,
+    "profiles_with_parameter_definitions": 10,
+    "generic_profiles_without_definitions": 2
+  },
+  "profiles": [
+    {
+      "profile_index": "0",
+      "profile_name_as_found": "OBD-II / EOBD",
+      "definition_count": 0,
+      "distinct_nonempty_read_request_count": 0,
+      "request_and_header_pair_count": 0,
+      "runtime_enabled": false,
+      "applicability_to_user_vehicle": "not_verified",
+      "requests_as_found": []
+    },
+    {
+      "profile_index": "73",
+      "profile_name_as_found": "Action NEW / Korando C200 D20DTF (CAN bus)",
+      "definition_count": 40,
+      "distinct_nonempty_read_request_count": 10,
+      "request_and_header_pair_count": 11,
+      "runtime_enabled": false,
+      "applicability_to_user_vehicle": "not_verified",
+      "requests_as_found": [
+        {
+          "request": "2101",
+          "header_as_found": "7C0",
+          "definition_count": 5,
+          "service_byte": "21"
+        },
+        {
+          "request": "2101",
+          "header_as_found": "7C7",
+          "definition_count": 1,
+          "service_byte": "21"
+        },
+        {
+          "request": "2103",
+          "header_as_found": "7C7",
+          "definition_count": 1,
+          "service_byte": "21"
+        },
+        {
+          "request": "2104",
+          "header_as_found": "7C7",
+          "definition_count": 2,
+          "service_byte": "21"
+        },
+        {
+          "request": "2105",
+          "header_as_found": "7C7",
+          "definition_count": 1,
+          "service_byte": "21"
+        },
+        {
+          "request": "2107",
+          "header_as_found": "7C7",
+          "definition_count": 1,
+          "service_byte": "21"
+        },
+        {
+          "request": "2108",
+          "header_as_found": "7C7",
+          "definition_count": 1,
+          "service_byte": "21"
+        },
+        {
+          "request": "2143",
+          "header_as_found": "7E1",
+          "definition_count": 6,
+          "service_byte": "21"
+        },
+        {
+          "request": "22FD40",
+          "header_as_found": "7E0",
+          "definition_count": 13,
+          "service_byte": "22"
+        },
+        {
+          "request": "22FD41",
+          "header_as_found": "7E0",
+          "definition_count": 5,
+          "service_byte": "22"
+        },
+        {
+          "request": "22FD42",
+          "header_as_found": "7E0",
+          "definition_count": 4,
+          "service_byte": "22"
+        }
+      ]
+    },
+    {
+      "profile_index": "74",
+      "profile_name_as_found": "Action NEW 2.0 Gasoline (CAN bus)",
+      "definition_count": 26,
+      "distinct_nonempty_read_request_count": 12,
+      "request_and_header_pair_count": 14,
+      "runtime_enabled": false,
+      "applicability_to_user_vehicle": "not_verified",
+      "requests_as_found": [
+        {
+          "request": "2101",
+          "header_as_found": "7C0",
+          "definition_count": 5,
+          "service_byte": "21"
+        },
+        {
+          "request": "2101",
+          "header_as_found": "7C7",
+          "definition_count": 1,
+          "service_byte": "21"
+        },
+        {
+          "request": "2101",
+          "header_as_found": "7E2",
+          "definition_count": 1,
+          "service_byte": "21"
+        },
+        {
+          "request": "2102",
+          "header_as_found": "7E0",
+          "definition_count": 4,
+          "service_byte": "21"
+        },
+        {
+          "request": "2103",
+          "header_as_found": "7C7",
+          "definition_count": 1,
+          "service_byte": "21"
+        },
+        {
+          "request": "2104",
+          "header_as_found": "7C7",
+          "definition_count": 2,
+          "service_byte": "21"
+        },
+        {
+          "request": "2105",
+          "header_as_found": "7C7",
+          "definition_count": 1,
+          "service_byte": "21"
+        },
+        {
+          "request": "2107",
+          "header_as_found": "7C7",
+          "definition_count": 1,
+          "service_byte": "21"
+        },
+        {
+          "request": "2108",
+          "header_as_found": "7C7",
+          "definition_count": 1,
+          "service_byte": "21"
+        },
+        {
+          "request": "2143",
+          "header_as_found": "7E1",
+          "definition_count": 1,
+          "service_byte": "21"
+        },
+        {
+          "request": "21A0",
+          "header_as_found": "7E1",
+          "definition_count": 2,
+          "service_byte": "21"
+        },
+        {
+          "request": "21F1",
+          "header_as_found": "7E0",
+          "definition_count": 4,
+          "service_byte": "21"
+        },
+        {
+          "request": "220123",
+          "header_as_found": "7E1",
+          "definition_count": 1,
+          "service_byte": "22"
+        },
+        {
+          "request": "220149",
+          "header_as_found": "7E1",
+          "definition_count": 1,
+          "service_byte": "22"
+        }
+      ]
+    },
+    {
+      "profile_index": "597",
+      "profile_name_as_found": "Korando C300 (IV) 2019- 1.5 G15DTF",
+      "definition_count": 16,
+      "distinct_nonempty_read_request_count": 5,
+      "request_and_header_pair_count": 5,
+      "runtime_enabled": false,
+      "applicability_to_user_vehicle": "not_verified",
+      "requests_as_found": [
+        {
+          "request": "220123",
+          "header_as_found": "7E1",
+          "definition_count": 1,
+          "service_byte": "22"
+        },
+        {
+          "request": "220149",
+          "header_as_found": "7E1",
+          "definition_count": 1,
+          "service_byte": "22"
+        },
+        {
+          "request": "220603",
+          "header_as_found": "7E0",
+          "definition_count": 4,
+          "service_byte": "22"
+        },
+        {
+          "request": "220605",
+          "header_as_found": "7E0",
+          "definition_count": 6,
+          "service_byte": "22"
+        },
+        {
+          "request": "220607",
+          "header_as_found": "7E0",
+          "definition_count": 4,
+          "service_byte": "22"
+        }
+      ]
+    },
+    {
+      "profile_index": "598",
+      "profile_name_as_found": "Korando C300 (IV) 2019- 1.6 D16DTF / Tivoli 1.6 D16DTF",
+      "definition_count": 21,
+      "distinct_nonempty_read_request_count": 7,
+      "request_and_header_pair_count": 7,
+      "runtime_enabled": false,
+      "applicability_to_user_vehicle": "not_verified",
+      "requests_as_found": [
+        {
+          "request": "220123",
+          "header_as_found": "7E1",
+          "definition_count": 1,
+          "service_byte": "22"
+        },
+        {
+          "request": "220149",
+          "header_as_found": "7E1",
+          "definition_count": 1,
+          "service_byte": "22"
+        },
+        {
+          "request": "22FD40",
+          "header_as_found": "7E0",
+          "definition_count": 9,
+          "service_byte": "22"
+        },
+        {
+          "request": "22FD41",
+          "header_as_found": "7E0",
+          "definition_count": 5,
+          "service_byte": "22"
+        },
+        {
+          "request": "22FD42",
+          "header_as_found": "7E0",
+          "definition_count": 3,
+          "service_byte": "22"
+        },
+        {
+          "request": "22FE9D",
+          "header_as_found": "7E0",
+          "definition_count": 1,
+          "service_byte": "22"
+        },
+        {
+          "request": "22FEDB",
+          "header_as_found": "7E0",
+          "definition_count": 1,
+          "service_byte": "22"
+        }
+      ]
+    },
+    {
+      "profile_index": "599",
+      "profile_name_as_found": "Korando C300 (IV) 2019- 1.6 D16DTF-LPEGR",
+      "definition_count": 27,
+      "distinct_nonempty_read_request_count": 9,
+      "request_and_header_pair_count": 9,
+      "runtime_enabled": false,
+      "applicability_to_user_vehicle": "not_verified",
+      "requests_as_found": [
+        {
+          "request": "220123",
+          "header_as_found": "7E1",
+          "definition_count": 1,
+          "service_byte": "22"
+        },
+        {
+          "request": "220149",
+          "header_as_found": "7E1",
+          "definition_count": 1,
+          "service_byte": "22"
+        },
+        {
+          "request": "22FD23",
+          "header_as_found": "7E0",
+          "definition_count": 2,
+          "service_byte": "22"
+        },
+        {
+          "request": "22FD40",
+          "header_as_found": "7E0",
+          "definition_count": 10,
+          "service_byte": "22"
+        },
+        {
+          "request": "22FD41",
+          "header_as_found": "7E0",
+          "definition_count": 7,
+          "service_byte": "22"
+        },
+        {
+          "request": "22FD42",
+          "header_as_found": "7E0",
+          "definition_count": 1,
+          "service_byte": "22"
+        },
+        {
+          "request": "22FE72",
+          "header_as_found": "7E0",
+          "definition_count": 3,
+          "service_byte": "22"
+        },
+        {
+          "request": "22FE9D",
+          "header_as_found": "7E0",
+          "definition_count": 1,
+          "service_byte": "22"
+        },
+        {
+          "request": "22FEDB",
+          "header_as_found": "7E0",
+          "definition_count": 1,
+          "service_byte": "22"
+        }
+      ]
+    },
+    {
+      "profile_index": "601",
+      "profile_name_as_found": "Kyron, Action, Rexton Diesel (D20DT, D27DT)",
+      "definition_count": 21,
+      "distinct_nonempty_read_request_count": 3,
+      "request_and_header_pair_count": 3,
+      "runtime_enabled": false,
+      "applicability_to_user_vehicle": "not_verified",
+      "requests_as_found": [
+        {
+          "request": "2150",
+          "header_as_found": "8110F1",
+          "definition_count": 2,
+          "service_byte": "21"
+        },
+        {
+          "request": "21B0",
+          "header_as_found": "8110F1",
+          "definition_count": 11,
+          "service_byte": "21"
+        },
+        {
+          "request": "21B1",
+          "header_as_found": "8110F1",
+          "definition_count": 8,
+          "service_byte": "21"
+        }
+      ],
+      "read_request_definition_counts": {
+        "2150": 2,
+        "21B0": 11,
+        "21B1": 8
+      },
+      "service_22_read_requests_as_found": [],
+      "atf_temperature_definition_found": false
+    },
+    {
+      "profile_index": "602",
+      "profile_name_as_found": "Kyron, Rexton, Action, Musso, Korando Gasoline 2.3 MSE",
+      "definition_count": 35,
+      "distinct_nonempty_read_request_count": 24,
+      "request_and_header_pair_count": 24,
+      "runtime_enabled": false,
+      "applicability_to_user_vehicle": "not_verified",
+      "requests_as_found": [
+        {
+          "request": "221101",
+          "header_as_found": "8301F3",
+          "definition_count": 1,
+          "service_byte": "22"
+        },
+        {
+          "request": "221103",
+          "header_as_found": "8301F3",
+          "definition_count": 1,
+          "service_byte": "22"
+        },
+        {
+          "request": "221104",
+          "header_as_found": "8301F3",
+          "definition_count": 1,
+          "service_byte": "22"
+        },
+        {
+          "request": "221105",
+          "header_as_found": "8301F3",
+          "definition_count": 1,
+          "service_byte": "22"
+        },
+        {
+          "request": "221106",
+          "header_as_found": "8301F3",
+          "definition_count": 1,
+          "service_byte": "22"
+        },
+        {
+          "request": "221107",
+          "header_as_found": "8301F3",
+          "definition_count": 1,
+          "service_byte": "22"
+        },
+        {
+          "request": "22110A",
+          "header_as_found": "8301F3",
+          "definition_count": 1,
+          "service_byte": "22"
+        },
+        {
+          "request": "22110B",
+          "header_as_found": "8301F3",
+          "definition_count": 1,
+          "service_byte": "22"
+        },
+        {
+          "request": "22110C",
+          "header_as_found": "8301F3",
+          "definition_count": 1,
+          "service_byte": "22"
+        },
+        {
+          "request": "22110D",
+          "header_as_found": "8301F3",
+          "definition_count": 1,
+          "service_byte": "22"
+        },
+        {
+          "request": "221110",
+          "header_as_found": "8301F3",
+          "definition_count": 1,
+          "service_byte": "22"
+        },
+        {
+          "request": "221113",
+          "header_as_found": "8301F3",
+          "definition_count": 1,
+          "service_byte": "22"
+        },
+        {
+          "request": "221114",
+          "header_as_found": "8301F3",
+          "definition_count": 1,
+          "service_byte": "22"
+        },
+        {
+          "request": "221115",
+          "header_as_found": "8301F3",
+          "definition_count": 1,
+          "service_byte": "22"
+        },
+        {
+          "request": "221116",
+          "header_as_found": "8301F3",
+          "definition_count": 1,
+          "service_byte": "22"
+        },
+        {
+          "request": "221117",
+          "header_as_found": "8301F3",
+          "definition_count": 1,
+          "service_byte": "22"
+        },
+        {
+          "request": "221118",
+          "header_as_found": "8301F3",
+          "definition_count": 1,
+          "service_byte": "22"
+        },
+        {
+          "request": "22111B",
+          "header_as_found": "8301F3",
+          "definition_count": 1,
+          "service_byte": "22"
+        },
+        {
+          "request": "22111F",
+          "header_as_found": "8301F3",
+          "definition_count": 1,
+          "service_byte": "22"
+        },
+        {
+          "request": "221147",
+          "header_as_found": "8301F3",
+          "definition_count": 5,
+          "service_byte": "22"
+        },
+        {
+          "request": "221148",
+          "header_as_found": "8301F3",
+          "definition_count": 5,
+          "service_byte": "22"
+        },
+        {
+          "request": "221149",
+          "header_as_found": "8301F3",
+          "definition_count": 4,
+          "service_byte": "22"
+        },
+        {
+          "request": "221150",
+          "header_as_found": "8301F3",
+          "definition_count": 1,
+          "service_byte": "22"
+        },
+        {
+          "request": "221151",
+          "header_as_found": "8301F3",
+          "definition_count": 1,
+          "service_byte": "22"
+        }
+      ]
+    },
+    {
+      "profile_index": "795",
+      "profile_name_as_found": "OBDII / EOBD",
+      "definition_count": 0,
+      "distinct_nonempty_read_request_count": 0,
+      "request_and_header_pair_count": 0,
+      "runtime_enabled": false,
+      "applicability_to_user_vehicle": "not_verified",
+      "requests_as_found": []
+    },
+    {
+      "profile_index": "958",
+      "profile_name_as_found": "Rexton G4 Y400 / Alturas 2.2",
+      "definition_count": 27,
+      "distinct_nonempty_read_request_count": 5,
+      "request_and_header_pair_count": 5,
+      "runtime_enabled": false,
+      "applicability_to_user_vehicle": "not_verified",
+      "requests_as_found": [
+        {
+          "request": "220123",
+          "header_as_found": "7E1",
+          "definition_count": 1,
+          "service_byte": "22"
+        },
+        {
+          "request": "220149",
+          "header_as_found": "7E1",
+          "definition_count": 1,
+          "service_byte": "22"
+        },
+        {
+          "request": "22FD40",
+          "header_as_found": "7E0",
+          "definition_count": 13,
+          "service_byte": "22"
+        },
+        {
+          "request": "22FD41",
+          "header_as_found": "7E0",
+          "definition_count": 8,
+          "service_byte": "22"
+        },
+        {
+          "request": "22FD42",
+          "header_as_found": "7E0",
+          "definition_count": 4,
+          "service_byte": "22"
+        }
+      ]
+    },
+    {
+      "profile_index": "959",
+      "profile_name_as_found": "Rexton G4 Y450 / Alturas 2.2",
+      "definition_count": 15,
+      "distinct_nonempty_read_request_count": 7,
+      "request_and_header_pair_count": 7,
+      "runtime_enabled": false,
+      "applicability_to_user_vehicle": "not_verified",
+      "requests_as_found": [
+        {
+          "request": "220123",
+          "header_as_found": "7E1",
+          "definition_count": 1,
+          "service_byte": "22"
+        },
+        {
+          "request": "220149",
+          "header_as_found": "7E1",
+          "definition_count": 1,
+          "service_byte": "22"
+        },
+        {
+          "request": "2201A0",
+          "header_as_found": "7E1",
+          "definition_count": 3,
+          "service_byte": "22"
+        },
+        {
+          "request": "22206E",
+          "header_as_found": "7E0",
+          "definition_count": 1,
+          "service_byte": "22"
+        },
+        {
+          "request": "22FD40",
+          "header_as_found": "7E0",
+          "definition_count": 5,
+          "service_byte": "22"
+        },
+        {
+          "request": "22FD41",
+          "header_as_found": "7E0",
+          "definition_count": 1,
+          "service_byte": "22"
+        },
+        {
+          "request": "22FD42",
+          "header_as_found": "7E0",
+          "definition_count": 3,
+          "service_byte": "22"
+        }
+      ]
+    },
+    {
+      "profile_index": "1192",
+      "profile_name_as_found": "Torres EVX/Musso EV",
+      "definition_count": 206,
+      "distinct_nonempty_read_request_count": 46,
+      "request_and_header_pair_count": 47,
+      "runtime_enabled": false,
+      "applicability_to_user_vehicle": "not_verified",
+      "request_details_omitted": "EV profile is outside Rexton 2008 diesel scope; count includes one empty-command computed definition"
+    }
+  ],
+  "warnings": [
+    "These are source definitions, not captured vehicle responses.",
+    "A request has no universal meaning across ECU families, addresses or sessions.",
+    "No service 22 definition in profile 601 does not prove ECU service 22 is unsupported.",
+    "The user vehicle engine/ECU/transmission variants remain unconfirmed.",
+    "No runtime commands, DTC descriptions or app decoders are changed by this research."
+  ],
+  "external_static_candidates": {
+    "source_repository": "https://github.com/youngqqcn/SsangYongTool",
+    "source_revision": "77ab25a82af3f062914d07a7c2dc72e5b83c2dc5",
+    "source_file": "txt/DS_Info.txt",
+    "source_sha256": "e594c8b0483c23bd5ed9b789ed68dd692c25003a319989f792784a66351b184f",
+    "runtime_enabled": false,
+    "ecu_internal_ids": [
+      "900052",
+      "900053"
+    ],
+    "ecu_to_vehicle_mapping": "not_established",
+    "requests": [
+      {
+        "request": "21B0",
+        "full_frame_as_found": "8210F121B054",
+        "source_line": 926
+      },
+      {
+        "request": "21B1",
+        "full_frame_as_found": "8210F121B155",
+        "source_line": 929
+      },
+      {
+        "request": "21B2",
+        "full_frame_as_found": "8210F121B256",
+        "source_line": 957
+      }
+    ],
+    "checksum_validation": "sum of preceding frame bytes modulo 256 matches last byte for all three strings; this is not a vehicle test",
+    "report": "SSANGYONG_OEM_WEB.md"
+  }
+}
