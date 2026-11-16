@@ -13,7 +13,9 @@ enum class LegacyKwpCommand(override val wire: String, override val timeoutMs: L
 }
 
 data class KwpBlock(val reply: ElmReply, val messages: List<ObdMessage>, val status: String, val issues: List<String>)
-data class KwpProbeReport(val ecuResponded: Boolean, val detail: String, val blocks: List<KwpBlock>)
+data class KwpProbeReport(val ecuResponded: Boolean, val detail: String, val blocks: List<KwpBlock>) {
+    val complete: Boolean get() = blocks.size==2 && blocks.all { it.status=="RAW_RECEIVED" }
+}
 
 class LegacyKwpProbe(private val query: suspend (ElmRequest) -> ElmReply, private val onBlock: (KwpBlock) -> Unit = {}) {
     suspend fun run(stop: () -> Boolean = { false }): KwpProbeReport {
@@ -24,6 +26,7 @@ class LegacyKwpProbe(private val query: suspend (ElmRequest) -> ElmReply, privat
             LegacyKwpCommand.RESPONSE_TIME, LegacyKwpCommand.NO_AUTO_WAKEUP, LegacyKwpCommand.BAUD, LegacyKwpCommand.FAST_INIT)) {
             if (stop()) return finish("Остановлено после ответа; для новой попытки повторите K-line-пробник")
             delay(20)
+            if(stop())return finish("Остановлено до следующей команды")
             val r = query(cmd)
             val accepted = r.status == ReplyStatus.OK && when (cmd) {
                 Command.RESET -> r.body.isNotBlank()
@@ -35,32 +38,44 @@ class LegacyKwpProbe(private val query: suspend (ElmRequest) -> ElmReply, privat
         for ((cmd, marker) in listOf(LegacyKwpCommand.SESSION to listOf(0x50,0x81), LegacyKwpCommand.TESTER_PRESENT to listOf(0x7E))) {
             if (stop()) return finish("Остановлено после ответа; для новой попытки повторите K-line-пробник")
             delay(20)
+            if(stop())return finish("Остановлено до следующей команды")
             val r = query(cmd)
             val p = ObdParser.parse(r.body, 5)
-            if (r.status != ReplyStatus.OK || p.issues.isNotEmpty() || p.messages.isEmpty() || p.messages.any { !fromTarget(it) || it.payload.take(marker.size) != marker }) {
+            if (r.status != ReplyStatus.OK || p.issues.isNotEmpty() || p.messages.isEmpty() || p.messages.any { !KwpResponses.fromTarget(it) || it.payload.take(marker.size) != marker }) {
                 return finish("K-line: нет подтверждения ${cmd.wire}; ${r.body}. Данные ECU не получены")
             }
         }
-        for (cmd in listOf(LegacyKwpCommand.BLOCK_B0, LegacyKwpCommand.BLOCK_B1)) {
-            if (stop()) return finish("Остановлено после текущего ответа; сохранён частичный результат")
-            delay(20)
-            val r = query(cmd)
-            val p = if (r.status == ReplyStatus.OK) ObdParser.parse(r.body,5) else ParseResult(emptyList(),listOf(r.status.name))
-            val id = cmd.wire.drop(2).toInt(16)
-            val valid = p.issues.isEmpty() && p.messages.isNotEmpty() && p.messages.all {
-                fromTarget(it) && it.payload.size > 2 && it.payload.take(2) == listOf(0x61,id)
-            } && p.messages.map { it.payload }.distinct().size == 1
-            val block = KwpBlock(r,p.messages,if(valid) "RAW_RECEIVED" else if(p.messages.any { it.payload.firstOrNull()==0x7F }) "NEGATIVE_RESPONSE" else if(r.status!=ReplyStatus.OK) r.status.name else "UNVERIFIED_RESPONSE",p.issues)
-            blocks += block; onBlock(block)
-            if(cmd==LegacyKwpCommand.BLOCK_B0 && !valid) return finish("K-line: не получен проверенный ответ 61B0 от ECU 10. Сырые данные сохранены")
-        }
-        return finish(if(blocks.all { it.status=="RAW_RECEIVED" }) "ECU 10 ответил на два K-line-чтения. Формулы и вариант ECU ещё не подтверждены" else "ECU 10 ответил на 21B0; остальные блоки получены частично. Смотрите статусы и raw")
+        return readCycle(stop)
     }
-    private fun fromTarget(m: ObdMessage): Boolean {
-        if(m.ecu!="10" || !m.payloadBoundaryKnown || !m.rawHex.drop(2).startsWith("F110")) return false
-        val bytes=m.rawHex.chunked(2).map { it.toInt(16) }
+    suspend fun readCycle(stop: () -> Boolean = { false }): KwpProbeReport {
+        val blocks=mutableListOf<KwpBlock>()
+        fun finish(text: String)=KwpProbeReport(blocks.any{it.status=="RAW_RECEIVED"},text,blocks.toList())
+        for(cmd in listOf(LegacyKwpCommand.BLOCK_B0,LegacyKwpCommand.BLOCK_B1)) {
+            if(stop())return finish("Остановлено после текущего ответа; сохранён частичный результат")
+            delay(20)
+            if(stop())return finish("Остановлено до следующей команды")
+            val block=KwpResponses.parse(query(cmd))
+            blocks+=block;onBlock(block)
+            if(cmd==LegacyKwpCommand.BLOCK_B0 && block.status!="RAW_RECEIVED")return finish("K-line: не получен проверенный ответ 61B0 от ECU 10. Сырые данные сохранены")
+        }
+        return finish(if(blocks.all{it.status=="RAW_RECEIVED"})"ECU 10 ответил на B0/B1. Предварительные показания доступны на панели; вариант ECU не установлен"else"ECU 10 ответил на 21B0; остальные блоки получены частично. Смотрите статусы и raw")
+    }
+}
+
+/** One validator is shared by one-shot reads, polling, and numeric decoding. */
+object KwpResponses {
+    fun parse(reply: ElmReply): KwpBlock {
+        val id=when(reply.command.wire){"21B0"->0xB0;"21B1"->0xB1;else->return KwpBlock(reply,emptyList(),"UNVERIFIED_RESPONSE",listOf("Неизвестный запрос блока"))}
+        val p=if(reply.status==ReplyStatus.OK)ObdParser.parse(reply.body,5)else ParseResult(emptyList(),listOf(reply.status.name))
+        val valid=p.issues.isEmpty() && p.messages.isNotEmpty() && p.messages.all {
+            fromTarget(it) && it.payload.size>2 && it.payload.take(2)==listOf(0x61,id)
+        } && p.messages.map{it.payload}.distinct().size==1
+        return KwpBlock(reply,p.messages,if(valid)"RAW_RECEIVED"else if(p.messages.any{it.payload.firstOrNull()==0x7F})"NEGATIVE_RESPONSE"else if(reply.status!=ReplyStatus.OK)reply.status.name else"UNVERIFIED_RESPONSE",p.issues)
+    }
+    internal fun fromTarget(m: ObdMessage): Boolean {
+        if(m.ecu!="10" || !m.payloadBoundaryKnown || !m.rawHex.drop(2).startsWith("F110"))return false
+        val bytes=runCatching{m.rawHex.chunked(2).map{it.toInt(16)}}.getOrNull() ?: return false
         val headerLength=if(bytes[0] and 0x3F==0)4 else 3
-        // This explicit ATH1 profile requires the full checksum observed in the vehicle trace.
-        return bytes.size==headerLength+m.payload.size+1 && bytes.dropLast(1).sum() and 255==bytes.last()
+        return bytes.size==headerLength+m.payload.size+1 && bytes.dropLast(1).sum() and 255==bytes.last() && bytes.drop(headerLength).dropLast(1)==m.payload
     }
 }

@@ -14,13 +14,14 @@ class ElmSimulator(private val scope: CoroutineScope, private val scenario: Scen
     private var legacyHeader=false
     private var legacyInitialized=false
     private var legacySession=false
+    private var legacySamples=0
     private val jobs = mutableListOf<Job>()
     override suspend fun write(bytes: ByteArray) {
         val command = bytes.toString(Charsets.US_ASCII).trim()
         if (scenario == Scenario.TIMEOUT) return
         val body = when {
             scenario == Scenario.STOPPED_ONCE && requests++ == 0 -> "STOPPED"
-            command == "ATZ" -> { legacyProtocol=false;legacyHeader=false;legacyInitialized=false;legacySession=false;"ELM327 SIMULATOR 1.0" }
+            command == "ATZ" -> { legacyProtocol=false;legacyHeader=false;legacyInitialized=false;legacySession=false;legacySamples=0;"ELM327 SIMULATOR 1.0" }
             command == "ATI" -> "ELM327 SIMULATOR 1.0"
             command == "AT@1" -> "Rexton Diagnostics Simulator"
             scenario in listOf(Scenario.VGATE_UNREACHABLE,Scenario.LEGACY_KWP) -> legacyReply(command)
@@ -68,8 +69,14 @@ class ElmSimulator(private val scope: CoroutineScope, private val scenario: Scen
             "ATFI" -> {legacyInitialized=scenario==Scenario.LEGACY_KWP && legacyProtocol && legacyHeader;if(legacyInitialized)"BUS INIT: OK"else"BUS INIT: ERROR"}
             "1081" -> if(legacyInitialized){legacySession=true;kwp(listOf(0x50,0x81))}else"BUS INIT: ERROR"
             "3E" -> if(legacySession)kwp(listOf(0x7E))else"BUS INIT: ERROR"
-            "21B0" -> if(legacySession)kwp(listOf(0x61,0xB0)+List(28){(it*3+40) and 255})else"BUS INIT: ERROR"
-            "21B1" -> if(legacySession)kwp(listOf(0x61,0xB1)+List(45){(it*2+10) and 255})else"BUS INIT: ERROR"
+            "21B0" -> if(legacySession){
+                val data=MutableList(28){0};data[1]=65;data[12]=70+(legacySamples%10);data[14]=60;data[18]=136
+                kwp(listOf(0x61,0xB0)+data)
+            }else"BUS INIT: ERROR"
+            "21B1" -> if(legacySession){
+                val data=MutableList(45){0};data[3]=25+(legacySamples%3);legacySamples++
+                kwp(listOf(0x61,0xB1)+data)
+            }else"BUS INIT: ERROR"
             else -> if(command.startsWith("AT"))"OK"else"SEARCHING...\rUNABLE TO CONNECT"
         }
     }

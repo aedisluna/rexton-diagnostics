@@ -1,0 +1,155 @@
+{
+  "version": "0.4.0",
+  "date": "2026-11-16",
+  "source_base_commit": "d4891237ba9f0c35cbe02eaf15b498b92cae61b3",
+  "apk": {
+    "name": "RextonDiagnostics-0.4.0-debug.apk",
+    "bytes": 11350111,
+    "sha256": "545151469b55a6d5fb16d1b10b79038e82eadaaed092d9d0723673e6471af8e6",
+    "application_id": "dev.rexton.diagnostics",
+    "version_code": 4,
+    "min_sdk": 26,
+    "target_sdk": 36,
+    "signature_verified": true,
+    "same_signer_as_0_3_0": true,
+    "certificate_sha256": "01ff38c688fe38f3ce2ace36c12080f8a39f03279f25f37b5a64867807a8ec8c",
+    "zip_crc_verified": true,
+    "manual_dtc_asset_unchanged_from_0_3_0": true,
+    "manual_dtc_entries": 48,
+    "recorded_sessions_packaged": 10
+  },
+  "checks": {
+    "tests": [
+      {
+        "suite": "dev.rexton.core.ConnectionReplayTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "dev.rexton.core.InventoryTest",
+        "tests": 16,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "dev.rexton.core.LegacyKwpDecoderTest",
+        "tests": 11,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "dev.rexton.core.LegacyKwpProbeTest",
+        "tests": 10,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "dev.rexton.core.ProtocolTest",
+        "tests": 12,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "dev.rexton.core.RecordedElmTransportTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "dev.rexton.core.RobustnessTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "dev.rexton.core.VehicleReplayTest",
+        "tests": 20,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "dev.rexton.app.KwpReadingExportTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "dev.rexton.app.ManualCatalogueTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "dev.rexton.app.SessionStoreTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      }
+    ],
+    "total_jvm_tests": 89,
+    "converter_tests": 4,
+    "app_lint_errors": 0,
+    "app_lint_warnings": 2,
+    "lint_scope": ":app:lintDebug (includes dependent module analysis)",
+    "build_tasks": [
+      ":core:test",
+      ":app:testDebugUnitTest",
+      ":app:lintDebug",
+      ":app:assembleDebug"
+    ],
+    "gradle_offline_cache_used": true
+  },
+  "decoding": {
+    "decoder_id": "d27dt-b0-28-b1-45-v1",
+    "status": "STATIC_SOURCES_AGREE_VEHICLE_CALIBRATION_PENDING",
+    "metrics": [
+      "rpm",
+      "speed",
+      "coolant",
+      "intake_air",
+      "fuel",
+      "voltage"
+    ],
+    "expected_data_bytes": {
+      "21B0": 28,
+      "21B1": 45
+    },
+    "target_ecu_address": "10",
+    "exact_ecu_identity_confirmed": false,
+    "raw_ff_policy": "null, raw_value=255, UNVERIFIED_RAW_FF; OEM sentinel semantics unknown",
+    "new_ecu_requests_added": [],
+    "full_raw_recording_required_while_polling": true,
+    "field_frames_tested": 8,
+    "stationary_idle_confirmed_by_user": true,
+    "independent_tach_temperature_voltage_reference_provided": false
+  },
+  "evidence": {
+    "field_zip_sha256": "ba678330545a25a0f3272d43bb40b0680f21c3347b51c743b70a124a9561f253",
+    "car_scanner_apk_sha256": "712672c1ff1e58423ed073f1d5ae7c2bb4f305f249bdfefe67ebe6a9d30fe386",
+    "ssangyong_tool_commit": "77ab25a82af3f062914d07a7c2dc72e5b83c2dc5",
+    "ds_info_sha256": "e594c8b0483c23bd5ed9b789ed68dd692c25003a319989f792784a66351b184f",
+    "raw_user_archives_published": false,
+    "vehicle_recordings_deidentified": true,
+    "recorded_exchanges": 138
+  },
+  "not_verified": [
+    "0.4.0 UI on a physical Android device or emulator",
+    "Long-running B0/B1 polling on vehicle",
+    "Physical calibration of six candidate metrics",
+    "Exact engine ECU, software/calibration identity or transmission",
+    "OEM KWP over Classic SPP on vehicle and recovery after real Bluetooth loss"
+  ],
+  "scope": "Read-only data requests; existing 1081/3E session setup. No DTC clearing, coding, actuator/routine tests, security access or ECU writes. Manual-only DTC catalog unchanged."
+}

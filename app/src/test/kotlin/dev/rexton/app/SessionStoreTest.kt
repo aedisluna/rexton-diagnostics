@@ -55,4 +55,15 @@ class SessionStoreTest {
   assertTrue(event.isNull("value"));assertTrue(event.isNull("unit"));assertEquals("412F80",event.getJSONArray("frames").getJSONObject(0).getString("obd_payload_hex"))
   val csv=ByteArrayOutputStream();store.export(id,false,csv);assertTrue(csv.toString("UTF-8").contains("RAW_UNDECODED"));assertTrue(csv.toString("UTF-8").contains("412F80"))
  }
+
+ @Test fun replayProvenanceSurvivesJsonAndCsvExport(){
+  val store=SessionStore(Files.createTempDirectory("rexton-replay").toFile())
+  val id=store.start("Запись Rexton",7,"recording");store.finish()
+  val json=ByteArrayOutputStream();store.export(id,true,json)
+  val start=JSONObject(json.toString("UTF-8")).getJSONArray("events").getJSONObject(0)
+  assertEquals("recording",start.getString("data_source"))
+  val csv=ByteArrayOutputStream();store.export(id,false,csv)
+  assertTrue(csv.toString("UTF-8").contains("data_source"))
+  assertTrue(csv.toString("UTF-8").contains("\"recording\""))
+ }
 }

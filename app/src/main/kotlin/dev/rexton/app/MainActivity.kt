@@ -38,6 +38,7 @@ import java.util.Locale
 class MainActivity : ComponentActivity() {
     private val model by lazy { ViewModelProvider(this)[DiagnosticsViewModel::class.java] }
     override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); enableEdgeToEdge(); setContent { RextonApp(model) } }
+    override fun onStart() { super.onStart();model.onAppForeground() }
     override fun onStop() { if(!isChangingConfigurations) model.onAppBackground(); super.onStop() }
 }
 private val Green=Color(0xFF84E4B7)
@@ -67,7 +68,7 @@ private val Scheme=darkColorScheme(primary=Green,secondary=Amber,background=Colo
         Scaffold(topBar={
             Column {
                 TopAppBar(title={ Column { Text("REXTON",fontWeight=FontWeight.Black,letterSpacing=3.sp);Text("DIAGNOSTICS   /   2008 · 2.7 D · АКПП",fontSize=11.sp,color=Green) } },actions={Text(BuildConfig.VERSION_NAME,modifier=Modifier.padding(16.dp),color=MaterialTheme.colorScheme.onSurfaceVariant)})
-                if(state.simulator) Surface(color=Amber,contentColor=Color.Black) { Text("СИМУЛЯТОР · синтетические данные, не автомобиль",modifier=Modifier.fillMaxWidth().padding(10.dp),fontSize=12.sp,fontWeight=FontWeight.Bold) }
+                if(state.simulator) Surface(color=Amber,contentColor=Color.Black) { Text(if(state.dataSource=="recording")"ЗАПИСЬ ПОЕЗДКИ · данные из прошлого сеанса, без подключения к Bluetooth"else"СИМУЛЯТОР · синтетические данные, не автомобиль",modifier=Modifier.fillMaxWidth().padding(10.dp),fontSize=12.sp,fontWeight=FontWeight.Bold) }
                 ScrollableTabRow(selectedTabIndex=page,edgePadding=8.dp) {
                     listOf("Соединение","Панель","DTC","PID","Журнал","Сессии").forEachIndexed { i,title -> Tab(selected=page==i,onClick={page=i;if(i==5)model.refreshSessions()},text={Text(title)}) }
                 }
@@ -97,21 +98,21 @@ private val Scheme=darkColorScheme(primary=Green,secondary=Amber,background=Colo
     var scenario by rememberSaveable { mutableStateOf(ElmSimulator.Scenario.NORMAL) }
     val canConnect=!s.busy && !s.connected
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=16.dp)){
-        Heading("Только чтение", if(s.legacyProfile) "Профиль: D20DT/D27DT · K-line raw, без проверенных формул" else "Профиль: стандартный OBD-II / EOBD")
+        Heading("Только чтение", if(s.legacyProfile) "Профиль: D20DT/D27DT · K-line, предварительная расшифровка" else "Профиль: стандартный OBD-II / EOBD")
         if(s.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if(s.connected || s.busy || s.channels.isNotEmpty()) OutlinedButton(onClick={m.disconnect()}){Text("Отключить / отменить")}
         if(s.identity.isNotBlank()) {Text(s.identity,fontFamily=FontFamily.Monospace,color=Green);Hint("Протокол: ${s.protocol}")}
-        if(s.connected) {
-            Hint("ELM: отвечает · ECU: ${s.ecuStatus}")
-            if(!s.legacyProfile) Button(onClick={m.probe()},enabled=!s.busy){Text("Стандартный тест ECU")}
-            Heading("Старый дизель · K-line", "Отдельный пробник D20DT/D27DT. Читает блоки 21B0 и 21B1; вариант ECU и формулы ещё нужно проверить. Не запускается автоматически после ошибки OBD.")
-            Button(onClick={m.legacyProbe()},enabled=!s.busy){Text("Проверить K-line D20DT/D27DT")}
+        if(s.connected || s.dataSource=="recording" && s.kwpBlocks.isNotEmpty()) {
+            Hint((if(s.dataSource=="recording")"Записанный обмен · ECU: "else"ELM: отвечает · ECU: ")+s.ecuStatus)
+            if(!s.legacyProfile) Button(onClick={m.probe()},enabled=s.connected&&!s.busy){Text("Стандартный тест ECU")}
+            Heading("Старый дизель · K-line", "Отдельный пробник D20DT/D27DT. Читает блоки 21B0 и 21B1; предварительные показания доступны на вкладке «Панель». Вариант ECU и формулы требуют сверки.")
+            Button(onClick={m.legacyProbe()},enabled=s.connected&&!s.busy){Text("Проверить K-line D20DT/D27DT")}
             if(s.legacyRunning) OutlinedButton(onClick={m.stopLegacy()}){Text("Остановить после ответа")}
-            if(s.legacyProfile) OutlinedButton(onClick={m.restoreStandard()},enabled=!s.busy){Text("Вернуть стандартный OBD")}
+            if(s.legacyProfile) OutlinedButton(onClick={m.restoreStandard()},enabled=s.connected&&!s.busy){Text("Вернуть стандартный OBD")}
             s.kwpBlocks.forEach { block ->
                 OutlinedCard(Modifier.fillMaxWidth().padding(vertical=4.dp)) { Column(Modifier.padding(12.dp)) {
                     Text("${block.reply.command.wire} · ${block.status}",fontWeight=FontWeight.Bold)
-                    Hint("Сырые данные; числовые показания из них не вычисляются")
+                    Hint("Исходный блок сохранён; предварительные показания — на вкладке «Панель»")
                     block.messages.forEach { msg ->
                         Text("ECU ${msg.ecu ?: "не установлен"}"+(if(block.status=="RAW_RECEIVED")" · ${msg.payload.size-2} байт данных"else""),fontSize=12.sp)
                         Text(msg.payload.joinToString(" "){"%02X".format(it)},fontFamily=FontFamily.Monospace,fontSize=11.sp)
@@ -132,12 +133,16 @@ private val Scheme=darkColorScheme(primary=Green,secondary=Amber,background=Colo
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton(onClick=onSettings){Text("Настройки BT")};TextButton(onClick={m.refreshBonded()},enabled=canConnect){Text("Обновить")}}
         s.bonded.forEach{DeviceCard(it,canConnect,m,false)}
         Heading("Без автомобиля", "Симулятор не использует Bluetooth и не передаёт команды в ECU.")
+        Hint("Записи вашего Rexton от 16 ноября: проверка запускается автоматически. Результат и журнал появятся на обычных экранах. Для повтора снова нажмите кнопку.")
+        OutlinedButton(onClick={m.replay("kwp")},enabled=canConnect){Text("Запись Rexton: K-line")}
+        OutlinedButton(onClick={m.replay("standard")},enabled=canConnect){Text("Запись Rexton: отказ OBD")}
         ElmSimulator.Scenario.entries.forEach { item -> Row(Modifier.fillMaxWidth().clickable(enabled=canConnect){scenario=item}.padding(vertical=2.dp)){RadioButton(selected=scenario==item,onClick={scenario=item},enabled=canConnect);Text(when(item){ElmSimulator.Scenario.LEGACY_KWP->"K-line: стандартный OBD недоступен, фирменные блоки отвечают";ElmSimulator.Scenario.VGATE_UNREACHABLE->"Как в ZIP: ELM отвечает, связи с ECU нет";ElmSimulator.Scenario.INVENTORY->"Инвентаризация: расширенные карты, raw PID и ошибки";ElmSimulator.Scenario.NORMAL->"CAN: два ECU и пример DTC";ElmSimulator.Scenario.KLINE->"K-line / KWP";ElmSimulator.Scenario.NO_DATA->"NO DATA";ElmSimulator.Scenario.TIMEOUT->"Таймаут без prompt";ElmSimulator.Scenario.STOPPED_ONCE->"STOPPED и повтор"},Modifier.padding(top=12.dp))} }
         Button(onClick={m.simulate(scenario)},enabled=canConnect){Text("Запустить симулятор")}
         Spacer(Modifier.height(32.dp))
     }
 }
 @Composable private fun Dashboard(s:DiagnosticState,m:DiagnosticsViewModel){
+    if(s.legacyProfile){KwpDashboard(s,m);return}
     LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
         item{Heading("Параметры двигателя","Значения публикуются только после ответа поддерживающего ECU.");Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(onClick={m.probe()},enabled=s.connected&&!s.busy&&!s.legacyProfile){Text("Тест ECU")};OutlinedButton(onClick={m.togglePolling()},enabled=s.connected&&!s.busy&&!s.legacyProfile&&s.support.isNotEmpty()){Text(if(s.polling)"Пауза"else"Начать опрос")}}}
         if(s.readings.isEmpty())item{Hint(if(s.legacyProfile)"K-line-блоки показаны на экране «Соединение». Стандартные приборы для этого профиля отключены."else"Показаний пока нет. Выполните стандартный тест ECU.")}
@@ -145,6 +150,46 @@ private val Scheme=darkColorScheme(primary=Green,secondary=Amber,background=Colo
             Card(Modifier.fillMaxWidth()){Column(Modifier.padding(18.dp)){Text(r.title,fontSize=14.sp);Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(r.value?.let{if(it%1.0==0.0)it.toLong().toString()else String.format(Locale.US,"%.1f",it)} ?: "—",fontFamily=FontFamily.Monospace,fontSize=40.sp,color=if(r.status=="Получено")Green else Amber);Text(r.unit,Modifier.padding(top=22.dp),color=MaterialTheme.colorScheme.onSurfaceVariant)};Text("${r.status} · ECU ${r.ecu ?: "не установлен"}",fontSize=12.sp);Text(r.updated,fontSize=10.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)}}
         }
         item{Hint("Давление во впуске абсолютное. Показания АКПП и температура ATF в этот MVP не включены. При сворачивании приложения опрос ставится на паузу.")}
+    }
+}
+private fun kwpValueStatus(status:String):String = when(status) {
+    "CANDIDATE_VALUE"->"Предварительно"
+    "UNRECOGNIZED_LAYOUT"->"Другая разметка блока: числовые данные скрыты"
+    "UNVERIFIED_RAW_FF"->"Raw FF: валидность поля не установлена"
+    "AWAITING_DATA"->"Ожидание полного ответа"
+    "STALE_OR_INTERRUPTED"->"Актуального показания нет: опрос прерван"
+    "NO_DATA"->"ECU не вернул данные"
+    "VEHICLE_UNREACHABLE"->"ELM не смог связаться с ECU"
+    "NEGATIVE_RESPONSE"->"Отрицательный ответ ECU"
+    else->"Показание не установлено: $status"
+}
+@Composable private fun KwpDashboard(s:DiagnosticState,m:DiagnosticsViewModel) {
+    LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+        item {
+            Heading("K-line · двигатель","Шесть показателей из B0/B1. Вариант ECU ещё не установлен.")
+            Surface(color=MaterialTheme.colorScheme.secondaryContainer) {
+                Text("Предварительные формулы. Сверьте показания с приборами на машине; совпадение двух статических источников не является калибровкой.",Modifier.fillMaxWidth().padding(12.dp),fontSize=13.sp)
+            }
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                Button(onClick={m.togglePolling()},enabled=s.connected&&!s.busy){Text(if(s.polling)"Пауза после ответа"else"Начать опрос")}
+                OutlinedButton(onClick={m.legacyProbe()},enabled=s.connected&&!s.busy&&!s.polling){Text("Снимок B0/B1")}
+            }
+            Hint(if(s.dataSource=="recording")"Данные сохранённой поездки. Время на карточках — время воспроизведения."else if(s.polling)"Идёт опрос B0/B1; сырые ответы записываются в сессию."else"Показан последний снимок с временем чтения. Запуск опроса заново выполняет K-line-инициализацию.")
+        }
+        if(s.kwpReadings.isEmpty())item{Hint("Нажмите «Снимок B0/B1» или «Начать опрос» после подключения ELM.")}
+        items(s.kwpReadings,key={it.metric.id}) { reading ->
+            Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(18.dp)) {
+                Text(reading.metric.title,fontSize=14.sp)
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                    Text(reading.value?.let{if(it%1.0==0.0)it.toLong().toString()else String.format(Locale.US,"%.1f",it)} ?: "—",fontFamily=FontFamily.Monospace,fontSize=40.sp,color=Amber)
+                    Text(reading.metric.unit,Modifier.padding(top=22.dp),color=MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(kwpValueStatus(reading.status),fontSize=12.sp,color=Amber)
+                Text("${reading.metric.request.wire} · ECU ${reading.ecu ?: "не установлен"} · ${reading.metric.formula}"+(reading.rawByte?.let{" · raw %02X".format(it)} ?: ""),fontSize=11.sp,fontFamily=FontFamily.Monospace)
+                Text(reading.updated,fontSize=10.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            } }
+        }
+        item { Hint("Источники формул, raw-байт и смещение сохраняются в CSV/JSON. Давления, педаль, EGR и передача не расшифрованы. Полные B0/B1 доступны на экране «Соединение».") }
     }
 }
 @Composable private fun DtcScreen(s:DiagnosticState,m:DiagnosticsViewModel){

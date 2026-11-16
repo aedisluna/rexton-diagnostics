@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-16",
+  "feature": "recorded ELM replay without a vehicle",
+  "apk": {
+    "path": "dist/RextonDiagnostics-0.4.0-replay-debug.apk",
+    "version": "0.4.0",
+    "version_code": 4,
+    "sha256": "9629cf34314e5fd546da283f5ef7ae9904343bd4471e297526c766a5a5979a9a",
+    "bytes": 11181659,
+    "signature_verified": true,
+    "signer_certificate_sha256": "01ff38c688fe38f3ce2ace36c12080f8a39f03279f25f37b5a64867807a8ec8c"
+  },
+  "dataset": {
+    "source_zip_sha256": "ba678330545a25a0f3272d43bb40b0680f21c3347b51c743b70a124a9561f253",
+    "recordings": 10,
+    "kinds": {
+      "inventory": 2,
+      "kwp": 4,
+      "standard": 4
+    },
+    "exchanges": 138,
+    "rx_fragments": 184,
+    "synthetic_sessions_excluded": 5,
+    "full_original_logs_published": false
+  },
+  "checks": {
+    "jvm_suites": [
+      {
+        "name": "dev.rexton.core.ConnectionReplayTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "dev.rexton.core.InventoryTest",
+        "tests": 16,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "dev.rexton.core.LegacyKwpDecoderTest",
+        "tests": 9,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "dev.rexton.core.LegacyKwpProbeTest",
+        "tests": 10,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "dev.rexton.core.ProtocolTest",
+        "tests": 12,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "dev.rexton.core.RecordedElmTransportTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "dev.rexton.core.RobustnessTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "dev.rexton.core.VehicleReplayTest",
+        "tests": 20,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "dev.rexton.app.ManualCatalogueTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "name": "dev.rexton.app.SessionStoreTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      }
+    ],
+    "total_jvm_tests": 86,
+    "converter_tests": 4,
+    "lint_errors": 0,
+    "lint_warnings": 8,
+    "apk_includes_all_recordings": true,
+    "gradle_tasks": [
+      ":core:test",
+      ":app:testDebugUnitTest",
+      ":app:lintDebug",
+      ":app:assembleDebug"
+    ]
+  },
+  "not_verified": [
+    "Android UI playback on emulator or physical phone",
+    "Physical Bluetooth/GATT and actual vehicle behaviour"
+  ]
+}

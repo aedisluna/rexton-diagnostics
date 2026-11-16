@@ -12,12 +12,12 @@ class SessionStore(private val directory: File) {
     private var owner = 0L
     @Volatile var active: String? = null; private set
     init { directory.mkdirs() }
-    fun start(transport: String, connectionOwner: Long = 0L): String = synchronized(lock) {
+    fun start(transport: String, connectionOwner: Long = 0L, dataSource: String = "vehicle"): String = synchronized(lock) {
         finish()
         val id = Instant.now().toString().replace(":", "-") + "_" + UUID.randomUUID().toString().take(8)
         active = id
         owner = connectionOwner
-        append(JSONObject().put("type", "session_start").put("timestamp", Instant.now()).put("schema_version", 1).put("transport", transport).put("vehicle", "Rexton 2008 diesel 2.7 AT").put("ecu_variant_confirmed", false))
+        append(JSONObject().put("type", "session_start").put("timestamp", Instant.now()).put("schema_version", 1).put("data_source", dataSource).put("transport", transport).put("vehicle", "Rexton 2008 diesel 2.7 AT").put("ecu_variant_confirmed", false))
         id
     }
     fun append(event: JSONObject, connectionOwner: Long? = null) = synchronized(lock) {
@@ -35,7 +35,7 @@ class SessionStore(private val directory: File) {
         require(id.matches(Regex("[A-Za-z0-9_.-]+")))
         val file = File(directory, "$id.jsonl")
         val snapshotLength = synchronized(lock) { file.length() }
-        val columns = listOf("timestamp","monotonic_nanos","session_id","type","command_id","command","direction","status","raw_layer","raw_hex","obd_payload_hex","frames","raw_text","pid","advertised","value","unit","protocol","profile","ecu","category","code","description","manual","manual_page","source_url","attempted_pids","advertised_pids","support_discovery_complete","sample_rows","detail")
+        val columns = listOf("timestamp","monotonic_nanos","session_id","type","data_source","command_id","command","direction","status","raw_layer","raw_hex","obd_payload_hex","frames","raw_text","pid","advertised","value","unit","protocol","profile","ecu","category","code","description","manual","manual_page","source_url","attempted_pids","advertised_pids","support_discovery_complete","sample_rows","detail","metric_id","decoder_id","validation","raw_value","byte_offset","byte_offset_origin","formula","source_refs")
         output.bufferedWriter(Charsets.UTF_8).use { writer ->
             if (json) writer.write("{\"schema_version\":1,\"events\":[\n")
             else { writer.write("\uFEFF"); writer.write(columns.joinToString(",")); writer.newLine() }
