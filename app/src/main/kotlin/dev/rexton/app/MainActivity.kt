@@ -1,0 +1,170 @@
+package dev.rexton.app
+
+import android.Manifest
+import android.bluetooth.BluetoothAdapter
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.rexton.core.*
+import dev.rexton.transport.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import java.util.Locale
+
+class MainActivity : ComponentActivity() {
+    private val model by lazy { ViewModelProvider(this)[DiagnosticsViewModel::class.java] }
+    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); enableEdgeToEdge(); setContent { RextonApp(model) } }
+    override fun onStop() { model.pausePolling(); super.onStop() }
+}
+private val Green=Color(0xFF84E4B7)
+private val Amber=Color(0xFFFFCB78)
+private val Scheme=darkColorScheme(primary=Green,secondary=Amber,background=Color(0xFF0D171D),surface=Color(0xFF15232C),surfaceVariant=Color(0xFF22333D),onSurface=Color(0xFFE4ECEF))
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable fun RextonApp(model: DiagnosticsViewModel) {
+    val state by model.ui.collectAsStateWithLifecycle()
+    val devices by model.discovery.devices.collectAsStateWithLifecycle()
+    var page by rememberSaveable { mutableIntStateOf(0) }
+    var exportId by rememberSaveable { mutableStateOf<String?>(null) }
+    val context=LocalContext.current
+    val scope=rememberCoroutineScope()
+    fun export(uri: android.net.Uri?, json: Boolean) {
+        val id=exportId ?: return
+        if(uri!=null) scope.launch(Dispatchers.IO) {
+            try { val stream=context.contentResolver.openOutputStream(uri) ?: error("Не удалось открыть файл"); model.export(id,json,stream); model.exportResult(null) }
+            catch(e:Exception){model.exportResult("Экспорт не сохранён: ${e.message}")}
+        }
+    }
+    val jsonExport=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")){ export(it,true) }
+    val csvExport=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")){ export(it,false) }
+    val permissions=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted -> if(granted.values.all { it }) model.scan() else model.exportResult("Разрешения Bluetooth не предоставлены. Симулятор остаётся доступен") }
+    val enableBluetooth=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()){model.refreshBonded()}
+    MaterialTheme(colorScheme=Scheme) {
+        Scaffold(topBar={
+            Column {
+                TopAppBar(title={ Column { Text("REXTON",fontWeight=FontWeight.Black,letterSpacing=3.sp);Text("DIAGNOSTICS   /   2008 · 2.7 D · АКПП",fontSize=11.sp,color=Green) } },actions={Text("0.1.0",modifier=Modifier.padding(16.dp),color=MaterialTheme.colorScheme.onSurfaceVariant)})
+                if(state.simulator) Surface(color=Amber,contentColor=Color.Black) { Text("СИМУЛЯТОР · синтетические данные, не автомобиль",modifier=Modifier.fillMaxWidth().padding(10.dp),fontSize=12.sp,fontWeight=FontWeight.Bold) }
+                ScrollableTabRow(selectedTabIndex=page,edgePadding=8.dp) {
+                    listOf("Соединение","Панель","DTC","PID","Журнал","Сессии").forEachIndexed { i,title -> Tab(selected=page==i,onClick={page=i;if(i==5)model.refreshSessions()},text={Text(title)}) }
+                }
+            }
+        }) { insets ->
+            Column(Modifier.fillMaxSize().padding(insets)) {
+                Surface(color=MaterialTheme.colorScheme.surfaceVariant) { Text(state.status,Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=10.dp),fontSize=12.sp) }
+                state.error?.let { Text(it,color=MaterialTheme.colorScheme.error,modifier=Modifier.fillMaxWidth().padding(12.dp),fontSize=13.sp) }
+                when(page) {
+                    0 -> ConnectionScreen(state,devices,model,onPermissions={permissions.launch(if(Build.VERSION.SDK_INT>=31) arrayOf(Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT) else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION))},onEnable={runCatching{enableBluetooth.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))}.onFailure{model.exportResult("Предоставьте разрешение Bluetooth перед включением: ${it.message}")}},onSettings={runCatching{context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))}.onFailure{model.exportResult("Настройки Bluetooth недоступны: ${it.message}")}})
+                    1 -> Dashboard(state,model)
+                    2 -> DtcScreen(state,model)
+                    3 -> PidScreen(state)
+                    4 -> LogScreen(state)
+                    5 -> SessionScreen(state,model) { id,json -> exportId=id; if(json)jsonExport.launch("rexton-$id.json") else csvExport.launch("rexton-$id.csv") }
+                }
+            }
+        }
+    }
+}
+@Composable private fun Heading(title:String,sub:String?=null){Column(Modifier.padding(top=18.dp,bottom=10.dp)){Text(title,fontSize=21.sp,fontWeight=FontWeight.Bold);sub?.let{Text(it,fontSize=12.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)}}}
+@Composable private fun Hint(text:String){Text(text,fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(vertical=8.dp))}
+@Composable private fun DeviceCard(device:AdapterDevice,enabled:Boolean,model:DiagnosticsViewModel,ble:Boolean){
+    OutlinedCard(Modifier.fillMaxWidth().padding(vertical=4.dp)) {Column(Modifier.padding(12.dp)){Text(device.title,fontWeight=FontWeight.Bold);Text("${device.address} · ${device.rssi?.let{"$it dBm"} ?: "сопряжён"}",fontFamily=FontFamily.Monospace,fontSize=11.sp);OutlinedButton(onClick={if(ble)model.connectBle(device.address)else model.connectSpp(device.address)},enabled=enabled){Text(if(ble)"Обнаружить GATT" else "Подключить Classic SPP")}}}
+}
+@Composable private fun ConnectionScreen(s:DiagnosticState,devices:List<AdapterDevice>,m:DiagnosticsViewModel,onPermissions:()->Unit,onEnable:()->Unit,onSettings:()->Unit){
+    var scenario by rememberSaveable { mutableStateOf(ElmSimulator.Scenario.NORMAL) }
+    val canConnect=!s.busy && !s.connected
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=16.dp)){
+        Heading("Только чтение", "Стандартный OBD-II / EOBD. Фирменная K-line-инициализация отключена.")
+        if(s.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if(s.connected || s.busy || s.channels.isNotEmpty()) OutlinedButton(onClick={m.disconnect()}){Text("Отключить / отменить")}
+        if(s.identity.isNotBlank()) {Text(s.identity,fontFamily=FontFamily.Monospace,color=Green);Hint("Протокол: ${s.protocol}")}
+        if(s.connected) Button(onClick={m.probe()},enabled=!s.busy){Text("Безопасный тест ECU")}
+        if(s.channels.isNotEmpty()){
+            Heading("RX / TX канал","UUID получены от устройства. Выберите подходящее сочетание; автоматического перебора с записью нет.")
+            s.channels.forEach { ch -> OutlinedCard(Modifier.fillMaxWidth().padding(vertical=4.dp)){Column(Modifier.padding(12.dp)){Text(ch.label,fontSize=11.sp,fontFamily=FontFamily.Monospace);Button(onClick={m.useChannel(ch)},enabled=!s.busy){Text("Выбрать и проверить ELM")}}} }
+        }
+        Heading("Bluetooth LE", "Для поиска нужны разрешения «Устройства поблизости». На Android 8–11 — разрешение геолокации и включённая служба геолокации.")
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(onClick=onPermissions,enabled=canConnect){Text("Разрешить и найти")};OutlinedButton(onClick=onEnable,enabled=canConnect){Text("Включить BT")}}
+        devices.forEach { DeviceCard(it,canConnect,m,true) }
+        Heading("Classic SPP", "Отдельный транспорт для сопряжённых устройств. Наличие сервиса проверяется через SDP.")
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton(onClick=onSettings){Text("Настройки BT")};TextButton(onClick={m.refreshBonded()},enabled=canConnect){Text("Обновить")}}
+        s.bonded.forEach{DeviceCard(it,canConnect,m,false)}
+        Heading("Без автомобиля", "Симулятор не использует Bluetooth и не передаёт команды в ECU.")
+        ElmSimulator.Scenario.entries.forEach { item -> Row(Modifier.fillMaxWidth().clickable(enabled=canConnect){scenario=item}.padding(vertical=2.dp)){RadioButton(selected=scenario==item,onClick={scenario=item},enabled=canConnect);Text(when(item){ElmSimulator.Scenario.NORMAL->"CAN: два ECU и пример DTC";ElmSimulator.Scenario.KLINE->"K-line / KWP";ElmSimulator.Scenario.NO_DATA->"NO DATA";ElmSimulator.Scenario.TIMEOUT->"Таймаут без prompt";ElmSimulator.Scenario.STOPPED_ONCE->"STOPPED и повтор"},Modifier.padding(top=12.dp))} }
+        Button(onClick={m.simulate(scenario)},enabled=canConnect){Text("Запустить симулятор")}
+        Spacer(Modifier.height(32.dp))
+    }
+}
+@Composable private fun Dashboard(s:DiagnosticState,m:DiagnosticsViewModel){
+    LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+        item{Heading("Параметры двигателя","Значения публикуются только после ответа поддерживающего ECU.");Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(onClick={m.probe()},enabled=s.connected&&!s.busy){Text("Тест ECU")};OutlinedButton(onClick={m.togglePolling()},enabled=s.connected&&!s.busy&&s.support.isNotEmpty()){Text(if(s.polling)"Пауза"else"Начать опрос")}}}
+        if(s.readings.isEmpty())item{Hint("Показаний пока нет. Выполните безопасный тест ECU.")}
+        items(s.readings,key={"${it.ecu}-${it.pid}"}){r->
+            Card(Modifier.fillMaxWidth()){Column(Modifier.padding(18.dp)){Text(r.title,fontSize=14.sp);Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(r.value?.let{if(it%1.0==0.0)it.toLong().toString()else String.format(Locale.US,"%.1f",it)} ?: "—",fontFamily=FontFamily.Monospace,fontSize=40.sp,color=if(r.status=="Получено")Green else Amber);Text(r.unit,Modifier.padding(top=22.dp),color=MaterialTheme.colorScheme.onSurfaceVariant)};Text("${r.status} · ECU ${r.ecu ?: "не установлен"}",fontSize=12.sp);Text(r.updated,fontSize=10.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)}}
+        }
+        item{Hint("Давление во впуске абсолютное. Показания АКПП и температура ATF в этот MVP не включены. При сворачивании приложения опрос ставится на паузу.")}
+    }
+}
+@Composable private fun DtcScreen(s:DiagnosticState,m:DiagnosticsViewModel){
+    LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+        item{Heading("Коды неисправностей", "Чтение 03 / 07 / 0A. Команд очистки нет.");Button(onClick={m.scanDtc()},enabled=s.connected&&!s.busy){Text("Прочитать DTC")}}
+        item{Text("Руководство: применимость к ECU",fontWeight=FontWeight.Bold);Hint("Выбор двигателя относится к описаниям DTC и не включает фирменные команды. Вариант ECU автомобиля пока не подтверждён.");listOf("UNKNOWN" to "Не установлен — только коды", "D27DT_EU4" to "D27DT · Euro 4", "D27DTP_EU4" to "D27DTP · Euro 4").forEach{(id,title)->Row(Modifier.fillMaxWidth().clickable{m.setManualVariant(id)}){RadioButton(s.manualVariant==id,{m.setManualVariant(id)});Text(title,Modifier.padding(top=12.dp))}}}
+        item{Text("ECU двигателя для описаний",fontWeight=FontWeight.Bold);Hint("Для других ECU описания двигателя не применяются. Адрес ECU должен быть подтверждён.");val ecus=(s.support.mapNotNull{it.ecu}+s.dtcs.mapNotNull{it.ecu}).distinct();Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=s.manualEcu==null,onClick={m.setManualEcu(null)},label={Text("Не выбран")});ecus.forEach{ecu->FilterChip(selected=s.manualEcu==ecu,onClick={m.setManualEcu(ecu)},label={Text(ecu)})}}}
+        items(s.dtcStatus.entries.toList(),key={it.key}){(category,status)->Text("$category: $status",fontSize=12.sp,color=Amber)}
+        if(s.dtcs.isEmpty())item{Hint(if(s.dtcStatus.isEmpty())"DTC ещё не прочитаны."else"Полученные коды не отображаются. Состояние каждого режима чтения указано выше; NO DATA не означает отсутствие ошибок.")}
+        items(s.dtcs,key={"${it.category}-${it.ecu}-${it.code}"}){dtc->
+            val definition=m.description(dtc.code,dtc.ecu)
+            OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp)){Text(dtc.code,fontSize=26.sp,fontWeight=FontWeight.Bold,fontFamily=FontFamily.Monospace,color=Amber);Text("${dtc.category} · ECU ${dtc.ecu ?: "не установлен"}",fontSize=12.sp);Spacer(Modifier.height(8.dp));Text(definition?.description ?: "Подтверждённое описание для выбранного руководства не добавлено");definition?.let{Hint("${it.manual} · ${it.edition}\nСтраница ${it.page}\n${it.sourceUrl}")}}}
+        }
+        item{Hint("Описание кода указывает обнаруженное условие. Оно само по себе не устанавливает причину неисправности. Источники Car Scanner для DTC не используются.")}
+    }
+}
+@Composable private fun PidScreen(s:DiagnosticState){
+    LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+        item{Heading("Поддерживаемые PID", "Bitmap хранится отдельно для каждого ECU. Список не означает, что приложение декодирует или опрашивает каждый PID.")}
+        if(s.support.isEmpty())item{Hint("Поддержка не установлена. Выполните тест ECU.")}
+        s.support.groupBy{it.ecu}.forEach{(ecu,ranges)->
+            item{Text("ECU ${ecu ?: "не установлен"}",color=Green,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=16.dp))}
+            val pids=ranges.flatMap{it.supported}.distinct().sorted()
+            if(pids.isEmpty())item{Hint("В полученной карте ни один PID не объявлен")}
+            items(pids,key={"$ecu-$it"}){pid-> val def=StandardPids.dashboard.find{it.pid==pid};Text("%02X".format(pid)+"   "+(def?.title ?: if(pid in listOf(0x20,0x40,0x60))"Следующая карта поддержки"else"Стандартный PID; декодер в MVP отсутствует"),fontSize=13.sp)}
+        }
+    }
+}
+@Suppress("DEPRECATION")
+@Composable private fun LogScreen(s:DiagnosticState){
+    val clipboard=LocalClipboardManager.current
+    LazyColumn(contentPadding=PaddingValues(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+        item{Heading("Журнал обмена", "Последние 300 событий. Полный TX/RX и hex сохраняются в записываемой сессии.");OutlinedButton(onClick={clipboard.setText(AnnotatedString(s.logs.joinToString("\n")))}){Text("Копировать видимый журнал")}}
+        items(s.logs.asReversed()){Text(it,fontFamily=FontFamily.Monospace,fontSize=11.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+    }
+}
+@Composable private fun SessionScreen(s:DiagnosticState,m:DiagnosticsViewModel,onExport:(String,Boolean)->Unit){
+    LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+        item{Heading("Диагностические сессии", "Запись начинается при подключении. Файлы хранятся локально; экспорт не требует доступа ко всему хранилищу.");Text(if(s.recording!=null)"● Идёт запись"else"Запись остановлена",color=if(s.recording!=null)Green else Amber);Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton(onClick={m.toggleRecording()},enabled=s.recording!=null||s.connected){Text(if(s.recording!=null)"Завершить запись"else"Начать запись")};TextButton(onClick={m.refreshSessions()}){Text("Обновить")}}}
+        items(s.sessions,key={it.id}){session->OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){Text(session.id,fontSize=11.sp,fontFamily=FontFamily.Monospace);Text("${session.bytes/1024} КБ",fontSize=12.sp);Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(onClick={onExport(session.id,true)}){Text("JSON")};OutlinedButton(onClick={onExport(session.id,false)}){Text("CSV")}}}}}
+    }
+}

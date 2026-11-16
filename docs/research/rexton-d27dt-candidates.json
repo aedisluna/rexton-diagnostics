@@ -1,0 +1,525 @@
+{
+  "schema_version": 1,
+  "purpose": "static interoperability research; not an executable ECU profile",
+  "runtime_enabled": false,
+  "validation_status": "extracted_from_apk_only",
+  "source": {
+    "apk_name": "com.ovz.carscanner.rustore_42002043_rs.apk",
+    "package": "com.ovz.carscanner.rustore",
+    "version_name": "2.2.42",
+    "version_code": 42002043,
+    "apk_sha256": "712672c1ff1e58423ed073f1d5ae7c2bb4f305f249bdfefe67ebe6a9d30fe386",
+    "assembly_sha256": "b2bb4478d05fec4c04d91772a5b42eea8ba6b71d904b42f65f5203514cb8c63e",
+    "resource": "CarScannerMaui.EmbeddedFiles.profiles7.db",
+    "compressed_resource_sha256": "d9563632988aa5c2e69d49964ee46219040e48e2739610764f12e373fd6fcc84",
+    "profile_index": "601",
+    "profile_name": "Kyron, Action, Rexton Diesel (D20DT, D27DT)",
+    "profile_alias": "116d3955de05402a9c000b970187ade6"
+  },
+  "observed_transport_configuration": {
+    "elm_protocol_setting": "ATSP5",
+    "elm_request_header_setting": "ATSH8110F1",
+    "vehicle_protocol_claim": "ISO 14230-4 / KWP fast initialization; not verified on this Rexton"
+  },
+  "observed_session_control_commands_requiring_review": [
+    "1081",
+    "3E"
+  ],
+  "observed_custom_read_requests": [
+    "2150",
+    "21B0",
+    "21B1"
+  ],
+  "activation_policy": "Never load this research file as a runtime profile. Preserve the standard MVP command allowlist. Require separate validation before enabling any additional vehicle commands.",
+  "atf_temperature_in_this_profile": {
+    "found": false,
+    "scope": "profile 601 only; does not prove that the vehicle cannot expose ATF temperature"
+  },
+  "candidates": [
+    {
+      "source_id": 11980000,
+      "label_ru": "Давление в рампе, альтернативное смещение 0",
+      "source_label": "RES(PID_0123) (Offset value 0)",
+      "request_as_found": "2150",
+      "definition": {
+        "kind": "unsigned_bytes_big_endian",
+        "start_byte_zero_based": 0,
+        "byte_count": 2,
+        "multiplier": 1.0,
+        "effective_divider": 2.0,
+        "offset": 0.0
+      },
+      "minimum_decoded_data_bytes": 2,
+      "source_unit_id": 13,
+      "source_unit_name": "Nm",
+      "source_bounds": {
+        "min": 0.0,
+        "max": 32767.0,
+        "meaning": "source metadata only; not validated physical bounds"
+      },
+      "warnings": [
+        "not_verified_on_vehicle",
+        "source_pressure_label_has_torque_unit_Nm",
+        "alternative_byte_offsets_require_evidence"
+      ]
+    },
+    {
+      "source_id": 11980001,
+      "label_ru": "Давление в рампе, альтернативное смещение 1",
+      "source_label": "RES(PID_0123) (Offset value 1)",
+      "request_as_found": "2150",
+      "definition": {
+        "kind": "arithmetic_formula",
+        "expression_as_found": "(C*256+D)/2",
+        "variable_origin": "A = decoded diagnostic data[0]; not raw Bluetooth/ELM bytes"
+      },
+      "minimum_decoded_data_bytes": 4,
+      "source_unit_id": 13,
+      "source_unit_name": "Nm",
+      "source_bounds": {
+        "min": 0.0,
+        "max": 32767.0,
+        "meaning": "source metadata only; not validated physical bounds"
+      },
+      "warnings": [
+        "not_verified_on_vehicle",
+        "source_pressure_label_has_torque_unit_Nm",
+        "alternative_byte_offsets_require_evidence"
+      ]
+    },
+    {
+      "source_id": 11980002,
+      "label_ru": "Давление наддува, вариант 1",
+      "source_label": "RES(PID_Status_BoostPressure)",
+      "request_as_found": "21B0",
+      "definition": {
+        "kind": "arithmetic_formula",
+        "expression_as_found": "E*13",
+        "variable_origin": "A = decoded diagnostic data[0]; not raw Bluetooth/ELM bytes"
+      },
+      "minimum_decoded_data_bytes": 5,
+      "source_unit_id": 52,
+      "source_unit_name": "mbar",
+      "source_bounds": {
+        "min": 0.0,
+        "max": 3315.0,
+        "meaning": "source metadata only; not validated physical bounds"
+      },
+      "warnings": [
+        "not_verified_on_vehicle",
+        "same_payload_byte_has_different_source_labels_and_scaling"
+      ]
+    },
+    {
+      "source_id": 11980003,
+      "label_ru": "Передача AT Gear (DC5AT)",
+      "source_label": "AT Gear (DC5AT)",
+      "request_as_found": "21B0",
+      "definition": {
+        "kind": "unsigned_bytes_big_endian",
+        "start_byte_zero_based": 23,
+        "byte_count": 1,
+        "multiplier": 1.0,
+        "effective_divider": 1.0,
+        "offset": 0.0
+      },
+      "minimum_decoded_data_bytes": 24,
+      "source_unit_id": 0,
+      "source_unit_name": "None",
+      "source_bounds": {
+        "min": 0.0,
+        "max": 5.0,
+        "meaning": "source metadata only; not validated physical bounds"
+      },
+      "warnings": [
+        "not_verified_on_vehicle"
+      ]
+    },
+    {
+      "source_id": 11980004,
+      "label_ru": "Перепад давления DPF",
+      "source_label": "DPF differential pressure",
+      "request_as_found": "21B0",
+      "definition": {
+        "kind": "arithmetic_formula",
+        "expression_as_found": "AN*3000/256",
+        "variable_origin": "A = decoded diagnostic data[0]; not raw Bluetooth/ELM bytes"
+      },
+      "minimum_decoded_data_bytes": 40,
+      "source_unit_id": 52,
+      "source_unit_name": "mbar",
+      "source_bounds": {
+        "min": 0.0,
+        "max": 3000.0,
+        "meaning": "source metadata only; not validated physical bounds"
+      },
+      "warnings": [
+        "not_verified_on_vehicle",
+        "vehicle_DPF_presence_not_established"
+      ]
+    },
+    {
+      "source_id": 11980005,
+      "label_ru": "Температура охлаждающей жидкости",
+      "source_label": "RES(PID_0105)",
+      "request_as_found": "21B0",
+      "definition": {
+        "kind": "arithmetic_formula",
+        "expression_as_found": "(M)-50",
+        "variable_origin": "A = decoded diagnostic data[0]; not raw Bluetooth/ELM bytes"
+      },
+      "minimum_decoded_data_bytes": 13,
+      "source_unit_id": 15,
+      "source_unit_name": "celicium",
+      "source_bounds": {
+        "min": 0.0,
+        "max": 0.0,
+        "meaning": "source metadata only; not validated physical bounds"
+      },
+      "warnings": [
+        "not_verified_on_vehicle"
+      ]
+    },
+    {
+      "source_id": 11980006,
+      "label_ru": "Скорость автомобиля",
+      "source_label": "RES(PID_010D)",
+      "request_as_found": "21B0",
+      "definition": {
+        "kind": "unsigned_bytes_big_endian",
+        "start_byte_zero_based": 21,
+        "byte_count": 1,
+        "multiplier": 1.0,
+        "effective_divider": 1.0,
+        "offset": 0.0
+      },
+      "minimum_decoded_data_bytes": 22,
+      "source_unit_id": 1,
+      "source_unit_name": "kmh",
+      "source_bounds": {
+        "min": 0.0,
+        "max": 0.0,
+        "meaning": "source metadata only; not validated physical bounds"
+      },
+      "warnings": [
+        "not_verified_on_vehicle"
+      ]
+    },
+    {
+      "source_id": 11980007,
+      "label_ru": "Температура воздуха на впуске",
+      "source_label": "RES(PID_010F)",
+      "request_as_found": "21B0",
+      "definition": {
+        "kind": "arithmetic_formula",
+        "expression_as_found": "(O)-50",
+        "variable_origin": "A = decoded diagnostic data[0]; not raw Bluetooth/ELM bytes"
+      },
+      "minimum_decoded_data_bytes": 15,
+      "source_unit_id": 15,
+      "source_unit_name": "celicium",
+      "source_bounds": {
+        "min": 0.0,
+        "max": 0.0,
+        "meaning": "source metadata only; not validated physical bounds"
+      },
+      "warnings": [
+        "not_verified_on_vehicle"
+      ]
+    },
+    {
+      "source_id": 11980008,
+      "label_ru": "Положение дросселя, вариант 1",
+      "source_label": "RES(PID_0111) #1",
+      "request_as_found": "21B0",
+      "definition": {
+        "kind": "arithmetic_formula",
+        "expression_as_found": "(E)*0.390625",
+        "variable_origin": "A = decoded diagnostic data[0]; not raw Bluetooth/ELM bytes"
+      },
+      "minimum_decoded_data_bytes": 5,
+      "source_unit_id": 14,
+      "source_unit_name": "percent",
+      "source_bounds": {
+        "min": 0.0,
+        "max": 0.0,
+        "meaning": "source metadata only; not validated physical bounds"
+      },
+      "warnings": [
+        "not_verified_on_vehicle",
+        "same_payload_byte_has_different_source_labels_and_scaling"
+      ]
+    },
+    {
+      "source_id": 11980009,
+      "label_ru": "Положение дросселя, вариант 2",
+      "source_label": "RES(PID_0111) #2",
+      "request_as_found": "21B0",
+      "definition": {
+        "kind": "arithmetic_formula",
+        "expression_as_found": "(F)*0.390625",
+        "variable_origin": "A = decoded diagnostic data[0]; not raw Bluetooth/ELM bytes"
+      },
+      "minimum_decoded_data_bytes": 6,
+      "source_unit_id": 14,
+      "source_unit_name": "percent",
+      "source_bounds": {
+        "min": 0.0,
+        "max": 0.0,
+        "meaning": "source metadata only; not validated physical bounds"
+      },
+      "warnings": [
+        "not_verified_on_vehicle"
+      ]
+    },
+    {
+      "source_id": 11980010,
+      "label_ru": "Напряжение ECU",
+      "source_label": "RES(PID_0142)",
+      "request_as_found": "21B0",
+      "definition": {
+        "kind": "arithmetic_formula",
+        "expression_as_found": "(S)*0.1",
+        "variable_origin": "A = decoded diagnostic data[0]; not raw Bluetooth/ELM bytes"
+      },
+      "minimum_decoded_data_bytes": 19,
+      "source_unit_id": 10,
+      "source_unit_name": "volts",
+      "source_bounds": {
+        "min": 0.0,
+        "max": 0.0,
+        "meaning": "source metadata only; not validated physical bounds"
+      },
+      "warnings": [
+        "not_verified_on_vehicle"
+      ]
+    },
+    {
+      "source_id": 11980011,
+      "label_ru": "Положение педали акселератора",
+      "source_label": "RES(PID_015A)",
+      "request_as_found": "21B0",
+      "definition": {
+        "kind": "arithmetic_formula",
+        "expression_as_found": "(I)*0.390625",
+        "variable_origin": "A = decoded diagnostic data[0]; not raw Bluetooth/ELM bytes"
+      },
+      "minimum_decoded_data_bytes": 9,
+      "source_unit_id": 14,
+      "source_unit_name": "percent",
+      "source_bounds": {
+        "min": 0.0,
+        "max": 0.0,
+        "meaning": "source metadata only; not validated physical bounds"
+      },
+      "warnings": [
+        "not_verified_on_vehicle"
+      ]
+    },
+    {
+      "source_id": 11980012,
+      "label_ru": "Температура топлива",
+      "source_label": "RES(PID_FUEL_TEMPERATURE)",
+      "request_as_found": "21B0",
+      "definition": {
+        "kind": "arithmetic_formula",
+        "expression_as_found": "(B)-50",
+        "variable_origin": "A = decoded diagnostic data[0]; not raw Bluetooth/ELM bytes"
+      },
+      "minimum_decoded_data_bytes": 2,
+      "source_unit_id": 15,
+      "source_unit_name": "celicium",
+      "source_bounds": {
+        "min": 0.0,
+        "max": 0.0,
+        "meaning": "source metadata only; not validated physical bounds"
+      },
+      "warnings": [
+        "not_verified_on_vehicle"
+      ]
+    },
+    {
+      "source_id": 11980013,
+      "label_ru": "Давление в рампе",
+      "source_label": "RES(PID_0123)",
+      "request_as_found": "21B1",
+      "definition": {
+        "kind": "unsigned_bytes_big_endian",
+        "start_byte_zero_based": 9,
+        "byte_count": 1,
+        "multiplier": 10.0,
+        "effective_divider": 1.0,
+        "offset": 0.0
+      },
+      "minimum_decoded_data_bytes": 10,
+      "source_unit_id": 48,
+      "source_unit_name": "bar",
+      "source_bounds": {
+        "min": 0.0,
+        "max": 2550.0,
+        "meaning": "source metadata only; not validated physical bounds"
+      },
+      "warnings": [
+        "not_verified_on_vehicle"
+      ]
+    },
+    {
+      "source_id": 11980014,
+      "label_ru": "Расход воздуха, подпись PID_0110",
+      "source_label": "RES(PID_0110)",
+      "request_as_found": "21B1",
+      "definition": {
+        "kind": "arithmetic_formula",
+        "expression_as_found": "K*10",
+        "variable_origin": "A = decoded diagnostic data[0]; not raw Bluetooth/ELM bytes"
+      },
+      "minimum_decoded_data_bytes": 11,
+      "source_unit_id": 68,
+      "source_unit_name": "mg_stroke",
+      "source_bounds": {
+        "min": 0.0,
+        "max": 2550.0,
+        "meaning": "source metadata only; not validated physical bounds"
+      },
+      "warnings": [
+        "not_verified_on_vehicle"
+      ]
+    },
+    {
+      "source_id": 11980015,
+      "label_ru": "Положение EGR",
+      "source_label": "EGR valve",
+      "request_as_found": "21B1",
+      "definition": {
+        "kind": "unsigned_bytes_big_endian",
+        "start_byte_zero_based": 12,
+        "byte_count": 1,
+        "multiplier": 100.0,
+        "effective_divider": 255.0,
+        "offset": 0.0
+      },
+      "minimum_decoded_data_bytes": 13,
+      "source_unit_id": 14,
+      "source_unit_name": "percent",
+      "source_bounds": {
+        "min": 0.0,
+        "max": 100.0,
+        "meaning": "source metadata only; not validated physical bounds"
+      },
+      "warnings": [
+        "not_verified_on_vehicle"
+      ]
+    },
+    {
+      "source_id": 11980016,
+      "label_ru": "Заданная цикловая подача",
+      "source_label": "Commanded RES(PID_Cycle_Consumption)",
+      "request_as_found": "21B1",
+      "definition": {
+        "kind": "arithmetic_formula",
+        "expression_as_found": "C/2",
+        "variable_origin": "A = decoded diagnostic data[0]; not raw Bluetooth/ELM bytes"
+      },
+      "minimum_decoded_data_bytes": 3,
+      "source_unit_id": 68,
+      "source_unit_name": "mg_stroke",
+      "source_bounds": {
+        "min": 0.0,
+        "max": 127.5,
+        "meaning": "source metadata only; not validated physical bounds"
+      },
+      "warnings": [
+        "not_verified_on_vehicle"
+      ]
+    },
+    {
+      "source_id": 11980017,
+      "label_ru": "Наддув, вариант 2 с единицей %",
+      "source_label": "RES(PID_Status_BoostPressure) v.2",
+      "request_as_found": "21B1",
+      "definition": {
+        "kind": "arithmetic_formula",
+        "expression_as_found": "L*100/255",
+        "variable_origin": "A = decoded diagnostic data[0]; not raw Bluetooth/ELM bytes"
+      },
+      "minimum_decoded_data_bytes": 12,
+      "source_unit_id": 14,
+      "source_unit_name": "percent",
+      "source_bounds": {
+        "min": 0.0,
+        "max": 100.0,
+        "meaning": "source metadata only; not validated physical bounds"
+      },
+      "warnings": [
+        "not_verified_on_vehicle",
+        "source_boost_pressure_label_has_percent_unit"
+      ]
+    },
+    {
+      "source_id": 11980018,
+      "label_ru": "Обороты двигателя",
+      "source_label": "RES(PID_010C)",
+      "request_as_found": "21B1",
+      "definition": {
+        "kind": "arithmetic_formula",
+        "expression_as_found": "(D)*32",
+        "variable_origin": "A = decoded diagnostic data[0]; not raw Bluetooth/ELM bytes"
+      },
+      "minimum_decoded_data_bytes": 4,
+      "source_unit_id": 6,
+      "source_unit_name": "rpm",
+      "source_bounds": {
+        "min": 0.0,
+        "max": 0.0,
+        "meaning": "source metadata only; not validated physical bounds"
+      },
+      "warnings": [
+        "not_verified_on_vehicle"
+      ]
+    },
+    {
+      "source_id": 11980019,
+      "label_ru": "Крутящий момент, подпись PID_0162",
+      "source_label": "RES(PID_0162)",
+      "request_as_found": "21B1",
+      "definition": {
+        "kind": "arithmetic_formula",
+        "expression_as_found": "((E)*2)-100",
+        "variable_origin": "A = decoded diagnostic data[0]; not raw Bluetooth/ELM bytes"
+      },
+      "minimum_decoded_data_bytes": 5,
+      "source_unit_id": 13,
+      "source_unit_name": "Nm",
+      "source_bounds": {
+        "min": 0.0,
+        "max": 0.0,
+        "meaning": "source metadata only; not validated physical bounds"
+      },
+      "warnings": [
+        "not_verified_on_vehicle"
+      ]
+    },
+    {
+      "source_id": 11980020,
+      "label_ru": "Цикловая подача",
+      "source_label": "RES(PID_Cycle_Consumption)",
+      "request_as_found": "21B1",
+      "definition": {
+        "kind": "arithmetic_formula",
+        "expression_as_found": "U/2",
+        "variable_origin": "A = decoded diagnostic data[0]; not raw Bluetooth/ELM bytes"
+      },
+      "minimum_decoded_data_bytes": 21,
+      "source_unit_id": 68,
+      "source_unit_name": "mg_stroke",
+      "source_bounds": {
+        "min": 0.0,
+        "max": 0.0,
+        "meaning": "source metadata only; not validated physical bounds"
+      },
+      "warnings": [
+        "not_verified_on_vehicle"
+      ]
+    }
+  ]
+}

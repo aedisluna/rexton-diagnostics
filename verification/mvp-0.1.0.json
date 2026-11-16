@@ -1,0 +1,79 @@
+{
+  "date": "2026-11-16",
+  "version": "0.1.0",
+  "checks": ":core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug",
+  "tests": [
+    {
+      "name": "dev.rexton.app.ManualCatalogueTest",
+      "tests": "1",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "dev.rexton.app.SessionStoreTest",
+      "tests": "5",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "dev.rexton.core.ProtocolTest",
+      "tests": "12",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "dev.rexton.core.RobustnessTest",
+      "tests": "7",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    }
+  ],
+  "total_tests": 25,
+  "lint_errors": 0,
+  "lint_warnings": [
+    {
+      "id": "UnusedAttribute",
+      "severity": "Warning"
+    },
+    {
+      "id": "GradleDependency",
+      "severity": "Warning"
+    },
+    {
+      "id": "GradleDependency",
+      "severity": "Warning"
+    },
+    {
+      "id": "GradleDependency",
+      "severity": "Warning"
+    },
+    {
+      "id": "GradleDependency",
+      "severity": "Warning"
+    },
+    {
+      "id": "NewerVersionAvailable",
+      "severity": "Warning"
+    },
+    {
+      "id": "NewerVersionAvailable",
+      "severity": "Warning"
+    },
+    {
+      "id": "DataExtractionRules",
+      "severity": "Warning"
+    }
+  ],
+  "apk_bytes": 11202777,
+  "apk_sha256": "f8e5cda353647019b31fe24808022563f7ac9a3e1fc8f97fc6c8a6da310e13b3",
+  "apk_zip_crc": "pass",
+  "manual_dtc_definitions": 48,
+  "hardware_testing": "not performed: no Android devices attached",
+  "vehicle_testing": "not performed",
+  "manual_sha256": "8a4a824c9ee31204758aeed04f66edf6ce5f6f132d6770972f29d8a5429ae4bf",
+  "car_scanner_dtc_used": false
+}

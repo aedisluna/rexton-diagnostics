@@ -1,0 +1,434 @@
+[
+  {
+    "code": "P0100",
+    "description": "Нарушение работы измерителя массы воздуха HFM",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 7; PDF 228; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0102",
+    "description": "Низкий сигнал HFM; в таблице указан обрыв цепи",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 7; PDF 228; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0103",
+    "description": "Высокий сигнал HFM; в таблице указано замыкание цепи",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 8; PDF 229; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0105",
+    "description": "Нарушение питания датчика давления наддува",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 8; PDF 229; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0106",
+    "description": "Высокий сигнал датчика давления наддува",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 9; PDF 230; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0107",
+    "description": "Обрыв цепи датчика наддува или замыкание на массу",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 9; PDF 230; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0108",
+    "description": "Замыкание цепи датчика давления наддува",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 10; PDF 231; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0109",
+    "description": "Низкий сигнал датчика давления наддува",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 10; PDF 231; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0110",
+    "description": "Нарушение питания цепи датчика температуры впускного воздуха",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 11; PDF 232; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0112",
+    "description": "Обрыв цепи датчика температуры впускного воздуха",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 12; PDF 233; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0113",
+    "description": "Замыкание цепи датчика температуры впускного воздуха",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 13; PDF 234; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0115",
+    "description": "Нарушение питания датчика температуры ОЖ",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 13; PDF 234; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0117",
+    "description": "Обрыв цепи датчика температуры ОЖ",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 13; PDF 234; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0118",
+    "description": "Замыкание цепи датчика температуры ОЖ",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 14; PDF 235; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0120",
+    "description": "Нарушение питания первого датчика педали акселератора",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 14; PDF 235; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0122",
+    "description": "Обрыв цепи первого датчика педали акселератора",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 14; PDF 235; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0123",
+    "description": "Замыкание цепи первого датчика педали акселератора",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 14; PDF 235; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0171",
+    "description": "Недостаточная минимальная подача MDP форсунки №1",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 15; PDF 236; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0172",
+    "description": "Недостаточная минимальная подача MDP форсунки №2",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 15; PDF 236; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0173",
+    "description": "Недостаточная минимальная подача MDP форсунки №3",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 15; PDF 236; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0174",
+    "description": "Недостаточная минимальная подача MDP форсунки №4",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 15; PDF 236; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0175",
+    "description": "Недостаточная минимальная подача MDP форсунки №5",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 15; PDF 236; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0180",
+    "description": "Нарушение работы датчика температуры топлива",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 15; PDF 236; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0182",
+    "description": "Замыкание цепи датчика температуры топлива на массу",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 16; PDF 237; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0183",
+    "description": "Замыкание цепи датчика температуры топлива на питание",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 16; PDF 237; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0190",
+    "description": "Нарушение питания датчика давления в топливной рампе",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 17; PDF 238; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0191",
+    "description": "Нарушение сигнала датчика давления в топливной рампе",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 17; PDF 238; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0192",
+    "description": "Обрыв цепи датчика давления в топливной рампе",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 17; PDF 238; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0193",
+    "description": "Замыкание цепи датчика давления в топливной рампе",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 18; PDF 239; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0201",
+    "description": "Обрыв электрической цепи форсунки №1",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 18; PDF 239; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0202",
+    "description": "Обрыв электрической цепи форсунки №2",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 18; PDF 239; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0203",
+    "description": "Обрыв электрической цепи форсунки №3",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 18; PDF 239; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0204",
+    "description": "Обрыв электрической цепи форсунки №4",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 18; PDF 239; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0205",
+    "description": "Обрыв электрической цепи форсунки №5",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 18; PDF 239; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0220",
+    "description": "Нарушение питания второго датчика педали акселератора",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 19; PDF 240; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0222",
+    "description": "Обрыв цепи второго датчика педали акселератора",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 19; PDF 240; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0223",
+    "description": "Замыкание цепи второго датчика педали акселератора",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 19; PDF 240; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0335",
+    "description": "Отсутствует сигнал датчика положения коленчатого вала",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 22; PDF 243; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0341",
+    "description": "Нарушение сигнала датчика распредвала; недостаточная синхронизация",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 22; PDF 243; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0372",
+    "description": "Нарушение работы датчика угла коленчатого вала",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 23; PDF 244; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0560",
+    "description": "Нарушение напряжения аккумуляторной батареи",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 27; PDF 248; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0562",
+    "description": "Низкое напряжение аккумуляторной батареи",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 27; PDF 248; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0563",
+    "description": "Высокое напряжение аккумуляторной батареи",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 28; PDF 249; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0571",
+    "description": "Нарушение сигнала выключателя педали тормоза",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006",
+    "page": "ECU / DIESEL, стр. 28; PDF 249; индекс PDF 225",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=225"
+  },
+  {
+    "code": "P0405",
+    "description": "Расхождение заданного и измеренного открытого положения E-EGR",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; новые DTC D27DTP",
+    "page": "1491 DIAGNOSIS, стр. 29; PDF 209",
+    "ecuProfile": "D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=209"
+  },
+  {
+    "code": "P0406",
+    "description": "Расхождение заданного и измеренного закрытого положения E-EGR",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; новые DTC D27DTP",
+    "page": "1491 DIAGNOSIS, стр. 29; PDF 209",
+    "ecuProfile": "D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=209"
+  },
+  {
+    "code": "P0407",
+    "description": "Низкий сигнал положения E-EGR",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; новые DTC D27DTP",
+    "page": "1491 DIAGNOSIS, стр. 29; PDF 209",
+    "ecuProfile": "D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=209"
+  },
+  {
+    "code": "P0408",
+    "description": "Высокий сигнал положения E-EGR",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; новые DTC D27DTP",
+    "page": "1491 DIAGNOSIS, стр. 29; PDF 209",
+    "ecuProfile": "D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=209"
+  }
+]

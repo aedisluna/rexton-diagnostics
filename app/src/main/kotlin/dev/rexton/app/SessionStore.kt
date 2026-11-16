@@ -1,0 +1,64 @@
+package dev.rexton.app
+
+import java.io.File
+import java.io.OutputStream
+import java.time.Instant
+import java.util.UUID
+import org.json.JSONObject
+
+data class SavedSession(val id: String, val bytes: Long)
+class SessionStore(private val directory: File) {
+    private val lock = Any()
+    private var owner = 0L
+    @Volatile var active: String? = null; private set
+    init { directory.mkdirs() }
+    fun start(transport: String, connectionOwner: Long = 0L): String = synchronized(lock) {
+        finish()
+        val id = Instant.now().toString().replace(":", "-") + "_" + UUID.randomUUID().toString().take(8)
+        active = id
+        owner = connectionOwner
+        append(JSONObject().put("type", "session_start").put("timestamp", Instant.now()).put("schema_version", 1).put("transport", transport).put("vehicle", "Rexton 2008 diesel 2.7 AT").put("ecu_variant_confirmed", false))
+        id
+    }
+    fun append(event: JSONObject, connectionOwner: Long? = null) = synchronized(lock) {
+        if(connectionOwner != null && connectionOwner != owner) return@synchronized
+        val id = active ?: return@synchronized
+        File(directory, "$id.jsonl").appendText(event.put("session_id", id).toString() + "\n", Charsets.UTF_8)
+    }
+    fun finish() = synchronized(lock) {
+        try { if (active != null) append(JSONObject().put("type", "session_end").put("timestamp", Instant.now())) } finally { active = null }
+    }
+    fun list(): List<SavedSession> = synchronized(lock) {
+        directory.listFiles().orEmpty().filter { it.extension == "jsonl" }.sortedByDescending { it.name }.map { SavedSession(it.nameWithoutExtension, it.length()) }
+    }
+    fun export(id: String, json: Boolean, output: OutputStream) {
+        require(id.matches(Regex("[A-Za-z0-9_.-]+")))
+        val file = File(directory, "$id.jsonl")
+        val snapshotLength = synchronized(lock) { file.length() }
+        val columns = listOf("timestamp","monotonic_nanos","session_id","type","command_id","command","direction","status","raw_layer","raw_hex","obd_payload_hex","raw_text","pid","value","unit","protocol","ecu","category","code","description","manual","manual_page","source_url","detail")
+        output.bufferedWriter(Charsets.UTF_8).use { writer ->
+            if (json) writer.write("{\"schema_version\":1,\"events\":[\n")
+            else { writer.write("\uFEFF"); writer.write(columns.joinToString(",")); writer.newLine() }
+            var first = true
+            val snapshot = object : java.io.FilterInputStream(file.inputStream()) {
+                private var remaining = snapshotLength
+                override fun read(): Int { if(remaining<=0)return -1;val value=super.read();if(value>=0)remaining--;return value }
+                override fun read(bytes: ByteArray, off: Int, len: Int): Int { if(remaining<=0)return -1;val n=super.read(bytes,off,minOf(len.toLong(),remaining).toInt());if(n>0)remaining-=n;return n }
+            }
+            snapshot.bufferedReader(Charsets.UTF_8).useLines { lines -> lines.forEach { line ->
+                val event = try { JSONObject(line) } catch (_: Exception) { JSONObject().put("type", "incomplete_record").put("raw_text",line).put("detail","Неполная запись после прерывания процесса") }
+                if (json) { if (!first) writer.write(",\n"); writer.write(event.toString()); first = false }
+                else { writer.write(columns.joinToString(",") { key -> csv(event.opt(key)) }); writer.newLine() }
+            } }
+            if (json) writer.write("\n]}\n")
+        }
+    }
+    companion object {
+        fun csv(value: Any?): String {
+            if (value == null || value == JSONObject.NULL) return ""
+            var text = value.toString()
+            if (value !is Number && text.trimStart().firstOrNull() in listOf('=','+','-','@')) text = "'" + text
+            return "\"" + text.replace("\"", "\"\"") + "\""
+        }
+    }
+}
