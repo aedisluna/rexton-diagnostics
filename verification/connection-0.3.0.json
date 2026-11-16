@@ -1,0 +1,117 @@
+{
+  "version": "0.3.0",
+  "date": "2026-11-16",
+  "apk": {
+    "name": "RextonDiagnostics-0.3.0-debug.apk",
+    "bytes": 11360036,
+    "sha256": "cfdfc5ff9413ec5cce3b391a233222f5c02e947fd61b1c6513eb5d79999e5c86",
+    "application_id": "dev.rexton.diagnostics",
+    "version_code": 3,
+    "min_sdk": 26,
+    "target_sdk": 36,
+    "signature_verified": true,
+    "same_signer_as_0_2_0": true,
+    "certificate_sha256": "01ff38c688fe38f3ce2ace36c12080f8a39f03279f25f37b5a64867807a8ec8c",
+    "zip_crc_verified": true,
+    "manual_dtc_asset_unchanged_from_0_2_0": true
+  },
+  "checks": {
+    "tests": [
+      {
+        "suite": "dev.rexton.core.ConnectionReplayTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "dev.rexton.core.InventoryTest",
+        "tests": 16,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "dev.rexton.core.LegacyKwpProbeTest",
+        "tests": 10,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "dev.rexton.core.ProtocolTest",
+        "tests": 12,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "dev.rexton.core.RobustnessTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "dev.rexton.app.ManualCatalogueTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "dev.rexton.app.SessionStoreTest",
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      }
+    ],
+    "total_tests": 53,
+    "lint_errors": 0,
+    "lint_warnings": 8,
+    "build_tasks": [
+      ":core:test",
+      ":app:testDebugUnitTest",
+      ":app:lintDebug",
+      ":app:assembleDebug"
+    ],
+    "sdk_path": "H:/Projects/Map/.android-sdk",
+    "gradle_offline_cache_used": true
+  },
+  "evidence": {
+    "session_zip_sha256": "17329d6086d167bd7c1a2c86545a290e6925b12db5970da26f688f8e01a714d2",
+    "car_scanner_log_sha256": "2170aa1e54bb999fcee87eaf148d997b7f9baf2b087f2e5de2474bc027f5f767",
+    "full_user_logs_published": false,
+    "minimal_deidentified_test_frames_in_source": true,
+    "successful_kwp_data_bytes": {
+      "21B0": 28,
+      "21B1": 45
+    },
+    "valid_b0_b1_frames_in_supplied_log": 66129,
+    "truncated_frames_in_supplied_log": 4,
+    "replay_initial_failure": "expected VEHICLE_UNREACHABLE, actual ADAPTER_ERROR",
+    "replay_after_fix": "passed"
+  },
+  "runtime": {
+    "activation": "explicit user button; no automatic fallback",
+    "read_requests": [
+      "21B0",
+      "21B1"
+    ],
+    "session_operations": [
+      "1081",
+      "3E"
+    ],
+    "ecu_target": "10",
+    "numeric_oem_decoders_enabled": false,
+    "continuous_kwp_polling_enabled": false,
+    "forbidden_ecu_operations_present": false
+  },
+  "not_verified": [
+    "APK 0.3.0 running on a physical Android phone",
+    "new APK K-line handshake with actual vehicle",
+    "exact ECU/engine/transmission variant",
+    "numeric OEM formulas and units"
+  ]
+}

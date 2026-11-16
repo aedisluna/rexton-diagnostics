@@ -53,7 +53,7 @@ class PidInventoryPlan {
 
 enum class InventoryStatus {
     DECODED, RAW_UNDECODED, EMPTY_DATA, SHORT_DATA, UNVERIFIED_BOUNDARY,
-    NOT_ADVERTISED_RESPONSE, AMBIGUOUS, NO_DATA, STOPPED, ADAPTER_ERROR, NEGATIVE_RESPONSE, NO_RESPONSE
+    NOT_ADVERTISED_RESPONSE, AMBIGUOUS, NO_DATA, STOPPED, VEHICLE_UNREACHABLE, ADAPTER_ERROR, NEGATIVE_RESPONSE, NO_RESPONSE
 }
 data class InventorySample(
     val ecu: String?, val pid: Int, val advertised: Boolean, val status: InventoryStatus,
@@ -122,6 +122,7 @@ class PidInventoryScanner(
                     !advertised -> InventoryStatus.NOT_ADVERTISED_RESPONSE
                     reply.status == ReplyStatus.NO_DATA -> InventoryStatus.NO_DATA
                     reply.status == ReplyStatus.STOPPED -> InventoryStatus.STOPPED
+                    reply.status == ReplyStatus.VEHICLE_UNREACHABLE -> InventoryStatus.VEHICLE_UNREACHABLE
                     reply.status != ReplyStatus.OK -> InventoryStatus.ADAPTER_ERROR
                     ambiguous -> InventoryStatus.AMBIGUOUS
                     negatives.isNotEmpty() -> InventoryStatus.NEGATIVE_RESPONSE

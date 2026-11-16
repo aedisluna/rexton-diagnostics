@@ -18,7 +18,7 @@ class ProtocolTest {
         assertEquals("OK",ElmText.clean("ATE0\r\rOK\r",Command.ECHO_OFF))
         assertEquals(ReplyStatus.NO_DATA,ElmText.status("SEARCHING...\rNO DATA"))
         assertEquals(ReplyStatus.STOPPED,ElmText.status("STOPPED"))
-        assertEquals(ReplyStatus.ADAPTER_ERROR,ElmText.status("BUS INIT: ERROR"))
+        assertEquals(ReplyStatus.VEHICLE_UNREACHABLE,ElmText.status("BUS INIT: ERROR"))
         assertEquals(ReplyStatus.ADAPTER_ERROR,ElmText.status("?"))
         assertEquals(6,ElmText.protocolNumber("A6")); assertNull(ElmText.protocolNumber("0"))
     }

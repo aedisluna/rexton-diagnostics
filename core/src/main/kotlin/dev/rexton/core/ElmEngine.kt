@@ -27,7 +27,8 @@ object ElmText {
         val upper = body.uppercase()
         return when {
             "STOPPED" in upper -> ReplyStatus.STOPPED
-            listOf("UNABLE TO CONNECT", "CAN ERROR", "BUS ERROR", "DATA ERROR", "BUFFER FULL", "BUS BUSY", "LV RESET", "<DATA ERROR").any { it in upper } || upper.lines().any { it.trim() == "?" } || Regex("BUS INIT.*ERROR").containsMatchIn(upper) -> ReplyStatus.ADAPTER_ERROR
+            "UNABLE TO CONNECT" in upper || Regex("BUS INIT.*ERROR").containsMatchIn(upper) -> ReplyStatus.VEHICLE_UNREACHABLE
+            listOf("CAN ERROR", "BUS ERROR", "DATA ERROR", "BUFFER FULL", "BUS BUSY", "LV RESET", "<DATA ERROR").any { it in upper } || upper.lines().any { it.trim() == "?" } -> ReplyStatus.ADAPTER_ERROR
             "NO DATA" in upper -> ReplyStatus.NO_DATA
             else -> ReplyStatus.OK
         }

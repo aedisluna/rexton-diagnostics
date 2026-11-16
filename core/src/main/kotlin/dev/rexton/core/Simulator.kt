@@ -5,19 +5,25 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 
 class ElmSimulator(private val scope: CoroutineScope, private val scenario: Scenario = Scenario.NORMAL) : ElmTransport {
-    enum class Scenario { NORMAL, NO_DATA, TIMEOUT, STOPPED_ONCE, KLINE, INVENTORY }
+    enum class Scenario { NORMAL, NO_DATA, TIMEOUT, STOPPED_ONCE, KLINE, INVENTORY, VGATE_UNREACHABLE, LEGACY_KWP }
     private val channel = Channel<ByteArray>(Channel.UNLIMITED)
     override val incoming = channel.receiveAsFlow()
     override val name = "СИМУЛЯТОР · ${scenario.name}"
     private var requests = 0
+    private var legacyProtocol=false
+    private var legacyHeader=false
+    private var legacyInitialized=false
+    private var legacySession=false
     private val jobs = mutableListOf<Job>()
     override suspend fun write(bytes: ByteArray) {
         val command = bytes.toString(Charsets.US_ASCII).trim()
         if (scenario == Scenario.TIMEOUT) return
         val body = when {
             scenario == Scenario.STOPPED_ONCE && requests++ == 0 -> "STOPPED"
-            command == "ATZ" || command == "ATI" -> "ELM327 SIMULATOR 1.0"
+            command == "ATZ" -> { legacyProtocol=false;legacyHeader=false;legacyInitialized=false;legacySession=false;"ELM327 SIMULATOR 1.0" }
+            command == "ATI" -> "ELM327 SIMULATOR 1.0"
             command == "AT@1" -> "Rexton Diagnostics Simulator"
+            scenario in listOf(Scenario.VGATE_UNREACHABLE,Scenario.LEGACY_KWP) -> legacyReply(command)
             command == "ATDP" -> if (scenario == Scenario.KLINE) "ISO 14230-4 KWP (FAST INIT)" else "ISO 15765-4 (CAN 11/500)"
             command == "ATDPN" -> if (scenario == Scenario.KLINE) "A5" else "A6"
             command.startsWith("AT") -> "OK"
@@ -48,6 +54,25 @@ class ElmSimulator(private val scope: CoroutineScope, private val scenario: Scen
         }
     }
 
+    private fun legacyReply(command: String): String {
+        fun kwp(payload: List<Int>): String {
+            val bytes=listOf(0x80 or payload.size,0xF1,0x10)+payload
+            return (bytes+listOf(bytes.sum() and 255)).joinToString(""){"%02X".format(it)}
+        }
+        return when(command) {
+            "ATSP0" -> {legacyProtocol=false;legacyInitialized=false;legacySession=false;"OK"}
+            "ATSP5" -> {legacyProtocol=true;"OK"}
+            "ATSH8110F1" -> {legacyHeader=true;"OK"}
+            "ATDP" -> if(legacyProtocol)"ISO 14230-4 KWP (FAST INIT)"else"AUTO"
+            "ATDPN" -> if(legacyProtocol)"5"else"A0"
+            "ATFI" -> {legacyInitialized=scenario==Scenario.LEGACY_KWP && legacyProtocol && legacyHeader;if(legacyInitialized)"BUS INIT: OK"else"BUS INIT: ERROR"}
+            "1081" -> if(legacyInitialized){legacySession=true;kwp(listOf(0x50,0x81))}else"BUS INIT: ERROR"
+            "3E" -> if(legacySession)kwp(listOf(0x7E))else"BUS INIT: ERROR"
+            "21B0" -> if(legacySession)kwp(listOf(0x61,0xB0)+List(28){(it*3+40) and 255})else"BUS INIT: ERROR"
+            "21B1" -> if(legacySession)kwp(listOf(0x61,0xB1)+List(45){(it*2+10) and 255})else"BUS INIT: ERROR"
+            else -> if(command.startsWith("AT"))"OK"else"SEARCHING...\rUNABLE TO CONNECT"
+        }
+    }
     private fun inventoryReply(command: String): String {
         val engine = mapOf(0 to setOf(5,11,12,13,31,32),32 to setOf(47,64),64 to setOf(66,96),96 to setOf(97,128),128 to setOf(129,160),160 to setOf(161,192),192 to setOf(193,224),224 to setOf(225,255))
         val other = mapOf(0 to setOf(12,31,32),32 to setOf(33))

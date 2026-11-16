@@ -97,11 +97,30 @@ private val Scheme=darkColorScheme(primary=Green,secondary=Amber,background=Colo
     var scenario by rememberSaveable { mutableStateOf(ElmSimulator.Scenario.NORMAL) }
     val canConnect=!s.busy && !s.connected
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=16.dp)){
-        Heading("Только чтение", "Стандартный OBD-II / EOBD. Фирменная K-line-инициализация отключена.")
+        Heading("Только чтение", if(s.legacyProfile) "Профиль: D20DT/D27DT · K-line raw, без проверенных формул" else "Профиль: стандартный OBD-II / EOBD")
         if(s.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if(s.connected || s.busy || s.channels.isNotEmpty()) OutlinedButton(onClick={m.disconnect()}){Text("Отключить / отменить")}
         if(s.identity.isNotBlank()) {Text(s.identity,fontFamily=FontFamily.Monospace,color=Green);Hint("Протокол: ${s.protocol}")}
-        if(s.connected) Button(onClick={m.probe()},enabled=!s.busy){Text("Безопасный тест ECU")}
+        if(s.connected) {
+            Hint("ELM: отвечает · ECU: ${s.ecuStatus}")
+            if(!s.legacyProfile) Button(onClick={m.probe()},enabled=!s.busy){Text("Стандартный тест ECU")}
+            Heading("Старый дизель · K-line", "Отдельный пробник D20DT/D27DT. Читает блоки 21B0 и 21B1; вариант ECU и формулы ещё нужно проверить. Не запускается автоматически после ошибки OBD.")
+            Button(onClick={m.legacyProbe()},enabled=!s.busy){Text("Проверить K-line D20DT/D27DT")}
+            if(s.legacyRunning) OutlinedButton(onClick={m.stopLegacy()}){Text("Остановить после ответа")}
+            if(s.legacyProfile) OutlinedButton(onClick={m.restoreStandard()},enabled=!s.busy){Text("Вернуть стандартный OBD")}
+            s.kwpBlocks.forEach { block ->
+                OutlinedCard(Modifier.fillMaxWidth().padding(vertical=4.dp)) { Column(Modifier.padding(12.dp)) {
+                    Text("${block.reply.command.wire} · ${block.status}",fontWeight=FontWeight.Bold)
+                    Hint("Сырые данные; числовые показания из них не вычисляются")
+                    block.messages.forEach { msg ->
+                        Text("ECU ${msg.ecu ?: "не установлен"}"+(if(block.status=="RAW_RECEIVED")" · ${msg.payload.size-2} байт данных"else""),fontSize=12.sp)
+                        Text(msg.payload.joinToString(" "){"%02X".format(it)},fontFamily=FontFamily.Monospace,fontSize=11.sp)
+                    }
+                    if(block.messages.isEmpty())Text(block.reply.body,fontFamily=FontFamily.Monospace,fontSize=11.sp)
+                    if(block.issues.isNotEmpty())Hint(block.issues.joinToString("; "))
+                } }
+            }
+        }
         if(s.channels.isNotEmpty()){
             Heading("RX / TX канал","UUID получены от устройства. Выберите подходящее сочетание; автоматического перебора с записью нет.")
             s.channels.forEach { ch -> OutlinedCard(Modifier.fillMaxWidth().padding(vertical=4.dp)){Column(Modifier.padding(12.dp)){Text(ch.label,fontSize=11.sp,fontFamily=FontFamily.Monospace);Button(onClick={m.useChannel(ch)},enabled=!s.busy){Text("Выбрать и проверить ELM")}}} }
@@ -113,15 +132,15 @@ private val Scheme=darkColorScheme(primary=Green,secondary=Amber,background=Colo
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton(onClick=onSettings){Text("Настройки BT")};TextButton(onClick={m.refreshBonded()},enabled=canConnect){Text("Обновить")}}
         s.bonded.forEach{DeviceCard(it,canConnect,m,false)}
         Heading("Без автомобиля", "Симулятор не использует Bluetooth и не передаёт команды в ECU.")
-        ElmSimulator.Scenario.entries.forEach { item -> Row(Modifier.fillMaxWidth().clickable(enabled=canConnect){scenario=item}.padding(vertical=2.dp)){RadioButton(selected=scenario==item,onClick={scenario=item},enabled=canConnect);Text(when(item){ElmSimulator.Scenario.INVENTORY->"Инвентаризация: расширенные карты, raw PID и ошибки";ElmSimulator.Scenario.NORMAL->"CAN: два ECU и пример DTC";ElmSimulator.Scenario.KLINE->"K-line / KWP";ElmSimulator.Scenario.NO_DATA->"NO DATA";ElmSimulator.Scenario.TIMEOUT->"Таймаут без prompt";ElmSimulator.Scenario.STOPPED_ONCE->"STOPPED и повтор"},Modifier.padding(top=12.dp))} }
+        ElmSimulator.Scenario.entries.forEach { item -> Row(Modifier.fillMaxWidth().clickable(enabled=canConnect){scenario=item}.padding(vertical=2.dp)){RadioButton(selected=scenario==item,onClick={scenario=item},enabled=canConnect);Text(when(item){ElmSimulator.Scenario.LEGACY_KWP->"K-line: стандартный OBD недоступен, фирменные блоки отвечают";ElmSimulator.Scenario.VGATE_UNREACHABLE->"Как в ZIP: ELM отвечает, связи с ECU нет";ElmSimulator.Scenario.INVENTORY->"Инвентаризация: расширенные карты, raw PID и ошибки";ElmSimulator.Scenario.NORMAL->"CAN: два ECU и пример DTC";ElmSimulator.Scenario.KLINE->"K-line / KWP";ElmSimulator.Scenario.NO_DATA->"NO DATA";ElmSimulator.Scenario.TIMEOUT->"Таймаут без prompt";ElmSimulator.Scenario.STOPPED_ONCE->"STOPPED и повтор"},Modifier.padding(top=12.dp))} }
         Button(onClick={m.simulate(scenario)},enabled=canConnect){Text("Запустить симулятор")}
         Spacer(Modifier.height(32.dp))
     }
 }
 @Composable private fun Dashboard(s:DiagnosticState,m:DiagnosticsViewModel){
     LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-        item{Heading("Параметры двигателя","Значения публикуются только после ответа поддерживающего ECU.");Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(onClick={m.probe()},enabled=s.connected&&!s.busy){Text("Тест ECU")};OutlinedButton(onClick={m.togglePolling()},enabled=s.connected&&!s.busy&&s.support.isNotEmpty()){Text(if(s.polling)"Пауза"else"Начать опрос")}}}
-        if(s.readings.isEmpty())item{Hint("Показаний пока нет. Выполните безопасный тест ECU.")}
+        item{Heading("Параметры двигателя","Значения публикуются только после ответа поддерживающего ECU.");Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(onClick={m.probe()},enabled=s.connected&&!s.busy&&!s.legacyProfile){Text("Тест ECU")};OutlinedButton(onClick={m.togglePolling()},enabled=s.connected&&!s.busy&&!s.legacyProfile&&s.support.isNotEmpty()){Text(if(s.polling)"Пауза"else"Начать опрос")}}}
+        if(s.readings.isEmpty())item{Hint(if(s.legacyProfile)"K-line-блоки показаны на экране «Соединение». Стандартные приборы для этого профиля отключены."else"Показаний пока нет. Выполните стандартный тест ECU.")}
         items(s.readings,key={"${it.ecu}-${it.pid}"}){r->
             Card(Modifier.fillMaxWidth()){Column(Modifier.padding(18.dp)){Text(r.title,fontSize=14.sp);Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(r.value?.let{if(it%1.0==0.0)it.toLong().toString()else String.format(Locale.US,"%.1f",it)} ?: "—",fontFamily=FontFamily.Monospace,fontSize=40.sp,color=if(r.status=="Получено")Green else Amber);Text(r.unit,Modifier.padding(top=22.dp),color=MaterialTheme.colorScheme.onSurfaceVariant)};Text("${r.status} · ECU ${r.ecu ?: "не установлен"}",fontSize=12.sp);Text(r.updated,fontSize=10.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)}}
         }
@@ -130,7 +149,7 @@ private val Scheme=darkColorScheme(primary=Green,secondary=Amber,background=Colo
 }
 @Composable private fun DtcScreen(s:DiagnosticState,m:DiagnosticsViewModel){
     LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-        item{Heading("Коды неисправностей", "Чтение 03 / 07 / 0A. Команд очистки нет.");Button(onClick={m.scanDtc()},enabled=s.connected&&!s.busy){Text("Прочитать DTC")}}
+        item{Heading("Коды неисправностей", "Чтение 03 / 07 / 0A. Команд очистки нет.");Button(onClick={m.scanDtc()},enabled=s.connected&&!s.busy&&!s.legacyProfile){Text("Прочитать DTC")}}
         item{Text("Руководство: применимость к ECU",fontWeight=FontWeight.Bold);Hint("Выбор двигателя относится к описаниям DTC и не включает фирменные команды. Вариант ECU автомобиля пока не подтверждён.");listOf("UNKNOWN" to "Не установлен — только коды", "D27DT_EU4" to "D27DT · Euro 4", "D27DTP_EU4" to "D27DTP · Euro 4").forEach{(id,title)->Row(Modifier.fillMaxWidth().clickable{m.setManualVariant(id)}){RadioButton(s.manualVariant==id,{m.setManualVariant(id)});Text(title,Modifier.padding(top=12.dp))}}}
         item{Text("ECU двигателя для описаний",fontWeight=FontWeight.Bold);Hint("Для других ECU описания двигателя не применяются. Адрес ECU должен быть подтверждён.");val ecus=(s.support.mapNotNull{it.ecu}+s.dtcs.mapNotNull{it.ecu}).distinct();Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=s.manualEcu==null,onClick={m.setManualEcu(null)},label={Text("Не выбран")});ecus.forEach{ecu->FilterChip(selected=s.manualEcu==ecu,onClick={m.setManualEcu(ecu)},label={Text(ecu)})}}}
         items(s.dtcStatus.entries.toList(),key={it.key}){(category,status)->Text("$category: $status",fontSize=12.sp,color=Amber)}
@@ -153,6 +172,7 @@ private fun inventoryStatusText(status:InventoryStatus):String=when(status){
     InventoryStatus.NO_DATA->"NO DATA; значения нет"
     InventoryStatus.NEGATIVE_RESPONSE->"Отрицательный ответ ECU"
     InventoryStatus.NO_RESPONSE->"Нет ответа этого ECU"
+    InventoryStatus.VEHICLE_UNREACHABLE->"ELM не смог связаться с ECU"
     InventoryStatus.ADAPTER_ERROR->"Ошибка адаптера"
     InventoryStatus.STOPPED->"STOPPED"
 }
@@ -161,7 +181,7 @@ private fun inventoryStatusText(status:InventoryStatus):String=when(status){
         item{
             Heading("Инвентаризация PID", "Однократное чтение всех объявленных стандартных PID. Каждый ответ сохраняется по ECU, даже без формулы.")
             Hint("Проход создаёт отдельную записываемую сессию. Только Mode 01; фирменного перебора нет. Список конечный: до 8 карт и 248 PID. Между запросами 200 мс. Завершите или остановите проход, затем экспортируйте JSON.")
-            Button(onClick={m.inventory()},enabled=s.connected&&!s.busy){Text("Считать объявленные PID")}
+            Button(onClick={m.inventory()},enabled=s.connected&&!s.busy&&!s.legacyProfile){Text("Считать объявленные PID")}
             if(s.inventoryRunning){
                 LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical=10.dp))
                 Text("${s.inventoryPhase} · 01${s.inventoryPid?.let{"%02X".format(it)} ?: "—"}",fontSize=13.sp)
@@ -205,6 +225,6 @@ private fun inventoryStatusText(status:InventoryStatus):String=when(status){
 @Composable private fun SessionScreen(s:DiagnosticState,m:DiagnosticsViewModel,onExport:(String,Boolean)->Unit){
     LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
         item{Heading("Диагностические сессии", "Запись начинается при подключении. Файлы хранятся локально; экспорт не требует доступа ко всему хранилищу.");Text(if(s.recording!=null)"● Идёт запись"else"Запись остановлена",color=if(s.recording!=null)Green else Amber);Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton(onClick={m.toggleRecording()},enabled=(s.recording!=null||s.connected)&&!s.inventoryRunning){Text(if(s.recording!=null)"Завершить запись"else"Начать запись")};TextButton(onClick={m.refreshSessions()}){Text("Обновить")}}}
-        items(s.sessions,key={it.id}){session->OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){Text(session.id,fontSize=11.sp,fontFamily=FontFamily.Monospace);Text("${session.bytes/1024} КБ",fontSize=12.sp);Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(onClick={onExport(session.id,true)},enabled=!(s.inventoryRunning&&s.recording==session.id)){Text("JSON")};OutlinedButton(onClick={onExport(session.id,false)},enabled=!(s.inventoryRunning&&s.recording==session.id)){Text("CSV")}}}}}
+        items(s.sessions,key={it.id}){session->OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){Text(session.id,fontSize=11.sp,fontFamily=FontFamily.Monospace);Text("${session.bytes/1024} КБ",fontSize=12.sp);Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(onClick={onExport(session.id,true)},enabled=!((s.inventoryRunning||s.legacyRunning)&&s.recording==session.id)){Text("JSON")};OutlinedButton(onClick={onExport(session.id,false)},enabled=!((s.inventoryRunning||s.legacyRunning)&&s.recording==session.id)){Text("CSV")}}}}}
     }
 }
