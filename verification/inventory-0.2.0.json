@@ -1,0 +1,99 @@
+{
+  "date": "2026-11-16",
+  "version": "0.2.0",
+  "tag": "v0.2.0",
+  "checks": ":core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug; APK CRC; apksigner verify",
+  "tests": [
+    {
+      "name": "dev.rexton.app.ManualCatalogueTest",
+      "tests": "1",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "dev.rexton.app.SessionStoreTest",
+      "tests": "6",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "dev.rexton.core.InventoryTest",
+      "tests": "16",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "dev.rexton.core.ProtocolTest",
+      "tests": "12",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "dev.rexton.core.RobustnessTest",
+      "tests": "7",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    }
+  ],
+  "total_tests": 42,
+  "lint_errors": 0,
+  "lint_warnings": [
+    {
+      "id": "UnusedAttribute",
+      "severity": "Warning"
+    },
+    {
+      "id": "GradleDependency",
+      "severity": "Warning"
+    },
+    {
+      "id": "GradleDependency",
+      "severity": "Warning"
+    },
+    {
+      "id": "GradleDependency",
+      "severity": "Warning"
+    },
+    {
+      "id": "GradleDependency",
+      "severity": "Warning"
+    },
+    {
+      "id": "NewerVersionAvailable",
+      "severity": "Warning"
+    },
+    {
+      "id": "NewerVersionAvailable",
+      "severity": "Warning"
+    },
+    {
+      "id": "DataExtractionRules",
+      "severity": "Warning"
+    }
+  ],
+  "apk_bytes": 11268858,
+  "apk_sha256": "c512c82ac7e3338f612b484a7f38dbc3cc982251ac34ce2d8e94e599352a8892",
+  "signer_sha256": "01ff38c688fe38f3ce2ace36c12080f8a39f03279f25f37b5a64867807a8ec8c",
+  "same_signer_as_0_1_0": true,
+  "dtc_catalogue_unchanged": true,
+  "inventory_policy": {
+    "service": "01",
+    "pids": "00-FF",
+    "read_advertised_only": true,
+    "per_ecu_continuation": true,
+    "max_bitmap_requests": 8,
+    "max_pid_requests": 248,
+    "logical_request_pause_ms": 200,
+    "global_time_budget_ms": null,
+    "per_command_timeouts": true,
+    "graceful_stop": true,
+    "proprietary_scan": false
+  },
+  "hardware_testing": "not performed",
+  "vehicle_testing": "not performed"
+}

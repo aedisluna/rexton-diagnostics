@@ -5,7 +5,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 
 class ElmSimulator(private val scope: CoroutineScope, private val scenario: Scenario = Scenario.NORMAL) : ElmTransport {
-    enum class Scenario { NORMAL, NO_DATA, TIMEOUT, STOPPED_ONCE, KLINE }
+    enum class Scenario { NORMAL, NO_DATA, TIMEOUT, STOPPED_ONCE, KLINE, INVENTORY }
     private val channel = Channel<ByteArray>(Channel.UNLIMITED)
     override val incoming = channel.receiveAsFlow()
     override val name = "СИМУЛЯТОР · ${scenario.name}"
@@ -22,6 +22,7 @@ class ElmSimulator(private val scope: CoroutineScope, private val scenario: Scen
             command == "ATDPN" -> if (scenario == Scenario.KLINE) "A5" else "A6"
             command.startsWith("AT") -> "OK"
             scenario == Scenario.NO_DATA -> "NO DATA"
+            scenario == Scenario.INVENTORY -> inventoryReply(command)
             scenario == Scenario.KLINE -> {
                 val p = when (command) { "0100" -> "410008380001"; "0120" -> "412000000001"; "0140" -> "414000000000"; "010C" -> "410C0C80"; "010D" -> "410D00"; "0105" -> "41055A"; "010B" -> "410B64"; "03" -> "43010200000000"; "07" -> "47000000000000"; "0A" -> return channel.send("NO DATA\r>".toByteArray()); else -> "" }
                 val prefix = "%02X".format(0x80 or (p.length/2)) + "F110" + p
@@ -44,6 +45,47 @@ class ElmSimulator(private val scope: CoroutineScope, private val scenario: Scen
         jobs += scope.launch {
             val reply = (body + "\r>").toByteArray()
             for (part in reply.toList().chunked(7)) { delay(8); channel.send(part.toByteArray()) }
+        }
+    }
+
+    private fun inventoryReply(command: String): String {
+        val engine = mapOf(0 to setOf(5,11,12,13,31,32),32 to setOf(47,64),64 to setOf(66,96),96 to setOf(97,128),128 to setOf(129,160),160 to setOf(161,192),192 to setOf(193,224),224 to setOf(225,255))
+        val other = mapOf(0 to setOf(12,31,32),32 to setOf(33))
+        fun can(ecu: String, payload: List<Int>): String {
+            fun hex(bytes: List<Int>) = bytes.joinToString("") { "%02X".format(it) }
+            if(payload.size<=7)return ecu+"%02X".format(payload.size)+hex(payload)
+            val frames=mutableListOf(ecu+hex(listOf(0x10 or (payload.size shr 8),payload.size and 255)+payload.take(6)))
+            payload.drop(6).chunked(7).forEachIndexed { i, chunk -> frames+=ecu+hex(listOf(0x20 or ((i+1) and 15))+chunk) }
+            return frames.joinToString("\r")
+        }
+        if(!command.matches(Regex("01[0-9A-F]{2}")))return "?"
+        val pid=command.drop(2).toInt(16)
+        if(PidBitmap.isBitmap(pid)) {
+            fun bitmap(base: Int,pids: Set<Int>): List<Int> {
+                var bits=0L;pids.forEach { bits=bits or (1L shl (32-(it-base))) }
+                return listOf(0x41,base)+(3 downTo 0).map { ((bits shr (it*8)) and 255).toInt() }
+            }
+            val replies=mutableListOf<String>()
+            engine[pid]?.let{replies+=can("7E8",bitmap(pid,it))}
+            other[pid]?.let{replies+=can("7E9",bitmap(pid,it))}
+            return replies.joinToString("\r").ifEmpty{"NO DATA"}
+        }
+        return when(pid) {
+            5 -> can("7E8",listOf(0x41,5,90))
+            11 -> can("7E8",listOf(0x41,11,100))
+            12 -> can("7E8",listOf(0x41,12,12,128))+"\r"+can("7E9",listOf(0x41,12,16,0))
+            13 -> can("7E8",listOf(0x41,13,0))
+            31 -> can("7E8",listOf(0x41,31,1,44))+"\r"+can("7E9",listOf(0x7F,1,0x12))
+            33 -> "NO DATA"
+            47 -> can("7E8",listOf(0x41,47,128))
+            66 -> can("7E8",listOf(0x41,66,0x36,0xB0))+"\r"+can("7E9",listOf(0x41,66,0x33,0xCC))
+            97 -> can("7E8",listOf(0x41,97))
+            129 -> can("7E8",listOf(0x41,129)+(0..17))
+            161 -> can("7E8",listOf(0x7F,1,0x12))
+            193 -> can("7E8",listOf(0x41,193,1,2))
+            225 -> can("7E8",listOf(0x41,225,254))
+            255 -> can("7E8",listOf(0x41,255,127))
+            else -> "NO DATA"
         }
     }
     override fun close() { jobs.forEach { it.cancel() }; channel.close() }

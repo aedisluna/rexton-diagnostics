@@ -6,8 +6,8 @@ object ObdParser {
         val messages = mutableListOf<ObdMessage>()
         val issues = mutableListOf<String>()
         val pending = mutableMapOf<String, Pending>()
-        fun add(ecu: String?, bytes: List<Int>, raw: String) {
-            if (bytes.firstOrNull() in listOf(0x41, 0x43, 0x47, 0x4A, 0x7F)) messages += ObdMessage(ecu, bytes, raw)
+        fun add(ecu: String?, bytes: List<Int>, raw: String, boundaryKnown: Boolean = true) {
+            if (bytes.firstOrNull() in listOf(0x41, 0x43, 0x47, 0x4A, 0x7F)) messages += ObdMessage(ecu, bytes, raw, boundaryKnown)
             else issues += "Неизвестный формат диагностических данных: $raw"
         }
         for (original in body.split(Regex("[\r\n]+"))) {
@@ -26,6 +26,7 @@ object ObdParser {
             }
             if (hex.length % 2 != 0) { issues += "Нечётное число hex-цифр: $line"; continue }
             var bytes = hex.chunked(2).map { it.toInt(16) }
+            var boundaryKnown = true
             if (can) {
                 if (bytes.isEmpty()) continue
                 when (bytes[0] shr 4) {
@@ -64,13 +65,26 @@ object ObdParser {
                     } else if (bytes.size != expected) { issues += "Неверная длина KWP: $line"; continue }
                 } else {
                     val payload = bytes.drop(3)
-                    val expected = when (payload.firstOrNull()) { 0x41 -> if (payload.getOrNull(1) in listOf(0, 0x20, 0x40)) 6 else if (payload.getOrNull(1) == 0x0C) 4 else 3; else -> null }
-                    if (expected != null && payload.size == expected + 1 || expected == null && bytes.size > 4 && (bytes.dropLast(1).sum() and 255) == bytes.last()) {
-                        if ((bytes.dropLast(1).sum() and 255) != bytes.last()) { issues += "Неверная ISO9141 checksum: $line"; continue }
+                    val pid = payload.getOrNull(1)
+                    val expected = if (payload.firstOrNull() == 0x41) when {
+                        pid != null && PidBitmap.isBitmap(pid) -> 6
+                        pid == 0x0C -> 4
+                        pid in listOf(0x05, 0x0B, 0x0D) -> 3
+                        else -> null
+                    } else null
+                    if (expected != null) {
+                        if (payload.size == expected + 1) {
+                            if ((bytes.dropLast(1).sum() and 255) != bytes.last()) { issues += "Неверная ISO9141 checksum: $line"; continue }
+                            bytes = bytes.dropLast(1)
+                        } else if (payload.size != expected) { issues += "Неверная длина ISO9141: $line"; continue }
+                    } else if ((bytes.dropLast(1).sum() and 255) == bytes.last()) {
                         bytes = bytes.dropLast(1)
+                    } else {
+                        boundaryKnown = false
+                        issues += "ISO9141: неизвестная длина payload, checksum не подтверждена: $line"
                     }
                 }
-                add(ecu, bytes.drop(headerLength), line)
+                add(ecu, bytes.drop(headerLength), line, boundaryKnown)
             } else if (protocol in listOf(1, 2)) {
                 if (bytes.size <= 3) { issues += "Короткий J1850 ответ: $line"; continue }
                 ecu = "%02X".format(bytes[2]); add(ecu, bytes.drop(3), line)
@@ -85,14 +99,16 @@ object ObdParser {
 }
 
 object PidBitmap {
+    fun isBitmap(pid: Int): Boolean = pid in 0..0xE0 && pid % 0x20 == 0
     fun decode(payload: List<Int>, base: Int): Set<Int>? {
-        if (payload.size != 6 || payload[0] != 0x41 || payload[1] != base || base !in listOf(0, 0x20, 0x40)) return null
+        if (payload.size != 6 || payload[0] != 0x41 || payload[1] != base || !isBitmap(base) || payload.any { it !in 0..255 }) return null
         val bits = payload.drop(2).fold(0L) { acc, b -> (acc shl 8) or b.toLong() }
-        return (1..32).filter { bits and (1L shl (32 - it)) != 0L }.map { base + it }.toSet()
+        return (1..32).filter { bits and (1L shl (32 - it)) != 0L }.map { base + it }.filter { it <= 0xFF }.toSet()
     }
 }
 object DtcParser {
     fun decode(message: ObdMessage, can: Boolean, category: String): DtcDecode {
+        if (!message.payloadBoundaryKnown) return DtcDecode(emptyList(), false, "Границы payload не подтверждены")
         if (message.payload.firstOrNull() !in listOf(0x43, 0x47, 0x4A)) return DtcDecode(emptyList(), false, "Нет положительного ответа DTC")
         var data = message.payload.drop(1)
         if(data.isEmpty()) return DtcDecode(emptyList(), false, "Пустой ответ DTC без данных")

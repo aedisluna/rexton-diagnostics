@@ -21,7 +21,7 @@ class PromptFramer(private val maxBytes: Int = 262144) {
     }
 }
 object ElmText {
-    fun clean(body: String, command: Command): String = body.replace("\u0000", "").split(Regex("[\r\n]+"))
+    fun clean(body: String, command: ElmRequest): String = body.replace("\u0000", "").split(Regex("[\r\n]+"))
         .filterNot { it.replace(" ", "").trim().equals(command.wire, true) }.joinToString("\n").trim()
     fun status(body: String): ReplyStatus {
         val upper = body.uppercase()
@@ -59,7 +59,7 @@ class ElmEngine(
         } catch (e: CancellationException) { frames.close(e); throw e }
         catch (e: Exception) { frames.close(e) }
     }
-    suspend fun execute(command: Command): ElmReply = mutex.withLock {
+    suspend fun execute(command: ElmRequest): ElmReply = mutex.withLock {
         check(!poisoned) { "Нужно переподключиться: потеряна граница ответа ELM" }
         repeat(retryCount + 1) { attempt ->
             while (frames.tryReceive().isSuccess) { /* Unsolicited prompts already preserved in raw log. */ }

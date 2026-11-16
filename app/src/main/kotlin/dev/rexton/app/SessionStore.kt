@@ -35,7 +35,7 @@ class SessionStore(private val directory: File) {
         require(id.matches(Regex("[A-Za-z0-9_.-]+")))
         val file = File(directory, "$id.jsonl")
         val snapshotLength = synchronized(lock) { file.length() }
-        val columns = listOf("timestamp","monotonic_nanos","session_id","type","command_id","command","direction","status","raw_layer","raw_hex","obd_payload_hex","raw_text","pid","value","unit","protocol","ecu","category","code","description","manual","manual_page","source_url","detail")
+        val columns = listOf("timestamp","monotonic_nanos","session_id","type","command_id","command","direction","status","raw_layer","raw_hex","obd_payload_hex","frames","raw_text","pid","advertised","value","unit","protocol","ecu","category","code","description","manual","manual_page","source_url","attempted_pids","advertised_pids","support_discovery_complete","sample_rows","detail")
         output.bufferedWriter(Charsets.UTF_8).use { writer ->
             if (json) writer.write("{\"schema_version\":1,\"events\":[\n")
             else { writer.write("\uFEFF"); writer.write(columns.joinToString(",")); writer.newLine() }

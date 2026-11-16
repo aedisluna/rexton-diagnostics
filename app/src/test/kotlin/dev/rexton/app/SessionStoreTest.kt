@@ -46,4 +46,13 @@ class SessionStoreTest {
    val parsed=JSONObject(out.toString("UTF-8"));assertEquals(101,parsed.getJSONArray("events").length());assertFalse(out.toString("UTF-8").contains("after_snapshot"))
   }finally{release.countDown();executor.shutdownNow();store.finish()}
  }
+
+ @Test fun inventoryExportPreservesRawFramesAndUnknownValues(){
+  val store=SessionStore(Files.createTempDirectory("rexton-inventory").toFile());val id=store.start("sim")
+  val frame=JSONObject().put("raw_hex","7E803412F80").put("obd_payload_hex","412F80").put("payload_boundary_known",true)
+  store.append(JSONObject().put("type","pid_inventory").put("pid","2F").put("ecu","7E8").put("advertised",true).put("status","RAW_UNDECODED").put("value",JSONObject.NULL).put("unit",JSONObject.NULL).put("frames",org.json.JSONArray().put(frame)));store.finish()
+  val out=ByteArrayOutputStream();store.export(id,true,out);val event=JSONObject(out.toString("UTF-8")).getJSONArray("events").getJSONObject(1)
+  assertTrue(event.isNull("value"));assertTrue(event.isNull("unit"));assertEquals("412F80",event.getJSONArray("frames").getJSONObject(0).getString("obd_payload_hex"))
+  val csv=ByteArrayOutputStream();store.export(id,false,csv);assertTrue(csv.toString("UTF-8").contains("RAW_UNDECODED"));assertTrue(csv.toString("UTF-8").contains("412F80"))
+ }
 }

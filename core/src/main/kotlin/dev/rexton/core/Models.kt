@@ -9,7 +9,9 @@ interface ElmTransport {
     fun close()
 }
 
-enum class Command(val wire: String, val timeoutMs: Long = 3500) {
+sealed interface ElmRequest { val wire: String; val timeoutMs: Long }
+
+enum class Command(override val wire: String, override val timeoutMs: Long = 3500) : ElmRequest {
     RESET("ATZ", 5000), ECHO_OFF("ATE0"), LINEFEED_OFF("ATL0"), SPACES_OFF("ATS0"),
     HEADERS_ON("ATH1"), AUTO_PROTOCOL("ATSP0"), IDENTITY("ATI"), DESCRIPTION("AT@1"),
     PROTOCOL("ATDP"), PROTOCOL_NUMBER("ATDPN"),
@@ -20,9 +22,9 @@ enum class Command(val wire: String, val timeoutMs: Long = 3500) {
 }
 
 enum class ReplyStatus { OK, NO_DATA, STOPPED, ADAPTER_ERROR, NEGATIVE_RESPONSE }
-data class ElmReply(val command: Command, val body: String, val status: ReplyStatus, val attempt: Int, val commandId: Long)
+data class ElmReply(val command: ElmRequest, val body: String, val status: ReplyStatus, val attempt: Int, val commandId: Long)
 data class WireEvent(val timestamp: String, val monotonicNanos: Long, val commandId: Long?, val direction: String, val bytes: ByteArray)
-data class ObdMessage(val ecu: String?, val payload: List<Int>, val rawHex: String)
+data class ObdMessage(val ecu: String?, val payload: List<Int>, val rawHex: String, val payloadBoundaryKnown: Boolean = true)
 data class ParseResult(val messages: List<ObdMessage>, val issues: List<String>)
 data class PidDefinition(val pid: Int, val title: String, val unit: String, val bytes: Int, val command: Command) {
     fun decode(data: List<Int>): Double? {

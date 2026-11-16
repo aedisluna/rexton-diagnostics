@@ -38,7 +38,7 @@ import java.util.Locale
 class MainActivity : ComponentActivity() {
     private val model by lazy { ViewModelProvider(this)[DiagnosticsViewModel::class.java] }
     override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); enableEdgeToEdge(); setContent { RextonApp(model) } }
-    override fun onStop() { model.pausePolling(); super.onStop() }
+    override fun onStop() { if(!isChangingConfigurations) model.onAppBackground(); super.onStop() }
 }
 private val Green=Color(0xFF84E4B7)
 private val Amber=Color(0xFFFFCB78)
@@ -66,7 +66,7 @@ private val Scheme=darkColorScheme(primary=Green,secondary=Amber,background=Colo
     MaterialTheme(colorScheme=Scheme) {
         Scaffold(topBar={
             Column {
-                TopAppBar(title={ Column { Text("REXTON",fontWeight=FontWeight.Black,letterSpacing=3.sp);Text("DIAGNOSTICS   /   2008 · 2.7 D · АКПП",fontSize=11.sp,color=Green) } },actions={Text("0.1.0",modifier=Modifier.padding(16.dp),color=MaterialTheme.colorScheme.onSurfaceVariant)})
+                TopAppBar(title={ Column { Text("REXTON",fontWeight=FontWeight.Black,letterSpacing=3.sp);Text("DIAGNOSTICS   /   2008 · 2.7 D · АКПП",fontSize=11.sp,color=Green) } },actions={Text(BuildConfig.VERSION_NAME,modifier=Modifier.padding(16.dp),color=MaterialTheme.colorScheme.onSurfaceVariant)})
                 if(state.simulator) Surface(color=Amber,contentColor=Color.Black) { Text("СИМУЛЯТОР · синтетические данные, не автомобиль",modifier=Modifier.fillMaxWidth().padding(10.dp),fontSize=12.sp,fontWeight=FontWeight.Bold) }
                 ScrollableTabRow(selectedTabIndex=page,edgePadding=8.dp) {
                     listOf("Соединение","Панель","DTC","PID","Журнал","Сессии").forEachIndexed { i,title -> Tab(selected=page==i,onClick={page=i;if(i==5)model.refreshSessions()},text={Text(title)}) }
@@ -80,7 +80,7 @@ private val Scheme=darkColorScheme(primary=Green,secondary=Amber,background=Colo
                     0 -> ConnectionScreen(state,devices,model,onPermissions={permissions.launch(if(Build.VERSION.SDK_INT>=31) arrayOf(Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT) else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION))},onEnable={runCatching{enableBluetooth.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))}.onFailure{model.exportResult("Предоставьте разрешение Bluetooth перед включением: ${it.message}")}},onSettings={runCatching{context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))}.onFailure{model.exportResult("Настройки Bluetooth недоступны: ${it.message}")}})
                     1 -> Dashboard(state,model)
                     2 -> DtcScreen(state,model)
-                    3 -> PidScreen(state)
+                    3 -> PidScreen(state,model)
                     4 -> LogScreen(state)
                     5 -> SessionScreen(state,model) { id,json -> exportId=id; if(json)jsonExport.launch("rexton-$id.json") else csvExport.launch("rexton-$id.csv") }
                 }
@@ -113,7 +113,7 @@ private val Scheme=darkColorScheme(primary=Green,secondary=Amber,background=Colo
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton(onClick=onSettings){Text("Настройки BT")};TextButton(onClick={m.refreshBonded()},enabled=canConnect){Text("Обновить")}}
         s.bonded.forEach{DeviceCard(it,canConnect,m,false)}
         Heading("Без автомобиля", "Симулятор не использует Bluetooth и не передаёт команды в ECU.")
-        ElmSimulator.Scenario.entries.forEach { item -> Row(Modifier.fillMaxWidth().clickable(enabled=canConnect){scenario=item}.padding(vertical=2.dp)){RadioButton(selected=scenario==item,onClick={scenario=item},enabled=canConnect);Text(when(item){ElmSimulator.Scenario.NORMAL->"CAN: два ECU и пример DTC";ElmSimulator.Scenario.KLINE->"K-line / KWP";ElmSimulator.Scenario.NO_DATA->"NO DATA";ElmSimulator.Scenario.TIMEOUT->"Таймаут без prompt";ElmSimulator.Scenario.STOPPED_ONCE->"STOPPED и повтор"},Modifier.padding(top=12.dp))} }
+        ElmSimulator.Scenario.entries.forEach { item -> Row(Modifier.fillMaxWidth().clickable(enabled=canConnect){scenario=item}.padding(vertical=2.dp)){RadioButton(selected=scenario==item,onClick={scenario=item},enabled=canConnect);Text(when(item){ElmSimulator.Scenario.INVENTORY->"Инвентаризация: расширенные карты, raw PID и ошибки";ElmSimulator.Scenario.NORMAL->"CAN: два ECU и пример DTC";ElmSimulator.Scenario.KLINE->"K-line / KWP";ElmSimulator.Scenario.NO_DATA->"NO DATA";ElmSimulator.Scenario.TIMEOUT->"Таймаут без prompt";ElmSimulator.Scenario.STOPPED_ONCE->"STOPPED и повтор"},Modifier.padding(top=12.dp))} }
         Button(onClick={m.simulate(scenario)},enabled=canConnect){Text("Запустить симулятор")}
         Spacer(Modifier.height(32.dp))
     }
@@ -142,15 +142,55 @@ private val Scheme=darkColorScheme(primary=Green,secondary=Amber,background=Colo
         item{Hint("Описание кода указывает обнаруженное условие. Оно само по себе не устанавливает причину неисправности. Источники Car Scanner для DTC не используются.")}
     }
 }
-@Composable private fun PidScreen(s:DiagnosticState){
-    LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-        item{Heading("Поддерживаемые PID", "Bitmap хранится отдельно для каждого ECU. Список не означает, что приложение декодирует или опрашивает каждый PID.")}
-        if(s.support.isEmpty())item{Hint("Поддержка не установлена. Выполните тест ECU.")}
+private fun inventoryStatusText(status:InventoryStatus):String=when(status){
+    InventoryStatus.DECODED->"Получено и декодировано"
+    InventoryStatus.RAW_UNDECODED->"Байты получены; формула не задана"
+    InventoryStatus.NOT_ADVERTISED_RESPONSE->"Ответ вне bitmap этого ECU"
+    InventoryStatus.UNVERIFIED_BOUNDARY->"Границы payload не подтверждены"
+    InventoryStatus.AMBIGUOUS->"Противоречивые ответы; число не вычислено"
+    InventoryStatus.EMPTY_DATA->"Пустая нагрузка ответа"
+    InventoryStatus.SHORT_DATA->"Ответ короче известного формата"
+    InventoryStatus.NO_DATA->"NO DATA; значения нет"
+    InventoryStatus.NEGATIVE_RESPONSE->"Отрицательный ответ ECU"
+    InventoryStatus.NO_RESPONSE->"Нет ответа этого ECU"
+    InventoryStatus.ADAPTER_ERROR->"Ошибка адаптера"
+    InventoryStatus.STOPPED->"STOPPED"
+}
+@Composable private fun PidScreen(s:DiagnosticState,m:DiagnosticsViewModel){
+    LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+        item{
+            Heading("Инвентаризация PID", "Однократное чтение всех объявленных стандартных PID. Каждый ответ сохраняется по ECU, даже без формулы.")
+            Hint("Проход создаёт отдельную записываемую сессию. Только Mode 01; фирменного перебора нет. Список конечный: до 8 карт и 248 PID. Между запросами 200 мс. Завершите или остановите проход, затем экспортируйте JSON.")
+            Button(onClick={m.inventory()},enabled=s.connected&&!s.busy){Text("Считать объявленные PID")}
+            if(s.inventoryRunning){
+                LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical=10.dp))
+                Text("${s.inventoryPhase} · 01${s.inventoryPid?.let{"%02X".format(it)} ?: "—"}",fontSize=13.sp)
+                if(s.inventoryPhase=="Чтение PID")Text("Запрошено ${s.inventoryCompleted}/${s.inventoryTotal}",fontSize=12.sp)
+                OutlinedButton(onClick={m.stopInventory()}){Text("Остановить после ответа")}
+            }else if(s.inventoryPhase.isNotEmpty())Hint(s.inventoryPhase)
+            if(!s.connected)Hint("Сначала подключите ELM или запустите симулятор.")
+        }
+        if(s.inventorySamples.isNotEmpty())item{Heading("Результаты прохода", "Строк: ${s.inventorySamples.size}. Нет ответа и неизвестный формат не означают нулевое значение.")}
+        items(s.inventorySamples,key={"inventory-${it.ecu}-${it.pid}"}){sample->
+            OutlinedCard(Modifier.fillMaxWidth()){
+                Column(Modifier.padding(12.dp)){
+                    Text("PID %02X".format(sample.pid)+" · ECU ${sample.ecu ?: "не установлен"}",fontFamily=FontFamily.Monospace,fontWeight=FontWeight.Bold,color=if(sample.value!=null)Green else Amber)
+                    Text(StandardPids.dashboard.find{it.pid==sample.pid}?.title ?: "Стандартный параметр без расшифровки",fontSize=13.sp)
+                    Text(inventoryStatusText(sample.status),fontSize=12.sp)
+                    sample.value?.let{Text("$it ${sample.unit.orEmpty()}",fontSize=24.sp,color=Green)}
+                    sample.messages.forEach{msg->Text("Ответ: "+msg.payload.joinToString(" "){"%02X".format(it)},fontSize=11.sp,fontFamily=FontFamily.Monospace)}
+                    if(sample.issues.isNotEmpty())Hint(sample.issues.joinToString("; "))
+                    Text("Запрос #${sample.commandId} · объявлен ECU: ${if(sample.advertised)"да"else"нет"}",fontSize=10.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        item{Heading("Карты поддержки", "Bitmap отдельно по ECU. Список относится к Mode 01 и не перечисляет фирменные PID.")}
+        if(s.support.isEmpty())item{Hint("Поддержка не установлена. Выполните тест ECU или инвентаризацию.")}
         s.support.groupBy{it.ecu}.forEach{(ecu,ranges)->
-            item{Text("ECU ${ecu ?: "не установлен"}",color=Green,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=16.dp))}
+            item{Text("ECU ${ecu ?: "не установлен"}",color=Green,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=12.dp))}
             val pids=ranges.flatMap{it.supported}.distinct().sorted()
             if(pids.isEmpty())item{Hint("В полученной карте ни один PID не объявлен")}
-            items(pids,key={"$ecu-$it"}){pid-> val def=StandardPids.dashboard.find{it.pid==pid};Text("%02X".format(pid)+"   "+(def?.title ?: if(pid in listOf(0x20,0x40,0x60))"Следующая карта поддержки"else"Стандартный PID; декодер в MVP отсутствует"),fontSize=13.sp)}
+            items(pids,key={"bitmap-$ecu-$it"}){pid->val def=StandardPids.dashboard.find{it.pid==pid};Text("%02X".format(pid)+"   "+(def?.title ?: if(PidBitmap.isBitmap(pid))"Следующая карта поддержки"else"Стандартный PID; формула не добавлена"),fontSize=13.sp)}
         }
     }
 }
@@ -164,7 +204,7 @@ private val Scheme=darkColorScheme(primary=Green,secondary=Amber,background=Colo
 }
 @Composable private fun SessionScreen(s:DiagnosticState,m:DiagnosticsViewModel,onExport:(String,Boolean)->Unit){
     LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-        item{Heading("Диагностические сессии", "Запись начинается при подключении. Файлы хранятся локально; экспорт не требует доступа ко всему хранилищу.");Text(if(s.recording!=null)"● Идёт запись"else"Запись остановлена",color=if(s.recording!=null)Green else Amber);Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton(onClick={m.toggleRecording()},enabled=s.recording!=null||s.connected){Text(if(s.recording!=null)"Завершить запись"else"Начать запись")};TextButton(onClick={m.refreshSessions()}){Text("Обновить")}}}
-        items(s.sessions,key={it.id}){session->OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){Text(session.id,fontSize=11.sp,fontFamily=FontFamily.Monospace);Text("${session.bytes/1024} КБ",fontSize=12.sp);Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(onClick={onExport(session.id,true)}){Text("JSON")};OutlinedButton(onClick={onExport(session.id,false)}){Text("CSV")}}}}}
+        item{Heading("Диагностические сессии", "Запись начинается при подключении. Файлы хранятся локально; экспорт не требует доступа ко всему хранилищу.");Text(if(s.recording!=null)"● Идёт запись"else"Запись остановлена",color=if(s.recording!=null)Green else Amber);Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton(onClick={m.toggleRecording()},enabled=(s.recording!=null||s.connected)&&!s.inventoryRunning){Text(if(s.recording!=null)"Завершить запись"else"Начать запись")};TextButton(onClick={m.refreshSessions()}){Text("Обновить")}}}
+        items(s.sessions,key={it.id}){session->OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){Text(session.id,fontSize=11.sp,fontFamily=FontFamily.Monospace);Text("${session.bytes/1024} КБ",fontSize=12.sp);Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(onClick={onExport(session.id,true)},enabled=!(s.inventoryRunning&&s.recording==session.id)){Text("JSON")};OutlinedButton(onClick={onExport(session.id,false)},enabled=!(s.inventoryRunning&&s.recording==session.id)){Text("CSV")}}}}}
     }
 }
