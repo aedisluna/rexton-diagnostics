@@ -70,6 +70,10 @@ AT-команды изменяют настройки ELM. K-line-пробник
 
 Повторная проверка всей базы Car Scanner и открытых источников по `21xx/22xxxx`: [известные запросы, формулы и границы применимости](docs/research/SSANGYONG_OEM_IDENTIFIERS.md). Для старого D20DT/D27DT найдены `2150`, `21B0`, `21B1` (21 определение); `2143` и `22FDxx` относятся к другим профилям и автоматически не включаются.
 
+## Другие источники протоколов
+
+[Сравнение девяти групп диагностических приложений](docs/research/OTHER_DIAGNOSTIC_APPS.md): приоритеты HobDrive/hobdcore, ScanDoc D27DT, Hi-Scan/CASCADE и DDT4All. [Открытое ядро HobDrive уже прочитано](docs/research/HOBDRIVE_OPEN_CORE.md); точный актуальный SsangYong ECUXML пока не найден. Исследование сервисных сценариев не добавляет в APK исполнительных тестов или записи ECU.
+
 ## Сборка на Windows
 
 Нужны JDK 17+ (локальная сборка проверена с JDK 24), Android SDK Platform 36, Build Tools 36.0.0 и Platform Tools. Gradle 9.3.0 скачивается Wrapper автоматически. AGP 9.0.1, Kotlin/Compose plugin 2.3.20.
