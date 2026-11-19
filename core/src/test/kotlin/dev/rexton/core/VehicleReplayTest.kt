@@ -53,6 +53,14 @@ class VehicleReplayTest(private val fixture: String) {
                     assertTrue(report.blocks.all { it.messages.single().ecu == "10" && it.issues.isEmpty() })
                     assertTrue(query(Command.PROTOCOL).body.contains("KWP"))
                     assertEquals(5, ElmText.protocolNumber(query(Command.PROTOCOL_NUMBER).body))
+                    val mode=if(data.exchanges.any{it.request==LegacyKwpCommand.BLOCK_B0_ONE_REPLY})KwpPollingMode.FAST else KwpPollingMode.SLOW
+                    while(!transport.exhausted) {
+                        val cycle=LegacyKwpProbe({query(it)}).readCycle(mode)
+                        assertTrue(cycle.detail,cycle.complete)
+                        val readings=cycle.blocks.flatMap{LegacyKwpDecoder.decode(it.reply,"replay")}
+                        assertEquals(8,readings.size)
+                        assertTrue(readings.all{it.value!=null && it.status=="CANDIDATE_VALUE"})
+                    }
                 }
                 "inventory" -> {
                     val report = PidInventoryScanner(query = { request ->

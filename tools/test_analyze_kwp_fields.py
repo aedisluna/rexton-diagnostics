@@ -44,7 +44,7 @@ class FieldAnalysisTest(unittest.TestCase):
             self.assertTrue(all(c["pairs"] == 0 for c in analyze(samples)["adjacent_read_comparisons"]))
 
     def test_json_uses_one_raw_event_layer_and_excludes_simulator(self):
-        event = {"type": "kwp_block", "command": "21B0", "raw_hex": raw_frame([0] * 28)}
+        event = {"type": "kwp_block", "command": "21B01", "raw_hex": raw_frame([0] * 28)}
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "private-device-name.json"
             def source(kind):

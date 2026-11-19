@@ -133,9 +133,10 @@ private val Scheme=darkColorScheme(primary=Green,secondary=Amber,background=Colo
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton(onClick=onSettings){Text("Настройки BT")};TextButton(onClick={m.refreshBonded()},enabled=canConnect){Text("Обновить")}}
         s.bonded.forEach{DeviceCard(it,canConnect,m,false)}
         Heading("Без автомобиля", "Симулятор не использует Bluetooth и не передаёт команды в ECU.")
-        Hint("Записи вашего Rexton от 16 ноября: проверка запускается автоматически. Результат и журнал появятся на обычных экранах. Для повтора снова нажмите кнопку.")
+        Hint("Записи вашего Rexton: проверка запускается автоматически. Результат и журнал появятся на обычных экранах. Для повтора снова нажмите кнопку.")
         OutlinedButton(onClick={m.replay("kwp")},enabled=canConnect){Text("Запись Rexton: K-line")}
         OutlinedButton(onClick={m.replay("standard")},enabled=canConnect){Text("Запись Rexton: отказ OBD")}
+        OutlinedButton(onClick={m.replay("kwp_poll")},enabled=canConnect){Text("Запись Rexton: периодический опрос")}
         ElmSimulator.Scenario.entries.forEach { item -> Row(Modifier.fillMaxWidth().clickable(enabled=canConnect){scenario=item}.padding(vertical=2.dp)){RadioButton(selected=scenario==item,onClick={scenario=item},enabled=canConnect);Text(when(item){ElmSimulator.Scenario.LEGACY_KWP->"K-line: стандартный OBD недоступен, фирменные блоки отвечают";ElmSimulator.Scenario.VGATE_UNREACHABLE->"Как в ZIP: ELM отвечает, связи с ECU нет";ElmSimulator.Scenario.INVENTORY->"Инвентаризация: расширенные карты, raw PID и ошибки";ElmSimulator.Scenario.NORMAL->"CAN: два ECU и пример DTC";ElmSimulator.Scenario.KLINE->"K-line / KWP";ElmSimulator.Scenario.NO_DATA->"NO DATA";ElmSimulator.Scenario.TIMEOUT->"Таймаут без prompt";ElmSimulator.Scenario.STOPPED_ONCE->"STOPPED и повтор"},Modifier.padding(top=12.dp))} }
         Button(onClick={m.simulate(scenario)},enabled=canConnect){Text("Запустить симулятор")}
         Spacer(Modifier.height(32.dp))
@@ -166,13 +167,23 @@ private fun kwpValueStatus(status:String):String = when(status) {
 @Composable private fun KwpDashboard(s:DiagnosticState,m:DiagnosticsViewModel) {
     LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
         item {
-            Heading("K-line · двигатель","Шесть показателей из B0/B1. Вариант ECU ещё не установлен.")
+            Heading("K-line · двигатель","Восемь предварительных показателей B0/B1. Модель ECU неизвестна.")
             Surface(color=MaterialTheme.colorScheme.secondaryContainer) {
                 Text("Предварительные формулы. Сверьте показания с приборами на машине; совпадение двух статических источников не является калибровкой.",Modifier.fillMaxWidth().padding(12.dp),fontSize=13.sp)
             }
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 Button(onClick={m.togglePolling()},enabled=s.connected&&!s.busy){Text(if(s.polling)"Пауза после ответа"else"Начать опрос")}
                 OutlinedButton(onClick={m.legacyProbe()},enabled=s.connected&&!s.busy&&!s.polling){Text("Снимок B0/B1")}
+            }
+            if(s.dataSource!="recording") {
+                Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    KwpPollingMode.entries.forEach { mode ->
+                        FilterChip(selected=s.kwpPollingMode==mode,onClick={m.setKwpPollingMode(mode)},enabled=!s.busy&&!s.polling,
+                            label={Text(when(mode){KwpPollingMode.FAST->"Быстро";KwpPollingMode.COMPATIBLE->"Совместимый";KwpPollingMode.SLOW->"Пауза 1 с"})})
+                    }
+                }
+                Hint(when(s.kwpPollingMode){KwpPollingMode.FAST->"Без дополнительной паузы; ELM возвращает один полный ответ. При ошибке попробуйте совместимый режим.";KwpPollingMode.COMPATIBLE->"Без дополнительной паузы, с обычным ожиданием ответов адаптером.";KwpPollingMode.SLOW->"Дополнительная пауза 1 с между полными циклами, как в 0.4.0."})
+                s.kwpCycleMs?.let { ms -> Text((if(s.polling)"Последний полный цикл"else"Последний цикл до паузы")+String.format(Locale.US,": %.2f с · %.2f Гц",ms/1000.0,1000.0/ms),fontSize=12.sp,color=Amber) }
             }
             Hint(if(s.dataSource=="recording")"Данные сохранённой поездки. Время на карточках — время воспроизведения."else if(s.polling)"Идёт опрос B0/B1; сырые ответы записываются в сессию."else"Показан последний снимок с временем чтения. Запуск опроса заново выполняет K-line-инициализацию.")
         }
@@ -189,7 +200,7 @@ private fun kwpValueStatus(status:String):String = when(status) {
                 Text(reading.updated,fontSize=10.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
             } }
         }
-        item { Hint("Источники формул, raw-байт и смещение сохраняются в CSV/JSON. Давления, педаль, EGR и передача не расшифрованы. Полные B0/B1 доступны на экране «Соединение».") }
+        item { Hint("Источники формул, raw-байт и смещение сохраняются в CSV/JSON. Давление наддува, педаль, EGR и передача не расшифрованы. Расчётный момент не является измерением на валу. Полные B0/B1 доступны на экране «Соединение».") }
     }
 }
 @Composable private fun DtcScreen(s:DiagnosticState,m:DiagnosticsViewModel){

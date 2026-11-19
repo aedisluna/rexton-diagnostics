@@ -1,0 +1,243 @@
+{
+  "version": "0.5.0",
+  "date": "2026-11-19",
+  "source_base_commit": "26bfa66211cc36903f3fb983a4c1237dd500946a",
+  "apk": {
+    "name": "RextonDiagnostics-0.5.0-debug.apk",
+    "bytes": 11385913,
+    "sha256": "8945ce00749faa2cc2dcc1b00f2f402406233a50684a76f78b1f62072a26b94d",
+    "application_id": "dev.rexton.diagnostics",
+    "version_code": 5,
+    "min_sdk": 26,
+    "target_sdk": 36,
+    "signature_verified": true,
+    "certificate_sha256": "01ff38c688fe38f3ce2ace36c12080f8a39f03279f25f37b5a64867807a8ec8c",
+    "same_signer_as_0_4_0": true,
+    "zip_crc_verified": true,
+    "manual_dtc_asset_byte_identical_to_0_4_0": true,
+    "manual_dtc_entries": 48,
+    "recorded_sessions_packaged": 14
+  },
+  "checks": {
+    "jvm_suites": [
+      {
+        "suite": "dev.rexton.core.ConnectionReplayTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "dev.rexton.core.InventoryTest",
+        "tests": 16,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "dev.rexton.core.LegacyKwpDecoderTest",
+        "tests": 14,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "dev.rexton.core.LegacyKwpProbeTest",
+        "tests": 10,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "dev.rexton.core.ProtocolTest",
+        "tests": 12,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "dev.rexton.core.RecordedElmTransportTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "dev.rexton.core.RobustnessTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "dev.rexton.core.VehicleReplayTest",
+        "tests": 28,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "dev.rexton.app.KwpReadingExportTest",
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "dev.rexton.app.ManualCatalogueTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "dev.rexton.app.SessionStoreTest",
+        "tests": 8,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      }
+    ],
+    "total_jvm_tests": 102,
+    "python_tests": 10,
+    "lint_errors": 0,
+    "lint_warnings": 4,
+    "lint_warning_ids": [
+      "UnusedAttribute",
+      "NewerVersionAvailable",
+      "NewerVersionAvailable",
+      "DataExtractionRules"
+    ],
+    "tasks": [
+      ":core:test",
+      ":app:testDebugUnitTest",
+      ":app:lintDebug",
+      ":app:assembleDebug"
+    ],
+    "gradle_offline_cache_used": true,
+    "adb_connected_devices": []
+  },
+  "polling": {
+    "default_mode": "FAST",
+    "modes": {
+      "FAST": {
+        "extra_cycle_delay_ms": 0,
+        "elm_requests": [
+          "21B01",
+          "21B11"
+        ]
+      },
+      "COMPATIBLE": {
+        "extra_cycle_delay_ms": 0,
+        "elm_requests": [
+          "21B0",
+          "21B1"
+        ]
+      },
+      "SLOW": {
+        "extra_cycle_delay_ms": 1000,
+        "elm_requests": [
+          "21B0",
+          "21B1"
+        ]
+      }
+    },
+    "inter_command_spacing_ms": 20,
+    "atst_unchanged": "ATST32",
+    "fast_requires_verified_single_frame_initial_reads": true,
+    "wait_for_prompt": true,
+    "measured_cycle_timing_in_ui_and_export": true,
+    "physical_0_5_0_speed_measured": false,
+    "new_ecu_service_or_identifier_added": false
+  },
+  "decoder": {
+    "id": "d27dt-b0-28-b1-45-v2",
+    "metrics": 8,
+    "new_metrics": [
+      "rail_pressure",
+      "calculated_torque"
+    ],
+    "validation": "STATIC_SOURCES_AGREE_VEHICLE_CALIBRATION_PENDING",
+    "exact_ecu_identity_confirmed": false,
+    "raw_ff_policy": "Conservative null + raw255; OEM sentinel meaning not established"
+  },
+  "field_evidence": {
+    "archive_sha256": "50fb73eab6b28cad7ef2c05508dc08d094c622e4de700a08ad818caaeebd446a",
+    "sessions": 7,
+    "successful_kwp_runs": 3,
+    "kwp_frames_checked_against_wire_crc_and_addresses": 44,
+    "periodic_cycles": 20,
+    "first_to_last_b1_seconds": 32.741477966308594,
+    "median_cycle_seconds": 1.708249807357788,
+    "mean_cycle_seconds": 1.7232356824372943,
+    "user_control": "Stationary idle with several accelerator presses",
+    "candidate_ranges": {
+      "rpm": [
+        768,
+        1088
+      ],
+      "rail_pressure_bar": [
+        250,
+        330
+      ],
+      "calculated_torque_Nm": [
+        78,
+        106
+      ]
+    },
+    "new_deidentified_fixtures": [
+      {
+        "fixture": "standard-f2b88682d848.tsv",
+        "kind": "standard",
+        "document_sha256": "f2b88682d848c1447fa28a544e0efc5f8131aaedfeb2adababd5a9593b151a89",
+        "replies": 15,
+        "blocks": 0,
+        "read_cycles": 0
+      },
+      {
+        "fixture": "kwp-a9c17da3d091.tsv",
+        "kind": "kwp",
+        "document_sha256": "a9c17da3d091b618e128ee947847f8635b0b80d15bfa587676ebc138c7def589",
+        "replies": 18,
+        "blocks": 2,
+        "read_cycles": 1
+      },
+      {
+        "fixture": "kwp-d772ab6e2f0e.tsv",
+        "kind": "kwp",
+        "document_sha256": "d772ab6e2f0e4a7672c00e7446b8aa80487f3608d89ec7422ce4bb2db1884a9a",
+        "replies": 18,
+        "blocks": 2,
+        "read_cycles": 1
+      },
+      {
+        "fixture": "kwp-a8ce91ae4c86.tsv",
+        "kind": "kwp",
+        "document_sha256": "a8ce91ae4c86fe7a810aef49eeebae0ab066a9d0423125629844f47f429ef521",
+        "replies": 56,
+        "blocks": 40,
+        "read_cycles": 20
+      }
+    ],
+    "original_logs_published": false,
+    "old_log_app_version_explicit": false
+  },
+  "car_scanner_evidence": {
+    "apk_sha256": "712672c1ff1e58423ed073f1d5ae7c2bb4f305f249bdfefe67ebe6a9d30fe386",
+    "log_sha256": "2170aa1e54bb999fcee87eaf148d997b7f9baf2b087f2e5de2474bc027f5f767",
+    "send_delay_setting_ms": 20,
+    "raw_requests_observed": {
+      "21B01": 32416,
+      "21B11": 32390,
+      "ATST32": 17
+    },
+    "car_scanner_polling_hz_measured": false
+  },
+  "not_verified": [
+    "0.5.0 native UI/lifecycle on physical Android or emulator",
+    "Actual new fast-mode rate on vehicle",
+    "Physical calibration of eight candidate metrics",
+    "Exact engine ECU, firmware/calibration identity or transmission",
+    "OEM KWP over SPP and actual Bluetooth loss recovery"
+  ]
+}

@@ -17,6 +17,7 @@ data class Support(val ecu: String?, val base: Int, val supported: Set<Int>)
 data class DiagnosticState(
     val status: String = "Выберите адаптер или симулятор", val connected: Boolean = false, val busy: Boolean = false,
     val kwpReadings: List<KwpReading> = emptyList(),
+    val kwpPollingMode: KwpPollingMode = KwpPollingMode.FAST, val kwpCycleMs: Double? = null,
     val ecuStatus: String = "Ответ ECU не проверен", val legacyProfile: Boolean = false, val legacyRunning: Boolean = false, val kwpBlocks: List<KwpBlock> = emptyList(),
     val transport: String = "", val simulator: Boolean = false, val dataSource: String = "vehicle", val identity: String = "", val protocol: String = "Не определён", val protocolNumber: Int? = null,
     val channels: List<GattChannel> = emptyList(), val bonded: List<AdapterDevice> = emptyList(), val logs: List<String> = emptyList(),
@@ -89,34 +90,51 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
     fun replay(kind: String) {
-        require(kind in listOf("kwp","standard"))
+        require(kind in listOf("kwp","kwp_poll","standard"))
         val token=fresh("Запись Rexton · $kind",true,"recording") ?: return
         action=viewModelScope.launch(Dispatchers.IO) {
             try {
                 val assets=getApplication<Application>().assets
-                val file=assets.open("replays/index.tsv").bufferedReader().use { it.readLines() }
-                    .map { it.split('\t') }.first { it[1]==kind }[0]
-                val recording=ElmRecording.parse(assets.open("replays/$file").bufferedReader().use { it.readText() })
-                check(recording.kind==kind)
+                val expectedKind=if(kind=="kwp_poll")"kwp"else kind
+                val candidates=assets.open("replays/index.tsv").bufferedReader().use { it.readLines() }
+                    .filter{it.isNotBlank()}.map{it.split('\t')}.filter{it[1]==expectedKind}
+                val recording=candidates.asSequence().map { row ->
+                    ElmRecording.parse(assets.open("replays/${row[0]}").bufferedReader().use{it.readText()})
+                }.firstOrNull { data -> expectedKind!="kwp" || (data.exchanges.count{KwpResponses.baseCommand(it.request)==LegacyKwpCommand.BLOCK_B0}>1)==(kind=="kwp_poll") }
+                    ?: error("Нет подходящей записи для воспроизведения")
+                var replayStopped=false
                 val replay=RecordedElmTransport(viewModelScope+Dispatchers.IO,recording)
                 transport=replay
                 engine=ElmEngine(replay,viewModelScope+Dispatchers.IO,{wire(it,token)})
-                if(kind=="kwp") {
+                if(recording.kind=="kwp") {
                     state.update { it.copy(connected=true,identity="Запись вашего Rexton; Bluetooth не используется") }
-                    runLegacyProbe()
+                    val initial=runLegacyProbe()
+                    val reader=LegacyKwpProbe(query={query(it)},onBlock={acceptKwpBlock(it,token)})
+                    if(initial.complete && !replay.exhausted)state.update{it.copy(legacyRunning=true)}
+                    val replayMode=if(recording.exchanges.any{it.request==LegacyKwpCommand.BLOCK_B0_ONE_REPLY})KwpPollingMode.FAST else KwpPollingMode.SLOW
+                    var cycles=1
+                    while(initial.complete && !replay.exhausted && !legacyStop.get() && appInForeground && token==generation) {
+                        // Historical 0.4.0 recordings have a 1s gap; replay it without changing live settings.
+                        val cycle=reader.readCycle(replayMode){legacyStop.get() || !appInForeground || token!=generation}
+                        if(legacyStop.get() || !appInForeground || token!=generation)break
+                        check(cycle.complete){"Запись K-line: неполный цикл. ${cycle.detail}"}
+                        cycles++
+                        state.update{it.copy(status="Запись K-line: воспроизведено $cycles циклов")}
+                    }
+                    replayStopped=legacyStop.get() || !appInForeground
                 } else {
                     configureStandard(token,keepBusy=true)
                     runProbe()
                 }
-                replay.requireExhausted()
-                state.update { it.copy(status="Запись воспроизведена. "+it.status) }
+                if(replayStopped)state.update{it.copy(status="Воспроизведение остановлено после ответа; сохранён частичный результат")}
+                else { replay.requireExhausted();state.update { it.copy(status="Запись воспроизведена. "+it.status) } }
             } catch(e:CancellationException){throw e}
             catch(e:Exception){if(token==generation)fail(e)}
             finally {
                 if(token==generation) {
                     engine?.close();engine=null;transport=null
                     runCatching { store.finish() }.onFailure { diagnostic("Ошибка завершения записи: "+it.message) }
-                    state.update { it.copy(connected=false,busy=false,recording=null,sessions=store.list()) }
+                    state.update { it.copy(connected=false,busy=false,legacyRunning=false,recording=null,sessions=store.list()) }
                 }
             }
         }
@@ -237,7 +255,7 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
         if(!appInForeground){state.update{it.copy(status="Опрос не начат: приложение в фоне")};return KwpProbeReport(false,"Опрос не начат: приложение в фоне",emptyList())}
         legacyStop.set(false)
         store.start(state.value.transport,owner,state.value.dataSource)
-        state.update { it.copy(legacyProfile=true,legacyRunning=true,kwpBlocks=emptyList(),kwpReadings=LegacyKwpDecoder.unavailable(Instant.now().toString(),"AWAITING_DATA"),inventorySamples=emptyList(),inventoryPhase="",inventoryCompleted=0,inventoryTotal=0,inventoryPid=null,ecuStatus="Ответ K-line ECU ещё не получен",protocol="KWP fast init: выбран профиль, ECU не подтверждён",protocolNumber=5,support=emptyList(),readings=emptyList(),dtcs=emptyList(),dtcStatus=emptyMap(),manualEcu=null,recording=store.active,sessions=store.list()) }
+        state.update { it.copy(legacyProfile=true,legacyRunning=true,kwpCycleMs=null,kwpBlocks=emptyList(),kwpReadings=LegacyKwpDecoder.unavailable(Instant.now().toString(),"AWAITING_DATA"),inventorySamples=emptyList(),inventoryPhase="",inventoryCompleted=0,inventoryTotal=0,inventoryPid=null,ecuStatus="Ответ K-line ECU ещё не получен",protocol="KWP fast init: выбран профиль, ECU не подтверждён",protocolNumber=5,support=emptyList(),readings=emptyList(),dtcs=emptyList(),dtcStatus=emptyMap(),manualEcu=null,recording=store.active,sessions=store.list()) }
         store.append(event("kwp_probe_start").put("validation",LegacyKwpDecoder.VALIDATION).put("ecu_target","10").put("read_requests",JSONArray(listOf("21B0","21B1"))).put("decoder_id",LegacyKwpDecoder.ID).put("decoded_values","candidate"),owner)
         try {
             val result=LegacyKwpProbe(query={query(it)},onBlock={acceptKwpBlock(it,owner)}).run { legacyStop.get() || !appInForeground || owner!=generation }
@@ -257,32 +275,39 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
     private fun acceptKwpBlock(block: KwpBlock, owner: Long) {
         if(owner!=generation)return
         val values=LegacyKwpDecoder.decode(block.reply,Instant.now().toString())
-        state.update { it.copy(kwpBlocks=it.kwpBlocks.filterNot{b->b.reply.command.wire==block.reply.command.wire}+block,
-            kwpReadings=(it.kwpReadings.filterNot{v->v.metric.request.wire==block.reply.command.wire}+values).sortedBy{v->LegacyKwpDecoder.metrics.indexOf(v.metric)}) }
+        state.update { it.copy(kwpBlocks=it.kwpBlocks.filterNot{b->KwpResponses.baseCommand(b.reply.command)==KwpResponses.baseCommand(block.reply.command)}+block,
+            kwpReadings=(it.kwpReadings.filterNot{v->v.metric.request==KwpResponses.baseCommand(block.reply.command)}+values).sortedBy{v->LegacyKwpDecoder.metrics.indexOf(v.metric)}) }
         val frames=JSONArray(block.messages.map{m->JSONObject().put("raw_hex",m.rawHex).put("obd_payload_hex",m.payload.joinToString(""){"%02X".format(it)}).put("payload_boundary_known",m.payloadBoundaryKnown)})
         store.append(event("kwp_block").put("command",block.reply.command.wire).put("command_id",block.reply.commandId).put("status",block.status).put("ecu",if(block.messages.map{it.ecu}.distinct()==listOf("10"))"10"else JSONObject.NULL).put("raw_layer","obd_frame").put("raw_text",block.reply.body).put("raw_hex",block.messages.joinToString("\n"){it.rawHex}).put("obd_payload_hex",block.messages.joinToString(" | "){m->m.payload.joinToString(""){"%02X".format(it)}}).put("frames",frames).put("value",JSONObject.NULL).put("unit",JSONObject.NULL).put("detail",block.issues.joinToString("; ")),owner)
-        values.forEach { store.append(KwpReadingExport.event(event("kwp_reading"),it,block.reply.commandId),owner) }
+        values.forEach { store.append(KwpReadingExport.event(event("kwp_reading"),it,block.reply.commandId,block.reply.command),owner) }
     }
     private fun invalidateKwp(reason: String, owner: Long) {
         if(owner!=generation || !state.value.legacyProfile || state.value.kwpReadings.all{it.status=="STALE_OR_INTERRUPTED"})return
         val values=LegacyKwpDecoder.unavailable(Instant.now().toString(),"STALE_OR_INTERRUPTED")
-        state.update{it.copy(kwpReadings=values)}
+        state.update{it.copy(kwpReadings=values,kwpCycleMs=null)}
         values.forEach{store.append(KwpReadingExport.event(event("kwp_reading").put("detail",reason),it,null),owner)}
+    }
+    fun setKwpPollingMode(mode: KwpPollingMode) {
+        if(!state.value.busy && !state.value.polling)state.update{it.copy(kwpPollingMode=mode)}
     }
     private fun startKwpPolling() = perform("Подготовка K-line-опроса…") {
         val result=runLegacyProbe()
         val owner=generation
         if(!result.complete || !appInForeground || legacyStop.get() || state.value.kwpReadings.any{it.status=="UNRECOGNIZED_LAYOUT"})return@perform
-        state.update{it.copy(polling=true,status="K-line: предварительные показания; пауза между циклами 1 с")}
-        store.append(event("kwp_poll_start").put("decoder_id",LegacyKwpDecoder.ID).put("cycle_delay_ms",1000),owner)
+        val mode=state.value.kwpPollingMode
+        if(mode.singleResponse && !result.singleResponseEligible) {
+            state.update{it.copy(error="Ускорение ELM требует одного полного ответа на блок. Выберите совместимый режим",status="Быстрый опрос не начат")}
+            return@perform
+        }
+        state.update{it.copy(polling=true,kwpCycleMs=null,status="K-line: предварительные показания, режим ${mode.name}")}
+        store.append(event("kwp_poll_start").put("decoder_id",LegacyKwpDecoder.ID).put("cycle_delay_ms",mode.cycleDelayMs).put("polling_mode",mode.name).put("single_response_hint",mode.singleResponse),owner)
         poll=viewModelScope.launch(Dispatchers.IO) {
             var reason="Пауза после ответа"
+            var previousCycleNanos=System.nanoTime()
             try {
                 val reader=LegacyKwpProbe(query={query(it)},onBlock={acceptKwpBlock(it,owner)})
                 while(isActive && appInForeground && !legacyStop.get() && state.value.polling && owner==generation) {
-                    delay(1000)
-                    if(!appInForeground || legacyStop.get() || !state.value.polling || owner!=generation)break
-                    val cycle=reader.readCycle{!appInForeground || legacyStop.get() || !state.value.polling || owner!=generation}
+                    val cycle=reader.readCycle(mode){!appInForeground || legacyStop.get() || !state.value.polling || owner!=generation}
                     if(!appInForeground || legacyStop.get() || !state.value.polling || owner!=generation)break
                     if(!cycle.complete || state.value.kwpReadings.any{it.status=="UNRECOGNIZED_LAYOUT"}) {
                         val last=cycle.blocks.lastOrNull()
@@ -291,6 +316,11 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
                         state.update{it.copy(status=reason,error=reason)}
                         break
                     }
+                    val now=System.nanoTime()
+                    val elapsedMs=(now-previousCycleNanos)/1_000_000.0
+                    previousCycleNanos=now
+                    state.update{it.copy(kwpCycleMs=elapsedMs)}
+                    store.append(event("kwp_poll_cycle").put("status","COMPLETE").put("cycle_ms",elapsedMs).put("cycle_hz",1000.0/elapsedMs).put("cycle_delay_ms",mode.cycleDelayMs).put("polling_mode",mode.name).put("single_response_hint",mode.singleResponse).put("command_ids",JSONArray(cycle.blocks.map{it.reply.commandId})),owner)
                 }
             } catch(e:CancellationException){throw e}
             catch(e:Exception){reason=e.message ?: "Ошибка K-line-опроса";if(owner==generation){invalidateKwp(reason,owner);lost(owner,reason);engine?.close()}}

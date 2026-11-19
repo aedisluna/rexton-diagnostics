@@ -82,7 +82,7 @@ def rexton(path):
             continue
         # Use only kwp_block, not wire/reply/kwp_reading, to avoid counting the same reply several times.
         for event in events:
-            if event.get("type") != "kwp_block" or event.get("command") not in ("21B0", "21B1"):
+            if event.get("type") != "kwp_block" or event.get("command") not in ("21B0", "21B1", "21B01", "21B11"):
                 continue
             raw_frames = event.get("raw_hex", "").splitlines()
             if not raw_frames:
@@ -90,7 +90,7 @@ def rexton(path):
             for raw in raw_frames:
                 try:
                     block, payload = frame(raw)
-                    if "21" + block != event["command"]:
+                    if "21" + block != event["command"][:4]:
                         raise ValueError("response_request_mismatch")
                 except ValueError as error:
                     rejected[str(error)] += 1

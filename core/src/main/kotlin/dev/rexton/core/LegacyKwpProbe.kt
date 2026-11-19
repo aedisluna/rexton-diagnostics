@@ -9,12 +9,19 @@ enum class LegacyKwpCommand(override val wire: String, override val timeoutMs: L
     PROTOCOL("ATSP5"), LONG_MESSAGES("ATAL"), HEADER("ATSH8110F1"),
     RESPONSE_TIME("ATST32"), NO_AUTO_WAKEUP("ATSW00"), BAUD("ATIB10"),
     FAST_INIT("ATFI"), SESSION("1081"), TESTER_PRESENT("3E"),
-    BLOCK_B0("21B0"), BLOCK_B1("21B1")
+    BLOCK_B0("21B0"), BLOCK_B1("21B1"),
+    BLOCK_B0_ONE_REPLY("21B01"), BLOCK_B1_ONE_REPLY("21B11")
+}
+
+// Only the ELM response-count hint changes; ECU payloads remain 21B0/21B1.
+enum class KwpPollingMode(val cycleDelayMs: Long, val singleResponse: Boolean) {
+    FAST(0,true), COMPATIBLE(0,false), SLOW(1000,false)
 }
 
 data class KwpBlock(val reply: ElmReply, val messages: List<ObdMessage>, val status: String, val issues: List<String>)
 data class KwpProbeReport(val ecuResponded: Boolean, val detail: String, val blocks: List<KwpBlock>) {
     val complete: Boolean get() = blocks.size==2 && blocks.all { it.status=="RAW_RECEIVED" }
+    val singleResponseEligible: Boolean get() = complete && blocks.all{it.messages.size==1}
 }
 
 class LegacyKwpProbe(private val query: suspend (ElmRequest) -> ElmReply, private val onBlock: (KwpBlock) -> Unit = {}) {
@@ -45,18 +52,22 @@ class LegacyKwpProbe(private val query: suspend (ElmRequest) -> ElmReply, privat
                 return finish("K-line: нет подтверждения ${cmd.wire}; ${r.body}. Данные ECU не получены")
             }
         }
-        return readCycle(stop)
+        return readCycle(stop=stop)
     }
-    suspend fun readCycle(stop: () -> Boolean = { false }): KwpProbeReport {
+    suspend fun readCycle(mode: KwpPollingMode = KwpPollingMode.COMPATIBLE, stop: () -> Boolean = { false }): KwpProbeReport {
         val blocks=mutableListOf<KwpBlock>()
         fun finish(text: String)=KwpProbeReport(blocks.any{it.status=="RAW_RECEIVED"},text,blocks.toList())
-        for(cmd in listOf(LegacyKwpCommand.BLOCK_B0,LegacyKwpCommand.BLOCK_B1)) {
+        if(stop())return finish("Остановлено перед циклом")
+        if(mode.cycleDelayMs>0)delay(mode.cycleDelayMs)
+        val commands=if(mode.singleResponse)listOf(LegacyKwpCommand.BLOCK_B0_ONE_REPLY,LegacyKwpCommand.BLOCK_B1_ONE_REPLY)
+            else listOf(LegacyKwpCommand.BLOCK_B0,LegacyKwpCommand.BLOCK_B1)
+        for(cmd in commands) {
             if(stop())return finish("Остановлено после текущего ответа; сохранён частичный результат")
             delay(20)
             if(stop())return finish("Остановлено до следующей команды")
             val block=KwpResponses.parse(query(cmd))
             blocks+=block;onBlock(block)
-            if(cmd==LegacyKwpCommand.BLOCK_B0 && block.status!="RAW_RECEIVED")return finish("K-line: не получен проверенный ответ 61B0 от ECU 10. Сырые данные сохранены")
+            if(KwpResponses.baseCommand(cmd)==LegacyKwpCommand.BLOCK_B0 && block.status!="RAW_RECEIVED")return finish("K-line: не получен проверенный ответ 61B0 от ECU 10. Сырые данные сохранены")
         }
         return finish(if(blocks.all{it.status=="RAW_RECEIVED"})"ECU 10 ответил на B0/B1. Предварительные показания доступны на панели; вариант ECU не установлен"else"ECU 10 ответил на 21B0; остальные блоки получены частично. Смотрите статусы и raw")
     }
@@ -64,8 +75,13 @@ class LegacyKwpProbe(private val query: suspend (ElmRequest) -> ElmReply, privat
 
 /** One validator is shared by one-shot reads, polling, and numeric decoding. */
 object KwpResponses {
+    fun baseCommand(request: ElmRequest): LegacyKwpCommand? = when(request) {
+        LegacyKwpCommand.BLOCK_B0,LegacyKwpCommand.BLOCK_B0_ONE_REPLY->LegacyKwpCommand.BLOCK_B0
+        LegacyKwpCommand.BLOCK_B1,LegacyKwpCommand.BLOCK_B1_ONE_REPLY->LegacyKwpCommand.BLOCK_B1
+        else->null
+    }
     fun parse(reply: ElmReply): KwpBlock {
-        val id=when(reply.command.wire){"21B0"->0xB0;"21B1"->0xB1;else->return KwpBlock(reply,emptyList(),"UNVERIFIED_RESPONSE",listOf("Неизвестный запрос блока"))}
+        val id=when(baseCommand(reply.command)){LegacyKwpCommand.BLOCK_B0->0xB0;LegacyKwpCommand.BLOCK_B1->0xB1;else->return KwpBlock(reply,emptyList(),"UNVERIFIED_RESPONSE",listOf("Неизвестный запрос блока"))}
         val p=if(reply.status==ReplyStatus.OK)ObdParser.parse(reply.body,5)else ParseResult(emptyList(),listOf(reply.status.name))
         val valid=p.issues.isEmpty() && p.messages.isNotEmpty() && p.messages.all {
             fromTarget(it) && it.payload.size>2 && it.payload.take(2)==listOf(0x61,id)

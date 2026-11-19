@@ -5,9 +5,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 object KwpReadingExport {
-    fun event(base: JSONObject, reading: KwpReading, commandId: Long?): JSONObject = base
+    fun event(base: JSONObject, reading: KwpReading, commandId: Long?, request: ElmRequest? = null): JSONObject = base
         .put("timestamp",reading.updated).put("command",reading.metric.request.wire)
-        .put("command_id",commandId ?: JSONObject.NULL).put("metric_id",reading.metric.id)
+        .put("elm_command",request?.wire ?: JSONObject.NULL).put("command_id",commandId ?: JSONObject.NULL).put("metric_id",reading.metric.id)
         .put("decoder_id",LegacyKwpDecoder.ID).put("validation",LegacyKwpDecoder.VALIDATION)
         .put("status",reading.status).put("ecu",reading.ecu ?: JSONObject.NULL)
         .put("value",reading.value ?: JSONObject.NULL).put("unit",reading.metric.unit)

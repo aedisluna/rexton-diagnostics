@@ -45,4 +45,26 @@ class KwpReadingExportTest {
         assertTrue(text.contains(raw));assertTrue(text.contains("STATIC_SOURCES_AGREE_VEHICLE_CALIBRATION_PENDING"))
         assertTrue(text.contains("77ab25a82af3f062914d07a7c2dc72e5b83c2dc5"))
     }
+    @Test fun newMetricsExportZeroWithCanonicalPidAndActualElmHint() {
+        val data=MutableList(45){0};data[4]=50
+        val bytes=listOf(0xAF,0xF1,0x10,0x61,0xB1)+data
+        val raw=(bytes+listOf(bytes.sum() and 255)).joinToString(""){"%02X".format(it)}
+        val command=LegacyKwpCommand.BLOCK_B1_ONE_REPLY
+        val readings=LegacyKwpDecoder.decode(ElmReply(command,raw,ReplyStatus.OK,1,77),"t")
+        val store=SessionStore(Files.createTempDirectory("rexton-fast-export").toFile())
+        val id=store.start("test",1,"synthetic")
+        readings.forEach{store.append(KwpReadingExport.event(JSONObject().put("type","kwp_reading"),it,77,command),1)}
+        store.finish()
+        val out=ByteArrayOutputStream();store.export(id,true,out)
+        val events=JSONObject(out.toString("UTF-8")).getJSONArray("events")
+        for(id in listOf("rail_pressure","calculated_torque")) {
+            val event=(0 until events.length()).map{events.getJSONObject(it)}.single{it.optString("metric_id")==id}
+            assertEquals(0.0,event.getDouble("value"),0.0)
+            assertEquals("21B1",event.getString("command"));assertEquals("21B11",event.getString("elm_command"))
+            assertEquals("CANDIDATE_VALUE",event.getString("status"));assertEquals(LegacyKwpDecoder.ID,event.getString("decoder_id"))
+        }
+        val csv=ByteArrayOutputStream();store.export(id,false,csv)
+        assertTrue(csv.toString("UTF-8").contains("elm_command"));assertTrue(csv.toString("UTF-8").contains("21B11"))
+    }
+
 }

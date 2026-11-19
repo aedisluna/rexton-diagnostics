@@ -66,4 +66,13 @@ class SessionStoreTest {
   assertTrue(csv.toString("UTF-8").contains("data_source"))
   assertTrue(csv.toString("UTF-8").contains("\"recording\""))
  }
+ @Test fun sessionExportIdentifiesAppVersionForPollingComparisons(){
+  val store=SessionStore(Files.createTempDirectory("rexton-version").toFile());val id=store.start("test");store.finish()
+  val json=ByteArrayOutputStream();store.export(id,true,json)
+  val start=JSONObject(json.toString("UTF-8")).getJSONArray("events").getJSONObject(0)
+  assertFalse(start.getString("app_version").isBlank());assertTrue(start.getInt("app_version_code")>0)
+  val csv=ByteArrayOutputStream();store.export(id,false,csv)
+  assertTrue(csv.toString("UTF-8").contains("app_version,app_version_code"))
+ }
+
 }

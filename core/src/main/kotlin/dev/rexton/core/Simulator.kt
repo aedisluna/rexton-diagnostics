@@ -69,12 +69,12 @@ class ElmSimulator(private val scope: CoroutineScope, private val scenario: Scen
             "ATFI" -> {legacyInitialized=scenario==Scenario.LEGACY_KWP && legacyProtocol && legacyHeader;if(legacyInitialized)"BUS INIT: OK"else"BUS INIT: ERROR"}
             "1081" -> if(legacyInitialized){legacySession=true;kwp(listOf(0x50,0x81))}else"BUS INIT: ERROR"
             "3E" -> if(legacySession)kwp(listOf(0x7E))else"BUS INIT: ERROR"
-            "21B0" -> if(legacySession){
+            "21B0", "21B01" -> if(legacySession){
                 val data=MutableList(28){0};data[1]=65;data[12]=70+(legacySamples%10);data[14]=60;data[18]=136
                 kwp(listOf(0x61,0xB0)+data)
             }else"BUS INIT: ERROR"
-            "21B1" -> if(legacySession){
-                val data=MutableList(45){0};data[3]=25+(legacySamples%3);legacySamples++
+            "21B1", "21B11" -> if(legacySession){
+                val data=MutableList(45){0};data[3]=25+(legacySamples%3);data[9]=25+(legacySamples%5);data[4]=90+(legacySamples%3);legacySamples++
                 kwp(listOf(0x61,0xB1)+data)
             }else"BUS INIT: ERROR"
             else -> if(command.startsWith("AT"))"OK"else"SEARCHING...\rUNABLE TO CONNECT"
