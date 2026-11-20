@@ -85,4 +85,15 @@ class SessionStoreTest {
   assertTrue(text.contains("dtc_status_byte,pre_clear_codes,post_clear_codes"));assertTrue(text.contains("READBACK_UNCONFIRMED"));assertTrue(text.contains("P0102"))
  }
 
+ @Test fun activeSessionCanBeRecoveredWithoutFinishOrTheOriginalStore(){
+  val dir=Files.createTempDirectory("rexton-live-recovery").toFile();val live=SessionStore(dir);val id=live.start("test",17,"synthetic")
+  try {
+   live.append(JSONObject().put("type","wire").put("raw_hex","4F4B3E"),17)
+   val recovered=SessionStore(dir);assertNull(recovered.active)
+   val out=ByteArrayOutputStream();recovered.export(id,true,out)
+   val events=JSONObject(out.toString("UTF-8")).getJSONArray("events")
+   assertEquals(2,events.length());assertEquals("4F4B3E",events.getJSONObject(1).getString("raw_hex"))
+  } finally {live.finish()}
+ }
+
 }

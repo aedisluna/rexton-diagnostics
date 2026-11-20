@@ -3,6 +3,7 @@ package dev.rexton.app
 import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -52,6 +53,8 @@ class MainActivity : ComponentActivity() {
     val devices by model.discovery.devices.collectAsStateWithLifecycle()
     var page by rememberSaveable { mutableIntStateOf(0) }
     var exportId by rememberSaveable { mutableStateOf<String?>(null) }
+    var blackScreen by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(state.connected,state.recording) { if(!state.connected || state.recording==null)blackScreen=false }
     val context=LocalContext.current
     val compactHeader=windowHeightDp()<480.dp || LocalDensity.current.fontScale>1.2f
     val scope=rememberCoroutineScope()
@@ -66,8 +69,16 @@ class MainActivity : ComponentActivity() {
     val csvExport=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")){ export(it,false) }
     val permissions=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted -> if(granted.values.all { it }) model.scan() else model.exportResult("Разрешения Bluetooth не предоставлены. Симулятор остаётся доступен") }
     val enableBluetooth=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()){model.refreshBonded()}
+    val backgroundPermissions=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { model.setBackgroundRecording(true) }
+    fun enableBackground() {
+        val needed=mutableListOf<String>()
+        if(Build.VERSION.SDK_INT>=31 && context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)!=PackageManager.PERMISSION_GRANTED)needed+=Manifest.permission.BLUETOOTH_CONNECT
+        if(Build.VERSION.SDK_INT>=33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)needed+=Manifest.permission.POST_NOTIFICATIONS
+        if(needed.isEmpty())model.setBackgroundRecording(true)else backgroundPermissions.launch(needed.toTypedArray())
+    }
     DiagnosticTheme {
-        Scaffold(topBar={
+        if(blackScreen && state.connected && state.recording!=null)BlackRecordingScreen{blackScreen=false}
+        else Scaffold(topBar={
             Column {
                 TopAppBar(title={Text("Rexton Diagnostics",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)},actions={Text(BuildConfig.VERSION_NAME,modifier=Modifier.padding(horizontal=16.dp),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)})
                 if(!compactHeader)Text("Rexton 2008 · 2.7 D · АКПП",Modifier.padding(horizontal=16.dp,vertical=4.dp),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -87,7 +98,7 @@ class MainActivity : ComponentActivity() {
                     2 -> DtcScreen(state,model){page=0}
                     3 -> PidScreen(state,model){page=0}
                     4 -> LogScreen(state)
-                    5 -> SessionScreen(state,model) { id,json -> exportId=id; if(json)jsonExport.launch("rexton-$id.json") else csvExport.launch("rexton-$id.csv") }
+                    5 -> SessionScreen(state,model,onBackground={if(state.backgroundRequested)model.setBackgroundRecording(false)else enableBackground()},onBlack={blackScreen=true}) { id,json -> exportId=id; if(json)jsonExport.launch("rexton-$id.json") else csvExport.launch("rexton-$id.csv") }
                 }
                 }
                 }
@@ -158,7 +169,7 @@ class MainActivity : ComponentActivity() {
         items(s.readings,key={"${it.ecu}-${it.pid}"}){r->
             Card(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text(r.title,style=MaterialTheme.typography.titleSmall);ValueAndUnit(if(r.status.startsWith("Устарело"))null else r.value,r.unit);Text("${r.status} · ECU ${r.ecu ?: "не установлен"}",style=MaterialTheme.typography.bodySmall);Text("Время статуса: ${displayTime(r.updated)}",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}}
         }
-        item{Hint("Давление во впуске абсолютное. Показания АКПП и температура ATF в этот MVP не включены. При сворачивании приложения опрос ставится на паузу.")}
+        item{Hint("Давление во впуске абсолютное. Показания АКПП и температура ATF в этот MVP не включены. Для опроса при выключенном экране включите фоновую запись на «Сессиях».")}
     }
 }
 private fun kwpValueStatus(status:String):String = when(status) {
@@ -333,7 +344,7 @@ private fun inventoryStatusText(status:InventoryStatus):String=when(status){
         items(s.logs.asReversed()){Text(it,fontFamily=FontFamily.Monospace,fontSize=11.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)}
     }
 }
-@Composable private fun SessionScreen(s:DiagnosticState,m:DiagnosticsViewModel,onExport:(String,Boolean)->Unit){
+@Composable private fun SessionScreen(s:DiagnosticState,m:DiagnosticsViewModel,onBackground:()->Unit,onBlack:()->Unit,onExport:(String,Boolean)->Unit){
     val recordingLocked=s.busy || s.inventoryRunning || s.legacyRunning || (s.legacyProfile&&s.polling)
     val exportAllowed=!s.busy && !s.inventoryRunning && !s.legacyRunning
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -347,6 +358,16 @@ private fun inventoryStatusText(status:InventoryStatus):String=when(status){
             if(recordingLocked)Hint("Во время операции запись обязательна. Дождитесь ответа или поставьте опрос на паузу.")
             if(!exportAllowed)Hint("Экспорт станет доступен после завершения операции.")
             if(s.sessions.isEmpty())Hint("Сохранённых сессий пока нет. Подключитесь к адаптеру или запустите симулятор.")
+            HorizontalDivider(Modifier.padding(top=16.dp,bottom=8.dp))
+            Text("Фон и экран",style=MaterialTheme.typography.titleMedium)
+            Text(when {s.backgroundActive->"Фоновая служба работает. Управление — в уведомлении.";s.backgroundRequested->"Запускается фоновая служба…";else->"Без фоновой службы опрос при сворачивании приостанавливается"},style=MaterialTheme.typography.bodyMedium)
+            ActionGroup {
+                OutlinedButton(onClick=onBackground,enabled=s.backgroundRequested || (s.connected&&s.recording!=null&&s.dataSource!="recording")){Text(if(s.backgroundRequested)"Выключить фон"else"Включить фоновую запись")}
+                Button(onClick=onBlack,enabled=s.connected&&s.recording!=null){Text("Чёрный экран")}
+            }
+            s.backgroundError?.let{Text(it,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.error)}
+            Hint("Чёрный экран остаётся включённым без автоблокировки. Выход — двойным касанием или кнопкой «Назад». Кнопка питания работает как обычно.")
+
         }
         items(s.sessions,key={it.id}) {session->
             OutlinedCard(Modifier.fillMaxWidth()) {Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {

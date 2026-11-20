@@ -8,18 +8,31 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+internal data class OwnedPrompt(val body: String, val commandId: Long?)
+
 class PromptFramer(private val maxBytes: Int = 262144) {
     private val buffer = StringBuilder()
-    fun feed(bytes: ByteArray): List<String> {
-        val frames = mutableListOf<String>()
-        for (b in bytes) {
-            val c = (b.toInt() and 255).toChar()
-            if (c == '>') { frames += buffer.toString(); buffer.setLength(0) }
-            else { if (buffer.length >= maxBytes) throw IOException("Ответ ELM превышает $maxBytes байт"); buffer.append(c) }
+    private var owner: Long? = null
+    private var ownerAssigned = false
+    fun feed(bytes: ByteArray): List<String> = feedOwned(bytes,null).map{it.body}
+    internal fun feedOwned(bytes: ByteArray, commandId: Long?): List<OwnedPrompt> {
+        val result=mutableListOf<OwnedPrompt>()
+        for(b in bytes) {
+            val c=(b.toInt() and 255).toChar()
+            // Leading CR/LF from an idle adapter do not own the next reply's content.
+            if(!ownerAssigned && !c.isWhitespace()) { owner=commandId;ownerAssigned=true }
+            if(c=='>') {
+                result+=OwnedPrompt(buffer.toString(),owner)
+                buffer.setLength(0);owner=null;ownerAssigned=false
+            } else {
+                if(buffer.length>=maxBytes)throw IOException("Ответ ELM превышает $maxBytes байт")
+                buffer.append(c)
+            }
         }
-        return frames
+        return result
     }
 }
+
 object ElmText {
     fun clean(body: String, command: ElmRequest): String = body.replace("\u0000", "").split(Regex("[\r\n]+"))
         .filterNot { it.replace(" ", "").trim().equals(command.wire, true) }.joinToString("\n").trim()
@@ -42,24 +55,53 @@ class ElmEngine(
     private val record: (WireEvent) -> Unit = {},
     private val retryCount: Int = 1,
     private val timeoutOverrideMs: Long? = null,
-    private val resyncMs: Long = 2000
+    private val resyncMs: Long = 2000,
+    private val onUnsolicited: (Long)->Unit = {},
+    private val onFailure: (String)->Unit = {}
 ) {
     private val mutex = Mutex()
-    private val frames = Channel<String>(64)
-    private var poisoned = false
+    private val frames = Channel<OwnedPrompt>(64)
+    @Volatile private var poisoned = false
+    @Volatile private var readerFailure: Exception? = null
+    private var unsolicitedCount=0L
     private var sequence = 0L
     @Volatile private var activeId: Long? = null
     private val reader = scope.launch {
         val framer = PromptFramer()
         try {
             transport.incoming.collect { bytes ->
-                record(WireEvent(Instant.now().toString(), System.nanoTime(), activeId, "RX", bytes.copyOf()))
-                framer.feed(bytes).forEach { frames.send(it) }
+                val packetOwner=activeId
+                record(WireEvent(Instant.now().toString(),System.nanoTime(),packetOwner,"RX",bytes.copyOf()))
+                for(frame in framer.feedOwned(bytes,packetOwner)) {
+                    if(frame.commandId!=null && frame.commandId==activeId) {
+                        // Never suspend the RX reader behind a protocol queue.
+                        if(frames.trySend(frame).isFailure)throw IOException("Слишком много ответов ELM; raw сохранён, требуется переподключение")
+                    } else if(frame.body.isNotBlank()) {
+                        unsolicitedCount++
+                        if(unsolicitedCount==1L || unsolicitedCount%64L==0L)onUnsolicited(unsolicitedCount)
+                    }
+                }
             }
-            frames.close(IOException("Транспорт закрыт"))
-        } catch (e: CancellationException) { frames.close(e); throw e }
-        catch (e: Exception) { frames.close(e) }
+            throw IOException("Транспорт закрыт")
+        } catch(e:CancellationException) { frames.close(e);throw e }
+        catch(e:Exception) {
+            if(!poisoned) {
+                readerFailure=e;poisoned=true;activeId=null
+                frames.close(e)
+                runCatching{transport.close()}
+                runCatching{onFailure(e.message ?: "Ошибка чтения ELM")}
+            } else frames.close(e)
+        }
     }
+    private suspend fun receive(id: Long): String {
+        while(true) {
+            val frame=frames.receive()
+            readerFailure?.let{throw it}
+            if(frame.commandId==id)return frame.body
+            // Previous owners' bytes are retained in raw, never used as this reply.
+        }
+    }
+
     suspend fun execute(command: ElmRequest): ElmReply = mutex.withLock {
         check(!poisoned) { "Нужно переподключиться: потеряна граница ответа ELM" }
         val retries = if(command.retryable) retryCount else 0
@@ -71,9 +113,9 @@ class ElmEngine(
             record(WireEvent(Instant.now().toString(), System.nanoTime(), id, "TX", bytes.copyOf()))
             try { transport.write(bytes) } catch (e: Exception) { poison(); throw e }
             val body = try { withTimeoutOrNull(timeoutOverrideMs ?: command.timeoutMs) {
-                val parts = mutableListOf(frames.receive())
+                val parts = mutableListOf(receive(id))
                 while(command.responsePendingService != null && KwpDtcParser.pendingOnly(ElmText.clean(parts.joinToString("\n"),command),command.responsePendingService!!)) {
-                    parts += frames.receive()
+                    parts += receive(id)
                 }
                 parts.joinToString("\n")
             } } catch(e: CancellationException) { poison(); throw e }
@@ -83,7 +125,7 @@ class ElmEngine(
                     throw IOException("Результат ${command.wire} неизвестен: таймаут. Повторная отправка запрещена; нужно подключиться заново и прочитать DTC")
                 }
                 // A retry is safe only after the previous response's actual prompt was received.
-                val resynced = withTimeoutOrNull(resyncMs) { frames.receive(); true } == true
+                val resynced = withTimeoutOrNull(resyncMs) { receive(id); true } == true
                 if (!resynced || attempt == retries) {
                     poison()
                     throw IOException("Таймаут ${command.wire}; исходный RX сохранён. Требуется переподключение")

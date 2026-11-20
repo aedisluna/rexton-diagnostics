@@ -10,11 +10,13 @@ data class SavedSession(val id: String, val bytes: Long)
 class SessionStore(private val directory: File) {
     private val lock = Any()
     private var owner = 0L
+    private var writer: java.io.BufferedWriter? = null
     @Volatile var active: String? = null; private set
     init { directory.mkdirs() }
     fun start(transport: String, connectionOwner: Long = 0L, dataSource: String = "vehicle"): String = synchronized(lock) {
         finish()
         val id = Instant.now().toString().replace(":", "-") + "_" + UUID.randomUUID().toString().take(8)
+        writer = File(directory,"$id.jsonl").outputStream().bufferedWriter(Charsets.UTF_8)
         active = id
         owner = connectionOwner
         append(JSONObject().put("type", "session_start").put("timestamp", Instant.now()).put("schema_version", 1).put("app_version", BuildConfig.VERSION_NAME).put("app_version_code", BuildConfig.VERSION_CODE).put("data_source", dataSource).put("transport", transport).put("vehicle", "Rexton 2008 diesel 2.7 AT").put("ecu_variant_confirmed", false))
@@ -23,10 +25,12 @@ class SessionStore(private val directory: File) {
     fun append(event: JSONObject, connectionOwner: Long? = null) = synchronized(lock) {
         if(connectionOwner != null && connectionOwner != owner) return@synchronized
         val id = active ?: return@synchronized
-        File(directory, "$id.jsonl").appendText(event.put("session_id", id).toString() + "\n", Charsets.UTF_8)
+        val output=writer ?: error("Файл сессии закрыт")
+        output.write(event.put("session_id",id).toString());output.newLine()
+        output.flush() // Keep each complete event readable after a process stop; no per-packet file reopen.
     }
     fun finish() = synchronized(lock) {
-        try { if (active != null) append(JSONObject().put("type", "session_end").put("timestamp", Instant.now())) } finally { active = null }
+        try { if (active != null) append(JSONObject().put("type", "session_end").put("timestamp", Instant.now())) } finally { try { writer?.close() } finally { writer=null;active=null } }
     }
     fun list(): List<SavedSession> = synchronized(lock) {
         directory.listFiles().orEmpty().filter { it.extension == "jsonl" }.sortedByDescending { it.name }.map { SavedSession(it.nameWithoutExtension, it.length()) }

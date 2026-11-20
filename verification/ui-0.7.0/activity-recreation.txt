@@ -1,0 +1,4 @@
+I/wm_on_destroy_called( 4374): [62037064,dev.rexton.app.MainActivity,performDestroy,0]
+I/wm_on_create_called( 4374): [62037064,dev.rexton.app.MainActivity,performCreate,1]
+I/wm_on_destroy_called( 4374): [62037064,dev.rexton.app.MainActivity,performDestroy,2]
+I/wm_on_create_called( 4374): [62037064,dev.rexton.app.MainActivity,performCreate,1]

@@ -1,0 +1,185 @@
+{
+  "version": "0.7.0",
+  "source_tag": "v0.7.0",
+  "base_commit": "3309940c7582f273e0f0e5adfb3c8a579d905bdf",
+  "date": "2026-11-20",
+  "apk": {
+    "file": "RextonDiagnostics-0.7.0-debug.apk",
+    "size": 11530596,
+    "sha256": "c23a3dd8553e1772a9f7d592fc0f89468d740ee819e29c6d6cafd0a7c3ec19f1",
+    "version": "0.7.0",
+    "version_code": 10,
+    "signer_sha256": "01ff38c688fe38f3ce2ace36c12080f8a39f03279f25f37b5a64867807a8ec8c",
+    "zipalign": true,
+    "zip_crc": true,
+    "ordinary_debug": true
+  },
+  "build": {
+    "command": "./gradlew.bat :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --offline --no-daemon --console=plain --gradle-user-home H:/Projects/Map/.gradle-user-home",
+    "result": "SUCCESS",
+    "core": {
+      "tests": 126,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "app": {
+      "tests": 24,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "python": {
+      "command": "python -m unittest discover -s tools -p test_*.py -v",
+      "tests": 14,
+      "failures": 0
+    },
+    "lint": {
+      "errors": 0,
+      "warnings": [
+        "UnusedAttribute",
+        "NewerVersionAvailable",
+        "NewerVersionAvailable",
+        "DataExtractionRules"
+      ]
+    }
+  },
+  "rx_regression": {
+    "old_reader_reproduced_failure_before_fix": true,
+    "idle_packets_preserved": 1000,
+    "next_command_correct": true,
+    "idle_partial_not_used_for_new_command": true,
+    "blank_prefix_keeps_new_reply": true,
+    "active_flood_fails_explicitly_raw_preserved": true,
+    "idle_transport_loss_reported_without_new_query": true
+  },
+  "native": {
+    "device": "isolated Rexton_API36 x86_64 emulator, Android 16 / API 36",
+    "data_source": "synthetic",
+    "scenario": "LEGACY_KWP_MOVING",
+    "final_apk_install_hash_verified": true,
+    "final_apk_smoke": {
+      "apk_sha256": "c23a3dd8553e1772a9f7d592fc0f89468d740ee819e29c6d6cafd0a7c3ec19f1",
+      "before": {
+        "session": "2026-11-20T19-31-45.078665Z_e0227735.jsonl",
+        "events": 48707,
+        "cycles": 1215,
+        "pid": "4374"
+      },
+      "home": {
+        "session": "2026-11-20T19-31-45.078665Z_e0227735.jsonl",
+        "events": 49451,
+        "cycles": 1233,
+        "pid": "4374"
+      },
+      "screen_off": {
+        "session": "2026-11-20T19-31-45.078665Z_e0227735.jsonl",
+        "events": 50289,
+        "cycles": 1254,
+        "pid": "4374"
+      },
+      "background_wakelock_active": true,
+      "screen_off_really_asleep": true,
+      "black_rgb_zero": true,
+      "black_prevents_3s_autolock_for_8s": true,
+      "black_back_exits_and_restores_keep_flag": true
+    },
+    "process_death_and_activity_recreation": {
+      "data_source": "synthetic",
+      "activity_recreated_on_font_scale_change": true,
+      "same_session_after_recreation": true,
+      "process_killed_without_force_stop": true,
+      "no_automatic_process_restart": true,
+      "completed_events_parse": true,
+      "events": 57980,
+      "file_size": 32596781,
+      "no_fake_session_end": true,
+      "relaunch_disconnected": true,
+      "no_foreground_service_after_restart": true
+    },
+    "extended_candidate_testing": {
+      "note": "Same 0.7.0 feature implementation; final build additionally corrects notification/dashboard wording.",
+      "oled": {
+        "every_rgb_pixel_zero": true,
+        "screen_off_timeout_ms": 3000,
+        "awake_after_16s": true,
+        "single_tap_kept_mode": true,
+        "double_tap_exited": true,
+        "keep_screen_flag_restored": true,
+        "first_android_immersive_hint_dismissed": true
+      },
+      "notification": {
+        "pause_stops_new_reads": true,
+        "paused_size_before": 50830795,
+        "paused_size_after": 50830795,
+        "wakelock_released_on_pause": true,
+        "stop_disconnects_and_finishes": true,
+        "foreground_service_removed": true,
+        "wakelock_released_on_stop": true
+      },
+      "background_clear_preparation": {
+        "data_source": "synthetic",
+        "clear_confirmed_then_home": true,
+        "clear_tx_count": 0,
+        "preparation_tx": [
+          "ATZ",
+          "ATE0",
+          "ATL0",
+          "ATH1",
+          "ATS0",
+          "ATSP5",
+          "ATAL",
+          "ATSH8110F1",
+          "ATST32",
+          "ATSW00",
+          "ATIB10",
+          "ATFI",
+          "1081",
+          "3E",
+          "21B0",
+          "21B1",
+          "ATDP",
+          "ATDPN"
+        ],
+        "events": 104,
+        "activity_hidden_recorded": true,
+        "note": "Preparation starts a new session; inspected its events, not only the previous file."
+      },
+      "foreground_clear": {
+        "data_source": "synthetic",
+        "clear_tx_count": 1,
+        "result": "VERIFIED_EMPTY",
+        "pre_clear_codes": [
+          "P0102",
+          "P0133"
+        ],
+        "post_clear_codes": []
+      }
+    },
+    "cleanup": {
+      "owned_avd": "Rexton_API36",
+      "stopped": true,
+      "settings_restored": true,
+      "only_owned_emulator_stopped": true,
+      "adb_server_left_running": true
+    },
+    "screenshots": [
+      "ui-0.7.0/final-after-black-back.png",
+      "ui-0.7.0/final-after-process-death.png",
+      "ui-0.7.0/final-background-active.png",
+      "ui-0.7.0/final-oled-black.png",
+      "ui-0.7.0/notification-actions.png",
+      "ui-0.7.0/notification-paused.png",
+      "ui-0.7.0/notification-stopped.png"
+    ]
+  },
+  "limitations": [
+    "Physical phone, Vgate BLE/SPP and vehicle background acceptance not performed for 0.7.0.",
+    "No automatic reconnect, boot restart or process-death recovery; no background DTC clear.",
+    "OEM battery management and system termination can stop the process.",
+    "Bounded queues fail explicitly on abnormal active traffic; finite disk space and hardware power loss remain limits.",
+    "Eight KWP telemetry formulas remain preliminary; exact ECU HW/SW is unconfirmed.",
+    "No new private vehicle ZIP/report or Bluetooth identifier is included.",
+    "Full TalkBack and physical OLED power-consumption checks not performed."
+  ]
+}
