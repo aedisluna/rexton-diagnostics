@@ -1,0 +1,152 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-20",
+  "app_version": "0.5.0",
+  "source_commit": "ac9c7bfd8885ed6d9443fef6d04f60e62ccf45a9",
+  "archive": {
+    "bytes": 93627,
+    "sha256": "e166a8e23f774d957ab29190a69412dc998e4251726bf70fe9f002eae7a08abc",
+    "crc_verified": true,
+    "sessions": 4,
+    "source_document_sha256": [
+      "8bdc8ca23383bfdd036d0d6ed062eee06f3a72c51b030936d9f01654ac5a8dbf",
+      "0dba514411fad939ba5cc5709bfae33b1cb4bde6ac9fbeabf9a5f09f5065dfcf",
+      "43e7367ab2ba1e69a1e4610716f8c9edccf21e731913752936857a45e7f66be3",
+      "9cf4f0dd270755491f387fbadde1345040281bebb2d7dae54360edfb4bbb68c8"
+    ]
+  },
+  "session_roles": [
+    "BLE discovery and ELM initialization only; no standard OBD probe",
+    "Successful one-shot KWP B0/B1",
+    "Successful KWP start plus 141 FAST polling cycles",
+    "Failed KWP reinitialization; later BLE disconnect"
+  ],
+  "wire_validation": {
+    "verified_frames": 286,
+    "B0_data_bytes": 28,
+    "B1_data_bytes": 45,
+    "each_reply_single_frame": true,
+    "raw_tx_rx_and_prompt_matches": 286,
+    "independently_recomputed_candidate_readings": 1144,
+    "frame_validation_failures": 0
+  },
+  "fast_polling": {
+    "complete_cycles": 141,
+    "commands_per_cycle": [
+      "21B01",
+      "21B11"
+    ],
+    "mode": "FAST",
+    "cycle_ms": {
+      "count": 141,
+      "min": 407.519583,
+      "median": 435.176719,
+      "mean": 437.7564245531915,
+      "p95_nearest_lower": 455.266719,
+      "max": 471.318437
+    },
+    "wall_interval_ms": {
+      "count": 140,
+      "min": 407.5329303741455,
+      "median": 435.1545572280884,
+      "mean": 437.7586211477007,
+      "p95_nearest_lower": 455.2350044250488,
+      "max": 471.3318347930908
+    },
+    "mean_full_pair_hz": 2.2843753830013536,
+    "reply_count": 300,
+    "reply_errors": 0,
+    "cycle_duration_matches_wall_clock": true,
+    "duration_seconds": 61.74582004547119,
+    "stopped_after_complete_response": true,
+    "comparison": {
+      "old_mean_cycle_seconds": 1.7232356824372943,
+      "old_mean_hz": 0.5803036753426724,
+      "observed_rate_ratio": 3.9365171720692933,
+      "controlled_same_conditions_benchmark": false
+    }
+  },
+  "candidate_ranges": {
+    "rpm": {
+      "samples": 142,
+      "min": 736,
+      "max": 2336,
+      "unit": "об/мин",
+      "validation": "candidate; independently recomputed from raw, physical accuracy not verified"
+    },
+    "speed": {
+      "samples": 142,
+      "min": 0,
+      "max": 50,
+      "unit": "км/ч",
+      "validation": "candidate; independently recomputed from raw, physical accuracy not verified"
+    },
+    "coolant": {
+      "samples": 142,
+      "min": 50,
+      "max": 56,
+      "unit": "°C",
+      "validation": "candidate; independently recomputed from raw, physical accuracy not verified"
+    },
+    "intake_air": {
+      "samples": 142,
+      "min": 11,
+      "max": 12,
+      "unit": "°C",
+      "validation": "candidate; independently recomputed from raw, physical accuracy not verified"
+    },
+    "fuel": {
+      "samples": 142,
+      "min": 16,
+      "max": 17,
+      "unit": "°C",
+      "validation": "candidate; independently recomputed from raw, physical accuracy not verified"
+    },
+    "voltage": {
+      "samples": 142,
+      "min": 13.5,
+      "max": 13.6,
+      "unit": "В",
+      "validation": "candidate; independently recomputed from raw, physical accuracy not verified"
+    },
+    "rail_pressure": {
+      "samples": 142,
+      "min": 250,
+      "max": 1120,
+      "unit": "бар",
+      "validation": "candidate; independently recomputed from raw, physical accuracy not verified"
+    },
+    "calculated_torque": {
+      "samples": 142,
+      "min": 4,
+      "max": 334,
+      "unit": "Н·м",
+      "validation": "candidate; independently recomputed from raw, physical accuracy not verified"
+    }
+  },
+  "failed_reinitialization": {
+    "command": "ATFI",
+    "status": "VEHICLE_UNREACHABLE",
+    "raw_response": "BUS INIT: ERROR",
+    "ELM_AT_commands_still_answered": true,
+    "1081_and_B0_B1_not_sent_after_failure": true,
+    "all_eight_readings_invalidated_to_null": true,
+    "later_GATT_disconnect_status": 8,
+    "seconds_between_ATFI_failure_and_disconnect": 388.42341113090515,
+    "cause_confirmed": false,
+    "ignition_and_adapter_actions": "not yet provided"
+  },
+  "limits": [
+    "One fast run of approximately one minute; long-run stability not established",
+    "Candidate ranges are decoded data, not independent instrument measurements",
+    "Vehicle movement and ignition actions not confirmed by user",
+    "Exact ECU model, HW/SW/VIN and TCU not identified",
+    "No standard Mode 01 PID or DTC polling in this archive",
+    "No new runtime code or APK produced for this analysis"
+  ],
+  "privacy": {
+    "original_logs_published": false,
+    "bluetooth_address_omitted": true,
+    "original_session_names_omitted": true
+  }
+}
