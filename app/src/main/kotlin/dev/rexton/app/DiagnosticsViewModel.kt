@@ -22,6 +22,7 @@ data class DiagnosticState(
     val transport: String = "", val simulator: Boolean = false, val dataSource: String = "vehicle", val identity: String = "", val protocol: String = "Не определён", val protocolNumber: Int? = null,
     val channels: List<GattChannel> = emptyList(), val bonded: List<AdapterDevice> = emptyList(), val logs: List<String> = emptyList(),
     val readings: List<Reading> = emptyList(), val support: List<Support> = emptyList(), val dtcs: List<Dtc> = emptyList(),
+    val kwpDtcRead: KwpDtcRead? = null, val dtcClearStatus: String? = null,
     val dtcStatus: Map<String,String> = emptyMap(), val polling: Boolean = false, val recording: String? = null,
     val sessions: List<SavedSession> = emptyList(), val error: String? = null, val manualVariant: String = "UNKNOWN", val manualEcu: String? = null,
     val inventoryRunning: Boolean = false, val inventoryPhase: String = "", val inventoryCompleted: Int = 0,
@@ -171,7 +172,7 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
         configureStandard(token)
     }
     private suspend fun configureStandard(token: Long, keepBusy: Boolean = false) {
-        state.update { it.copy(legacyProfile=false,kwpBlocks=emptyList(),kwpReadings=emptyList(),ecuStatus="Ответ ECU не проверен",protocol="Не определён",protocolNumber=null,inventorySamples=emptyList(),inventoryPhase="",inventoryCompleted=0,inventoryTotal=0,inventoryPid=null,support=emptyList(),readings=emptyList(),dtcs=emptyList(),dtcStatus=emptyMap(),manualEcu=null) }
+        state.update { it.copy(legacyProfile=false,kwpDtcRead=null,dtcClearStatus=null,kwpBlocks=emptyList(),kwpReadings=emptyList(),ecuStatus="Ответ ECU не проверен",protocol="Не определён",protocolNumber=null,inventorySamples=emptyList(),inventoryPhase="",inventoryCompleted=0,inventoryTotal=0,inventoryPid=null,support=emptyList(),readings=emptyList(),dtcs=emptyList(),dtcStatus=emptyMap(),manualEcu=null) }
         for(c in listOf(Command.RESET,Command.ECHO_OFF,Command.LINEFEED_OFF,Command.SPACES_OFF,Command.HEADERS_ON,Command.AUTO_PROTOCOL)) {
             val r=query(c)
             check(r.status==ReplyStatus.OK && (c==Command.RESET && r.body.isNotBlank() || r.body=="OK")) { "Инициализация ${c.wire}: ${r.body}" }
@@ -180,9 +181,12 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
         query(Command.DESCRIPTION); updateProtocol()
         if(token==generation) state.update { it.copy(connected=true,busy=keepBusy,channels=emptyList(),identity=identity.body,status="ELM отвечает. Запустите безопасный тест ECU",error=null) }
     }
-    private suspend fun query(command: ElmRequest): ElmReply {
-        val owner=generation
-        val reply=(engine ?: error("Нет соединения ELM")).execute(command)
+    private suspend fun query(command: ElmRequest, expectedOwner: Long? = null, boundEngine: ElmEngine? = null): ElmReply {
+        val selectedEngine=boundEngine ?: engine ?: error("Нет соединения ELM")
+        val owner=expectedOwner ?: generation
+        if(owner!=generation)throw CancellationException("Соединение заменено")
+        if(command==KwpDtcCommand.CLEAR && (!appInForeground || legacyStop.get()))throw CancellationException("Подтверждение очистки отменено")
+        val reply=selectedEngine.execute(command)
         if(owner!=generation) throw CancellationException("Предыдущее соединение завершено")
         store.append(event("reply").put("command",command.wire).put("command_id",reply.commandId).put("status",reply.status.name).put("raw_text",reply.body).put("attempt",reply.attempt),owner)
         return reply
@@ -254,8 +258,9 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
         val owner=generation
         if(!appInForeground){state.update{it.copy(status="Опрос не начат: приложение в фоне")};return KwpProbeReport(false,"Опрос не начат: приложение в фоне",emptyList())}
         legacyStop.set(false)
+        val previousManualEcu=state.value.manualEcu.takeIf{state.value.legacyProfile && it=="10"}
         store.start(state.value.transport,owner,state.value.dataSource)
-        state.update { it.copy(legacyProfile=true,legacyRunning=true,kwpCycleMs=null,kwpBlocks=emptyList(),kwpReadings=LegacyKwpDecoder.unavailable(Instant.now().toString(),"AWAITING_DATA"),inventorySamples=emptyList(),inventoryPhase="",inventoryCompleted=0,inventoryTotal=0,inventoryPid=null,ecuStatus="Ответ K-line ECU ещё не получен",protocol="KWP fast init: выбран профиль, ECU не подтверждён",protocolNumber=5,support=emptyList(),readings=emptyList(),dtcs=emptyList(),dtcStatus=emptyMap(),manualEcu=null,recording=store.active,sessions=store.list()) }
+        state.update { it.copy(legacyProfile=true,legacyRunning=true,kwpDtcRead=null,dtcClearStatus=null,kwpCycleMs=null,kwpBlocks=emptyList(),kwpReadings=LegacyKwpDecoder.unavailable(Instant.now().toString(),"AWAITING_DATA"),inventorySamples=emptyList(),inventoryPhase="",inventoryCompleted=0,inventoryTotal=0,inventoryPid=null,ecuStatus="Ответ K-line ECU ещё не получен",protocol="KWP fast init: выбран профиль, ECU не подтверждён",protocolNumber=5,support=emptyList(),readings=emptyList(),dtcs=emptyList(),dtcStatus=emptyMap(),manualEcu=previousManualEcu,recording=store.active,sessions=store.list()) }
         store.append(event("kwp_probe_start").put("validation",LegacyKwpDecoder.VALIDATION).put("ecu_target","10").put("read_requests",JSONArray(listOf("21B0","21B1"))).put("decoder_id",LegacyKwpDecoder.ID).put("decoded_values","candidate"),owner)
         try {
             val result=LegacyKwpProbe(query={query(it)},onBlock={acceptKwpBlock(it,owner)}).run { legacyStop.get() || !appInForeground || owner!=generation }
@@ -372,7 +377,59 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
         state.update { it.copy(readings=it.readings.filterNot { r -> r.ecu==reading.ecu && r.pid==reading.pid }+reading) }
         store.append(event("reading").put("timestamp",reading.updated).put("command",reply?.command?.wire ?: "").put("command_id",reply?.commandId ?: JSONObject.NULL).put("ecu",reading.ecu ?: JSONObject.NULL).put("pid","%02X".format(reading.pid)).put("value",reading.value ?: JSONObject.NULL).put("unit",reading.unit).put("status",reading.status).put("raw_layer","obd_frame").put("raw_hex",message?.rawHex ?: JSONObject.NULL).put("obd_payload_hex",message?.payload?.joinToString(""){"%02X".format(it)} ?: JSONObject.NULL).put("raw_text",reply?.body ?: ""))
     }
-    fun scanDtc() = standardAction("Чтение DTC…") { scanDtcInternal(); state.update { it.copy(status="Чтение DTC завершено") } }
+    fun scanDtc() {
+        if(state.value.legacyProfile)perform("Чтение ошибок двигателя K-line…") {
+            val owner=generation
+            val connection=runLegacyProbe()
+            if(!connection.complete || owner!=generation || !appInForeground)return@perform
+            val bound=engine ?: return@perform
+            val read=KwpDtcService{query(it,owner,bound)}.read()
+            acceptKwpDtc(read,owner)
+            state.update{it.copy(status=if(read.valid)"Получен список K-line: ${read.codes.size} кодов"else read.detail)}
+        } else standardAction("Чтение DTC…") { scanDtcInternal();state.update{it.copy(status="Чтение DTC завершено")} }
+    }
+    private fun acceptKwpDtc(read: KwpDtcRead, owner: Long) {
+        if(owner!=generation)return
+        val status=if(read.valid)"Подтверждённый список: ${read.codes.size} кодов; OEM-статусы без интерпретации"else "${read.status}: ${read.detail}"
+        state.update{it.copy(kwpDtcRead=read,dtcs=read.codes,dtcStatus=mapOf("KWP / ECU 10" to status))}
+        store.append(event("dtc_result").put("command",KwpDtcCommand.READ.wire).put("command_id",read.reply.commandId).put("category","kwp-by-status").put("ecu",if(read.valid)"10"else JSONObject.NULL).put("status",read.status).put("count",if(read.valid)read.codes.size else JSONObject.NULL).put("raw_layer","obd_frame").put("raw_hex",read.frames.joinToString("\n"){it.rawHex}).put("raw_text",read.reply.body).put("detail",read.detail),owner)
+        for(dtc in read.codes) {
+            val definition=description(dtc.code,dtc.ecu)
+            store.append(event("dtc").put("code",dtc.code).put("category",dtc.category).put("ecu",dtc.ecu).put("dtc_status_byte",dtc.statusByte).put("command",KwpDtcCommand.READ.wire).put("command_id",read.reply.commandId).put("raw_layer","obd_frame").put("raw_hex",read.frames.joinToString("\n"){it.rawHex}).put("description",definition?.description ?: JSONObject.NULL).put("manual",definition?.manual ?: JSONObject.NULL).put("manual_page",definition?.page ?: JSONObject.NULL).put("source_url",definition?.sourceUrl ?: JSONObject.NULL),owner)
+        }
+    }
+    fun clearKwpDtc(stationaryConfirmed: Boolean, engineStoppedConfirmed: Boolean) {
+        if(!stationaryConfirmed || !engineStoppedConfirmed || !state.value.legacyProfile || state.value.dataSource=="recording" || state.value.kwpDtcRead?.valid!=true || state.value.dtcs.isEmpty())return
+        perform("Подготовка стирания DTC двигателя…") {
+            val owner=generation
+            val connection=runLegacyProbe()
+            if(!connection.complete || owner!=generation || !appInForeground)return@perform
+            val bound=engine ?: return@perform
+            val values=state.value.kwpReadings
+            fun observed(id: String)=values.singleOrNull{it.metric.id==id && it.ecu=="10" && it.status=="CANDIDATE_VALUE"}?.value
+            val conditions=KwpClearConditions(stationaryConfirmed,engineStoppedConfirmed,observed("rpm"),observed("speed"))
+            var sent=false
+            val result=try {
+                KwpDtcService{query(it,owner,bound)}.clear(conditions,{owner==generation && appInForeground && !legacyStop.get() && state.value.connected && state.value.legacyProfile},{before->
+                    check(store.active!=null){"Не удалось сохранить список перед стиранием"}
+                    acceptKwpDtc(before,owner)
+                    store.append(event("dtc_clear_start").put("command",KwpDtcCommand.CLEAR.wire).put("ecu","10").put("pre_clear_codes",JSONArray(before.codes.map{it.code})).put("detail","Пользователь подтвердил остановку и выключенный двигатель; свежие RPM=0 и скорость=0; повтор команды запрещён"),owner)
+                    sent=true
+                })
+            } catch(e:CancellationException) {
+                if(sent)runCatching{store.append(event("dtc_clear_result").put("status","OUTCOME_UNKNOWN").put("detail","Операция прервана; повторной отправки нет"),owner)}
+                throw e
+            }
+            result.before?.let{if(state.value.kwpDtcRead?.reply?.commandId!=it.reply.commandId)acceptKwpDtc(it,owner)}
+            result.after?.let{acceptKwpDtc(it,owner)}
+            store.append(event("dtc_clear_result").put("command",KwpDtcCommand.CLEAR.wire).put("command_id",result.acknowledgement?.commandId ?: JSONObject.NULL).put("status",result.status.name).put("ecu","10").put("pre_clear_codes",JSONArray(result.before?.codes.orEmpty().map{it.code})).put("post_clear_codes",result.after?.takeIf{it.valid}?.let{JSONArray(it.codes.map{d->d.code})} ?: JSONObject.NULL).put("raw_text",result.acknowledgement?.body ?: JSONObject.NULL).put("detail",result.detail),owner)
+            if(owner==generation) {
+                val unknown=result.status in listOf(KwpClearStatus.OUTCOME_UNKNOWN,KwpClearStatus.READBACK_UNCONFIRMED)
+                state.update{it.copy(dtcClearStatus="${result.status}: ${result.detail}",status=result.detail,kwpDtcRead=if(unknown)null else it.kwpDtcRead,dtcs=if(unknown)result.before?.codes.orEmpty()else it.dtcs,dtcStatus=if(unknown)mapOf("KWP / ECU 10" to "Список ДО операции; текущие DTC не подтверждены")else it.dtcStatus)}
+                if(result.status in listOf(KwpClearStatus.OUTCOME_UNKNOWN,KwpClearStatus.READBACK_UNCONFIRMED)){bound.close();lost(owner,"${result.detail}. Подключитесь заново и прочитайте DTC")}
+            }
+        }
+    }
     private suspend fun scanDtcInternal() {
         for((command,category) in listOf(Command.STORED_DTC to "confirmed",Command.PENDING_DTC to "pending",Command.PERMANENT_DTC to "permanent")) {
             val r=query(command)
@@ -417,7 +474,7 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
     }
     fun pausePolling() { state.update { if(it.polling)it.copy(polling=false,status="Опрос приостановлен: показан последний снимок с временем чтения")else it } }
     fun toggleRecording() {
-        if(state.value.inventoryRunning || state.value.legacyRunning || (state.value.legacyProfile && state.value.polling)){diagnostic("Сначала остановите проход: его raw-журнал должен сохраняться");return}
+        if(state.value.busy || state.value.inventoryRunning || state.value.legacyRunning || (state.value.legacyProfile && state.value.polling)){diagnostic("Сначала остановите проход: его raw-журнал должен сохраняться");return}
         try { if(store.active!=null) store.finish() else if(state.value.connected) store.start(state.value.transport,generation,state.value.dataSource) } catch(e:Exception){fail(e)}
         state.update { it.copy(recording=store.active,sessions=store.list()) }
     }

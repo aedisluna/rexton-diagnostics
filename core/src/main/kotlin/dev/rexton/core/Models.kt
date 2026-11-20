@@ -9,7 +9,12 @@ interface ElmTransport {
     fun close()
 }
 
-sealed interface ElmRequest { val wire: String; val timeoutMs: Long }
+sealed interface ElmRequest {
+    val wire: String
+    val timeoutMs: Long
+    val retryable: Boolean get() = true
+    val responsePendingService: Int? get() = null
+}
 
 enum class Command(override val wire: String, override val timeoutMs: Long = 3500) : ElmRequest {
     RESET("ATZ", 5000), ECHO_OFF("ATE0"), LINEFEED_OFF("ATL0"), SPACES_OFF("ATS0"),
@@ -41,7 +46,7 @@ object StandardPids {
     )
 }
 
-data class Dtc(val code: String, val ecu: String?, val category: String)
+data class Dtc(val code: String, val ecu: String?, val category: String, val statusByte: Int? = null)
 data class DtcDecode(val codes: List<Dtc>, val valid: Boolean, val error: String? = null)
 data class ManualDefinition(val code: String, val description: String, val manual: String, val edition: String, val page: String, val ecuProfile: String, val sourceUrl: String) {
     init { require(code.matches(Regex("[PCBU][0-3][0-9A-F]{3}"))); require(listOf(description, manual, edition, page, ecuProfile, sourceUrl).all { it.isNotBlank() }) }

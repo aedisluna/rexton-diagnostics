@@ -430,5 +430,140 @@
     "page": "1491 DIAGNOSIS, стр. 29; PDF 209",
     "ecuProfile": "D27DTP_EU4",
     "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=209"
+  },
+  {
+    "code": "P0671",
+    "description": "Обрыв цепи свечи накаливания цилиндра №3",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006; таблица проверена визуально",
+    "page": "ECU / DIESEL, стр. 32; PDF 253",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=253"
+  },
+  {
+    "code": "P0672",
+    "description": "Обрыв цепи свечи накаливания цилиндра №4",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006; таблица проверена визуально",
+    "page": "ECU / DIESEL, стр. 32; PDF 253",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=253"
+  },
+  {
+    "code": "P0673",
+    "description": "Обрыв цепи свечи накаливания цилиндра №5",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006; таблица проверена визуально",
+    "page": "ECU / DIESEL, стр. 32; PDF 253",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=253"
+  },
+  {
+    "code": "P0674",
+    "description": "Обрыв цепи свечи накаливания цилиндра №1",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006; таблица проверена визуально",
+    "page": "ECU / DIESEL, стр. 32; PDF 253",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=253"
+  },
+  {
+    "code": "P0675",
+    "description": "Обрыв цепи свечи накаливания цилиндра №2",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006; таблица проверена визуально",
+    "page": "ECU / DIESEL, стр. 32; PDF 253",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=253"
+  },
+  {
+    "code": "P1148",
+    "description": "Ошибка обучения по сигналу акселерометра (датчика детонации)",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006; таблица проверена визуально",
+    "page": "ECU / DIESEL, стр. 36; PDF 257",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=257"
+  },
+  {
+    "code": "P1171",
+    "description": "Нарушение MDP форсунки №1",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006; таблица проверена визуально",
+    "page": "ECU / DIESEL, стр. 36; PDF 257",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=257"
+  },
+  {
+    "code": "P1172",
+    "description": "Нарушение MDP форсунки №2",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006; таблица проверена визуально",
+    "page": "ECU / DIESEL, стр. 36; PDF 257",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=257"
+  },
+  {
+    "code": "P1173",
+    "description": "Нарушение MDP форсунки №3",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006; таблица проверена визуально",
+    "page": "ECU / DIESEL, стр. 37; PDF 258",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=258"
+  },
+  {
+    "code": "P1174",
+    "description": "Нарушение MDP форсунки №4",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006; таблица проверена визуально",
+    "page": "ECU / DIESEL, стр. 37; PDF 258",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=258"
+  },
+  {
+    "code": "P1175",
+    "description": "Нарушение MDP форсунки №5",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006; таблица проверена визуально",
+    "page": "ECU / DIESEL, стр. 37; PDF 258",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=258"
+  },
+  {
+    "code": "P1253",
+    "description": "Нарушение регулирования давления в рампе: слишком низкое давление (IMV)",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006; таблица проверена визуально",
+    "page": "ECU / DIESEL, стр. 40; PDF 261",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=261"
+  },
+  {
+    "code": "P1254",
+    "description": "Нарушение регулирования давления в рампе: слишком высокое давление (IMV)",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006; таблица проверена визуально",
+    "page": "ECU / DIESEL, стр. 40; PDF 261",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=261"
+  },
+  {
+    "code": "P1677",
+    "description": "Неисправность контроллера свечей накаливания",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006; таблица проверена визуально",
+    "page": "ECU / DIESEL, стр. 57; PDF 278",
+    "ecuProfile": "D27DT_EU4|D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=278"
+  },
+  {
+    "code": "P1235",
+    "description": "Нарушение работы VGT (регулирования наддува)",
+    "manual": "SsangYong D27DTP/D27DT (EU4) Service Manual",
+    "edition": "SM 2006.08; после 03/2006; таблица проверена визуально",
+    "page": "ECU / DIESEL, стр. 39; PDF 260",
+    "ecuProfile": "D27DTP_EU4",
+    "sourceUrl": "https://ftp1.autoinfo24.ru/files/%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%B0/%D0%98%D0%BD%D0%BE%D0%BC%D0%B0%D1%80%D0%BA%D0%B8/SsangYong/Enging_SM.pdf#page=260"
   }
 ]
