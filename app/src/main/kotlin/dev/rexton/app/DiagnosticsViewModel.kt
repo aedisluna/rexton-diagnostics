@@ -385,12 +385,12 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
             val bound=engine ?: return@perform
             val read=KwpDtcService{query(it,owner,bound)}.read()
             acceptKwpDtc(read,owner)
-            state.update{it.copy(status=if(read.valid)"Получен список K-line: ${read.codes.size} кодов"else read.detail)}
+            state.update{it.copy(status=if(read.valid)"Список K-line получен. Кодов: ${read.codes.size}"else read.detail)}
         } else standardAction("Чтение DTC…") { scanDtcInternal();state.update{it.copy(status="Чтение DTC завершено")} }
     }
     private fun acceptKwpDtc(read: KwpDtcRead, owner: Long) {
         if(owner!=generation)return
-        val status=if(read.valid)"Подтверждённый список: ${read.codes.size} кодов; OEM-статусы без интерпретации"else "${read.status}: ${read.detail}"
+        val status=if(read.valid)"Список подтверждён. Кодов: ${read.codes.size}. OEM-статусы без интерпретации"else "${read.status}: ${read.detail}"
         state.update{it.copy(kwpDtcRead=read,dtcs=read.codes,dtcStatus=mapOf("KWP / ECU 10" to status))}
         store.append(event("dtc_result").put("command",KwpDtcCommand.READ.wire).put("command_id",read.reply.commandId).put("category","kwp-by-status").put("ecu",if(read.valid)"10"else JSONObject.NULL).put("status",read.status).put("count",if(read.valid)read.codes.size else JSONObject.NULL).put("raw_layer","obd_frame").put("raw_hex",read.frames.joinToString("\n"){it.rawHex}).put("raw_text",read.reply.body).put("detail",read.detail),owner)
         for(dtc in read.codes) {
@@ -425,7 +425,7 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
             store.append(event("dtc_clear_result").put("command",KwpDtcCommand.CLEAR.wire).put("command_id",result.acknowledgement?.commandId ?: JSONObject.NULL).put("status",result.status.name).put("ecu","10").put("pre_clear_codes",JSONArray(result.before?.codes.orEmpty().map{it.code})).put("post_clear_codes",result.after?.takeIf{it.valid}?.let{JSONArray(it.codes.map{d->d.code})} ?: JSONObject.NULL).put("raw_text",result.acknowledgement?.body ?: JSONObject.NULL).put("detail",result.detail),owner)
             if(owner==generation) {
                 val unknown=result.status in listOf(KwpClearStatus.OUTCOME_UNKNOWN,KwpClearStatus.READBACK_UNCONFIRMED)
-                state.update{it.copy(dtcClearStatus="${result.status}: ${result.detail}",status=result.detail,kwpDtcRead=if(unknown)null else it.kwpDtcRead,dtcs=if(unknown)result.before?.codes.orEmpty()else it.dtcs,dtcStatus=if(unknown)mapOf("KWP / ECU 10" to "Список ДО операции; текущие DTC не подтверждены")else it.dtcStatus)}
+                state.update{it.copy(dtcClearStatus=result.detail,status=result.detail,kwpDtcRead=if(unknown)null else it.kwpDtcRead,dtcs=if(unknown)result.before?.codes.orEmpty()else it.dtcs,dtcStatus=if(unknown)mapOf("KWP / ECU 10" to "Список ДО операции; текущие DTC не подтверждены")else it.dtcStatus)}
                 if(result.status in listOf(KwpClearStatus.OUTCOME_UNKNOWN,KwpClearStatus.READBACK_UNCONFIRMED)){bound.close();lost(owner,"${result.detail}. Подключитесь заново и прочитайте DTC")}
             }
         }

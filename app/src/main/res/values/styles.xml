@@ -1,0 +1,5 @@
+<resources>
+ <style name="Theme.RextonDiagnostics" parent="android:style/Theme.Material.Light.NoActionBar">
+  <item name="android:windowBackground">#F7FBF7</item>
+ </style>
+</resources>

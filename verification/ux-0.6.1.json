@@ -1,0 +1,145 @@
+{
+  "date": "2026-11-20",
+  "app_version": "0.6.1",
+  "version_code": 8,
+  "source_tag": "v0.6.1",
+  "source_base_commit": "0f3985083e01a4ea3f7da7ebee8be0509638684d",
+  "artifact": {
+    "name": "RextonDiagnostics-0.6.1-debug.apk",
+    "bytes": 11474909,
+    "sha256": "c1c1e3795c400401ea18b648ede801703b3e111960dbdff8e06ffb60c43ab8bb",
+    "variant": "normal debug without R8/minify",
+    "certificate_sha256": "01ff38c688fe38f3ce2ace36c12080f8a39f03279f25f37b5a64867807a8ec8c",
+    "zip_crc_valid": true,
+    "zipalign_16k_valid": true,
+    "apksigner_valid": true
+  },
+  "host": {
+    "gradle_tasks": [
+      ":core:test",
+      ":app:testDebugUnitTest",
+      ":app:lintDebug",
+      ":app:assembleDebug"
+    ],
+    "jvm": {
+      "core": {
+        "tests": 118,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "app": {
+        "tests": 20,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      }
+    },
+    "python_unittest": {
+      "tests": 14,
+      "failures": 0
+    },
+    "lint": [
+      {
+        "id": "UnusedAttribute",
+        "severity": "Warning"
+      },
+      {
+        "id": "NewerVersionAvailable",
+        "severity": "Warning"
+      },
+      {
+        "id": "NewerVersionAvailable",
+        "severity": "Warning"
+      },
+      {
+        "id": "DataExtractionRules",
+        "severity": "Warning"
+      }
+    ]
+  },
+  "native": {
+    "avd": "Rexton_API36",
+    "android_api": 36,
+    "screens": [
+      "connection",
+      "dashboard",
+      "dtc",
+      "pid",
+      "log",
+      "sessions"
+    ],
+    "shipping_apk_repeated_checks": [
+      "DTC read",
+      "clear dialog at 320dp font200",
+      "disabled with zero or one consent",
+      "enabled with two consents",
+      "one synthetic clear and positive readback",
+      "landscape",
+      "SAF JSON and CSV export",
+      "installed APK hash matches release artifact"
+    ],
+    "additional_iteration_checks": [
+      "320dp font130: cancel, two consents",
+      "411dp: six destinations",
+      "914x610dp: content width constrained",
+      "system light and dark",
+      "recording stop disabled while polling",
+      "selectable and toggleable accessibility nodes >=48dp"
+    ],
+    "synthetic_clear_export": {
+      "installed_apk_sha256": "c1c1e3795c400401ea18b648ede801703b3e111960dbdff8e06ffb60c43ab8bb",
+      "data_source": "synthetic",
+      "json_events": 128,
+      "csv_rows": 128,
+      "clear_tx_count": 1,
+      "clear_status": "VERIFIED_EMPTY",
+      "pre_clear_codes": [
+        "P0102",
+        "P0133"
+      ],
+      "post_clear_codes": [],
+      "json_sha256": "f506acff206c680413f3c8b3f298bfcba8d3978533039c26a0cafbf1396eeb5c",
+      "csv_sha256": "35900e6ce0d188295767667aad5a300719d17155d5045b49e98c99c0bbb20087",
+      "session_id": "2026-11-20T13-20-09.699623Z_1474c6a3",
+      "clear_command_id": 67,
+      "save_before_tx": true,
+      "android_saf_json_csv": true,
+      "two_consents_required": true,
+      "cancel_prevents_tx": true
+    },
+    "cleanup": {
+      "avd": "Rexton_API36",
+      "serial": "emulator-5560",
+      "settings_restored": true,
+      "stopped_and_serial_absent": true,
+      "unrelated_devices_untouched": true
+    }
+  },
+  "screenshots": [
+    "verification/ui-0.6.1/before-clear-dialog-320-large-open.png",
+    "verification/ui-0.6.1/final-connection-light.png",
+    "verification/ui-0.6.1/final-dashboard-light.png",
+    "verification/ui-0.6.1/final-dashboard-values-light.png",
+    "verification/ui-0.6.1/final-dtc-dark.png",
+    "verification/ui-0.6.1/final-pid-light.png",
+    "verification/ui-0.6.1/final-log-light.png",
+    "verification/ui-0.6.1/final-sessions-polling-locked.png",
+    "verification/ui-0.6.1/final-dashboard-wide.png",
+    "verification/ui-0.6.1/shipping-dtc-light.png",
+    "verification/ui-0.6.1/shipping-clear-320-font200-top.png",
+    "verification/ui-0.6.1/shipping-clear-320-font200-consents.png",
+    "verification/ui-0.6.1/shipping-clear-320-font200-enabled.png",
+    "verification/ui-0.6.1/shipping-clear-result-light.png",
+    "verification/ui-0.6.1/shipping-dtc-landscape.png",
+    "verification/ui-0.6.1/shipping-final-sessions.png"
+  ],
+  "limitations": [
+    "No vehicle or Bluetooth used in native QA",
+    "Reading and clearing new app version still requires vehicle acceptance",
+    "No full manual TalkBack walkthrough",
+    "No physical phone frame-rate or power profiling",
+    "ECU identity and physical calibration remain unknown",
+    "No freeze-frame reading, continuous background polling, tuning or factory actuator tests added"
+  ]
+}
