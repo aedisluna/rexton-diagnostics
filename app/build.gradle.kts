@@ -1,15 +1,10 @@
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.plugin.compose") }
 android {
  namespace = "dev.rexton.app"; compileSdk = 36
- defaultConfig { applicationId = "dev.rexton.diagnostics"; minSdk = 26; targetSdk = 36; versionCode = 6; versionName = "0.5.1" }
+ defaultConfig { applicationId = "dev.rexton.diagnostics"; minSdk = 26; targetSdk = 36; versionCode = 5; versionName = "0.5.0" }
  compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
  sourceSets.getByName("main").assets.directories.add("../test-data")
  buildFeatures { compose = true; buildConfig = true }
- buildTypes.getByName("debug") {
-  isDebuggable = true
-  isMinifyEnabled = true
-  proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
- }
 }
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 dependencies {
