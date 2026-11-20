@@ -62,25 +62,36 @@ class ElmEngine(
     }
     suspend fun execute(command: ElmRequest): ElmReply = mutex.withLock {
         check(!poisoned) { "Нужно переподключиться: потеряна граница ответа ELM" }
-        repeat(retryCount + 1) { attempt ->
+        val retries = if(command.retryable) retryCount else 0
+        repeat(retries + 1) { attempt ->
             while (frames.tryReceive().isSuccess) { /* Unsolicited prompts already preserved in raw log. */ }
             val id = ++sequence
             activeId = id
             val bytes = (command.wire + "\r").toByteArray(Charsets.US_ASCII)
             record(WireEvent(Instant.now().toString(), System.nanoTime(), id, "TX", bytes.copyOf()))
             try { transport.write(bytes) } catch (e: Exception) { poison(); throw e }
-            val body = try { withTimeoutOrNull(timeoutOverrideMs ?: command.timeoutMs) { frames.receive() } } catch(e: CancellationException) { poison(); throw e }
+            val body = try { withTimeoutOrNull(timeoutOverrideMs ?: command.timeoutMs) {
+                val parts = mutableListOf(frames.receive())
+                while(command.responsePendingService != null && KwpDtcParser.pendingOnly(ElmText.clean(parts.joinToString("\n"),command),command.responsePendingService!!)) {
+                    parts += frames.receive()
+                }
+                parts.joinToString("\n")
+            } } catch(e: CancellationException) { poison(); throw e }
             if (body == null) {
+                if(!command.retryable) {
+                    poison()
+                    throw IOException("Результат ${command.wire} неизвестен: таймаут. Повторная отправка запрещена; нужно подключиться заново и прочитать DTC")
+                }
                 // A retry is safe only after the previous response's actual prompt was received.
                 val resynced = withTimeoutOrNull(resyncMs) { frames.receive(); true } == true
-                if (!resynced || attempt == retryCount) {
+                if (!resynced || attempt == retries) {
                     poison()
                     throw IOException("Таймаут ${command.wire}; исходный RX сохранён. Требуется переподключение")
                 }
             } else {
                 val clean = ElmText.clean(body, command)
                 val status = ElmText.status(clean)
-                if (status != ReplyStatus.STOPPED || attempt == retryCount) {
+                if (status != ReplyStatus.STOPPED || attempt == retries) {
                     activeId = null
                     return@withLock ElmReply(command, clean, status, attempt + 1, id)
                 }

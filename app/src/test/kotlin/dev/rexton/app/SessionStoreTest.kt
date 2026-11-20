@@ -75,4 +75,14 @@ class SessionStoreTest {
   assertTrue(csv.toString("UTF-8").contains("app_version,app_version_code"))
  }
 
+ @Test fun kwpClearAuditPreservesStatusAndBeforeAfterLists(){
+  val store=SessionStore(Files.createTempDirectory("rexton-clear").toFile());val id=store.start("test",9,"synthetic")
+  store.append(JSONObject().put("type","dtc").put("code","P0102").put("dtc_status_byte",96),9)
+  store.append(JSONObject().put("type","dtc_clear_result").put("status","READBACK_UNCONFIRMED").put("pre_clear_codes",org.json.JSONArray(listOf("P0102"))).put("post_clear_codes",JSONObject.NULL),9);store.finish()
+  val out=ByteArrayOutputStream();store.export(id,true,out);val events=JSONObject(out.toString("UTF-8")).getJSONArray("events")
+  assertEquals(96,events.getJSONObject(1).getInt("dtc_status_byte"));assertTrue(events.getJSONObject(2).isNull("post_clear_codes"));assertEquals("P0102",events.getJSONObject(2).getJSONArray("pre_clear_codes").getString(0))
+  val csv=ByteArrayOutputStream();store.export(id,false,csv);val text=csv.toString("UTF-8")
+  assertTrue(text.contains("dtc_status_byte,pre_clear_codes,post_clear_codes"));assertTrue(text.contains("READBACK_UNCONFIRMED"));assertTrue(text.contains("P0102"))
+ }
+
 }

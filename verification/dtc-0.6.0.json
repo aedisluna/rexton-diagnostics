@@ -1,0 +1,172 @@
+{
+  "version": "0.6.0",
+  "date": "2026-11-20",
+  "source_base_commit": "9a4f635514318e590191db924cf790c47abb0f7c",
+  "apk": {
+    "name": "RextonDiagnostics-0.6.0-debug.apk",
+    "bytes": 11439112,
+    "sha256": "5f20ddb105fd29e7090e0480ed2dee9f5a80df6c7c781f2c300fe003f5f134ae",
+    "application_id": "dev.rexton.diagnostics",
+    "version_code": 7,
+    "min_sdk": 26,
+    "target_sdk": 36,
+    "debuggable": true,
+    "dependency_shrinking": false,
+    "signature_verified": true,
+    "certificate_sha256": "01ff38c688fe38f3ce2ace36c12080f8a39f03279f25f37b5a64867807a8ec8c",
+    "same_signer_as_0_5_0": true,
+    "zip_crc_verified": true,
+    "zipalign_verified": true,
+    "manual_dtc_entries": 63,
+    "recorded_sessions_packaged": 14
+  },
+  "checks": {
+    "jvm": {
+      "tests": 132,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "jvm_suites": [
+      {
+        "suite": "dev.rexton.core.ConnectionReplayTest",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "dev.rexton.core.InventoryTest",
+        "tests": 16,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "dev.rexton.core.KwpDtcTest",
+        "tests": 27,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "dev.rexton.core.LegacyKwpDecoderTest",
+        "tests": 14,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "dev.rexton.core.LegacyKwpProbeTest",
+        "tests": 10,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "dev.rexton.core.ProtocolTest",
+        "tests": 12,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "dev.rexton.core.RecordedElmTransportTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "dev.rexton.core.RobustnessTest",
+        "tests": 7,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "dev.rexton.core.VehicleReplayTest",
+        "tests": 28,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "dev.rexton.app.KwpReadingExportTest",
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "dev.rexton.app.ManualCatalogueTest",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "suite": "dev.rexton.app.SessionStoreTest",
+        "tests": 9,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      }
+    ],
+    "python_tests": 14,
+    "lint_errors": 0,
+    "lint_warnings": 2,
+    "lint_issues": [
+      {
+        "id": "UnusedAttribute",
+        "severity": "Warning"
+      },
+      {
+        "id": "DataExtractionRules",
+        "severity": "Warning"
+      }
+    ],
+    "tasks": [
+      ":core:test",
+      ":app:testDebugUnitTest",
+      ":app:lintDebug",
+      ":app:assembleDebug"
+    ]
+  },
+  "dtc": {
+    "target_ecu": "10",
+    "read_request": "1802FF00",
+    "clear_request": "14FF00",
+    "clear_retryable": false,
+    "clear_timeout_ms": 15000,
+    "pending_response_collected_until_final_or_total_timeout": true,
+    "pre_clear_read_and_persistence_required": true,
+    "fresh_zero_rpm_and_speed_required": true,
+    "two_explicit_user_confirmations_required": true,
+    "readback_after_acknowledgement_required": true,
+    "OEM_status_bits_interpreted": false,
+    "freeze_frames_saved": false,
+    "manual_descriptions_added": 15,
+    "manual_pages_visually_checked": [
+      253,
+      257,
+      258,
+      260,
+      261,
+      278
+    ]
+  },
+  "privacy": {
+    "new_user_diagnostic_report_included": false,
+    "new_user_raw_logs_included": false,
+    "new_DTC_test_fixtures_synthetic": true
+  },
+  "not_verified": [
+    "0.6.0 DTC reading and clearing on physical vehicle",
+    "Native DTC confirmation screen and Android lifecycle acceptance",
+    "Exact ECU model and manual variant applicability",
+    "OEM status bit meaning",
+    "0.6.0 actual vehicle polling rate"
+  ],
+  "native_test_blocker": "No connected Android device; emulator binary absent from build SDK"
+}

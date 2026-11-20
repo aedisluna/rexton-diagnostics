@@ -137,7 +137,7 @@ private val Scheme=darkColorScheme(primary=Green,secondary=Amber,background=Colo
         OutlinedButton(onClick={m.replay("kwp")},enabled=canConnect){Text("Запись Rexton: K-line")}
         OutlinedButton(onClick={m.replay("standard")},enabled=canConnect){Text("Запись Rexton: отказ OBD")}
         OutlinedButton(onClick={m.replay("kwp_poll")},enabled=canConnect){Text("Запись Rexton: периодический опрос")}
-        ElmSimulator.Scenario.entries.forEach { item -> Row(Modifier.fillMaxWidth().clickable(enabled=canConnect){scenario=item}.padding(vertical=2.dp)){RadioButton(selected=scenario==item,onClick={scenario=item},enabled=canConnect);Text(when(item){ElmSimulator.Scenario.LEGACY_KWP->"K-line: стандартный OBD недоступен, фирменные блоки отвечают";ElmSimulator.Scenario.VGATE_UNREACHABLE->"Как в ZIP: ELM отвечает, связи с ECU нет";ElmSimulator.Scenario.INVENTORY->"Инвентаризация: расширенные карты, raw PID и ошибки";ElmSimulator.Scenario.NORMAL->"CAN: два ECU и пример DTC";ElmSimulator.Scenario.KLINE->"K-line / KWP";ElmSimulator.Scenario.NO_DATA->"NO DATA";ElmSimulator.Scenario.TIMEOUT->"Таймаут без prompt";ElmSimulator.Scenario.STOPPED_ONCE->"STOPPED и повтор"},Modifier.padding(top=12.dp))} }
+        ElmSimulator.Scenario.entries.forEach { item -> Row(Modifier.fillMaxWidth().clickable(enabled=canConnect){scenario=item}.padding(vertical=2.dp)){RadioButton(selected=scenario==item,onClick={scenario=item},enabled=canConnect);Text(when(item){ElmSimulator.Scenario.LEGACY_KWP_STOPPED->"K-line: двигатель выключен, чтение и очистка DTC";ElmSimulator.Scenario.LEGACY_KWP->"K-line: стандартный OBD недоступен, фирменные блоки отвечают";ElmSimulator.Scenario.VGATE_UNREACHABLE->"Как в ZIP: ELM отвечает, связи с ECU нет";ElmSimulator.Scenario.INVENTORY->"Инвентаризация: расширенные карты, raw PID и ошибки";ElmSimulator.Scenario.NORMAL->"CAN: два ECU и пример DTC";ElmSimulator.Scenario.KLINE->"K-line / KWP";ElmSimulator.Scenario.NO_DATA->"NO DATA";ElmSimulator.Scenario.TIMEOUT->"Таймаут без prompt";ElmSimulator.Scenario.STOPPED_ONCE->"STOPPED и повтор"},Modifier.padding(top=12.dp))} }
         Button(onClick={m.simulate(scenario)},enabled=canConnect){Text("Запустить симулятор")}
         Spacer(Modifier.height(32.dp))
     }
@@ -204,15 +204,32 @@ private fun kwpValueStatus(status:String):String = when(status) {
     }
 }
 @Composable private fun DtcScreen(s:DiagnosticState,m:DiagnosticsViewModel){
+    var confirmClear by remember(s.connected,s.transport,s.recording,s.kwpDtcRead?.reply?.commandId){mutableStateOf(false)}
+    var stationary by remember{mutableStateOf(false)}
+    var stopped by remember{mutableStateOf(false)}
+    if(confirmClear && s.connected && s.legacyProfile && !s.busy && s.kwpDtcRead?.valid==true) {
+        AlertDialog(onDismissRequest={confirmClear=false},title={Text("Стереть ошибки двигателя?")},text={Column {
+            Text("Будут удалены диагностические данные ECU двигателя. Причину неисправности это не устраняет. Список до операции и результат повторного чтения сохранятся в сессии. Стоп-кадры приложение пока не считывает и не сохраняет.")
+            Row(Modifier.fillMaxWidth().clickable{stationary=!stationary}){Checkbox(stationary,{stationary=it});Text("Автомобиль неподвижен",Modifier.padding(top=12.dp))}
+            Row(Modifier.fillMaxWidth().clickable{stopped=!stopped}){Checkbox(stopped,{stopped=it});Text("Зажигание включено, двигатель выключен",Modifier.padding(top=12.dp))}
+            Text("Перед отправкой приложение повторно проверит связь, список DTC, обороты и скорость.",fontSize=12.sp)
+        }},confirmButton={TextButton(enabled=stationary&&stopped,onClick={confirmClear=false;m.clearKwpDtc(stationary,stopped)}){Text("Стереть DTC двигателя")}},dismissButton={TextButton(onClick={confirmClear=false}){Text("Отмена")}})
+    }
     LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-        item{Heading("Коды неисправностей", "Чтение 03 / 07 / 0A. Команд очистки нет.");Button(onClick={m.scanDtc()},enabled=s.connected&&!s.busy&&!s.legacyProfile){Text("Прочитать DTC")}}
+        item{Heading("Коды неисправностей",if(s.legacyProfile)"Ошибки ECU двигателя по K-line. Статусы OEM сохраняются без догадок."else"Стандартное чтение 03 / 07 / 0A.");Button(onClick={m.scanDtc()},enabled=s.connected&&!s.busy&&s.dataSource!="recording"){Text("Прочитать DTC")}}
+        if(s.legacyProfile)item {
+            OutlinedButton(onClick={stationary=false;stopped=false;confirmClear=true},enabled=s.connected&&!s.busy&&s.dataSource!="recording"&&s.kwpDtcRead?.valid==true&&s.dtcs.isNotEmpty()){Text("Стереть DTC двигателя…")}
+            Hint("Очистка доступна после успешного чтения кодов, при включённом зажигании и выключенном двигателе. Автоматических повторов нет.")
+            s.dtcClearStatus?.let{Text(it,fontSize=12.sp,color=Amber)}
+        }
         item{Text("Руководство: применимость к ECU",fontWeight=FontWeight.Bold);Hint("Выбор двигателя относится к описаниям DTC и не включает фирменные команды. Вариант ECU автомобиля пока не подтверждён.");listOf("UNKNOWN" to "Не установлен — только коды", "D27DT_EU4" to "D27DT · Euro 4", "D27DTP_EU4" to "D27DTP · Euro 4").forEach{(id,title)->Row(Modifier.fillMaxWidth().clickable{m.setManualVariant(id)}){RadioButton(s.manualVariant==id,{m.setManualVariant(id)});Text(title,Modifier.padding(top=12.dp))}}}
-        item{Text("ECU двигателя для описаний",fontWeight=FontWeight.Bold);Hint("Для других ECU описания двигателя не применяются. Адрес ECU должен быть подтверждён.");val ecus=(s.support.mapNotNull{it.ecu}+s.dtcs.mapNotNull{it.ecu}).distinct();Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=s.manualEcu==null,onClick={m.setManualEcu(null)},label={Text("Не выбран")});ecus.forEach{ecu->FilterChip(selected=s.manualEcu==ecu,onClick={m.setManualEcu(ecu)},label={Text(ecu)})}}}
+        item{Text("ECU двигателя для описаний",fontWeight=FontWeight.Bold);Hint("Для других ECU описания двигателя не применяются. Адрес ECU должен быть подтверждён.");val ecus=(s.support.mapNotNull{it.ecu}+s.dtcs.mapNotNull{it.ecu}+(if(s.legacyProfile)s.kwpBlocks.filter{it.status=="RAW_RECEIVED"}.flatMap{b->b.messages.mapNotNull{it.ecu}}else emptyList())+listOfNotNull(s.kwpDtcRead?.takeIf{it.valid}?.let{"10"})).distinct();Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){FilterChip(selected=s.manualEcu==null,onClick={m.setManualEcu(null)},label={Text("Не выбран")});ecus.forEach{ecu->FilterChip(selected=s.manualEcu==ecu,onClick={m.setManualEcu(ecu)},label={Text(ecu)})}}}
         items(s.dtcStatus.entries.toList(),key={it.key}){(category,status)->Text("$category: $status",fontSize=12.sp,color=Amber)}
         if(s.dtcs.isEmpty())item{Hint(if(s.dtcStatus.isEmpty())"DTC ещё не прочитаны."else"Полученные коды не отображаются. Состояние каждого режима чтения указано выше; NO DATA не означает отсутствие ошибок.")}
         items(s.dtcs,key={"${it.category}-${it.ecu}-${it.code}"}){dtc->
             val definition=m.description(dtc.code,dtc.ecu)
-            OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp)){Text(dtc.code,fontSize=26.sp,fontWeight=FontWeight.Bold,fontFamily=FontFamily.Monospace,color=Amber);Text("${dtc.category} · ECU ${dtc.ecu ?: "не установлен"}",fontSize=12.sp);Spacer(Modifier.height(8.dp));Text(definition?.description ?: "Подтверждённое описание для выбранного руководства не добавлено");definition?.let{Hint("${it.manual} · ${it.edition}\nСтраница ${it.page}\n${it.sourceUrl}")}}}
+            val statusText=dtc.statusByte?.let{"OEM-статус 0x%02X: значение битов ещё не подтверждено".format(it)}
+            OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp)){Text(dtc.code,fontSize=26.sp,fontWeight=FontWeight.Bold,fontFamily=FontFamily.Monospace,color=Amber);Text("${dtc.category} · ECU ${dtc.ecu ?: "не установлен"}",fontSize=12.sp);Spacer(Modifier.height(8.dp));Text(definition?.description ?: "Подтверждённое описание для выбранного руководства не добавлено");statusText?.let{Hint(it)};definition?.let{Hint("${it.manual} · ${it.edition}\nСтраница ${it.page}\n${it.sourceUrl}")}}}
         }
         item{Hint("Описание кода указывает обнаруженное условие. Оно само по себе не устанавливает причину неисправности. Источники Car Scanner для DTC не используются.")}
     }

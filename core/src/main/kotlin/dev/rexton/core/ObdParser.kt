@@ -7,7 +7,7 @@ object ObdParser {
         val issues = mutableListOf<String>()
         val pending = mutableMapOf<String, Pending>()
         fun add(ecu: String?, bytes: List<Int>, raw: String, boundaryKnown: Boolean = true) {
-            if (bytes.firstOrNull() in listOf(0x41, 0x43, 0x47, 0x4A, 0x50, 0x61, 0x7E, 0x7F)) messages += ObdMessage(ecu, bytes, raw, boundaryKnown)
+            if (bytes.firstOrNull() in listOf(0x41, 0x43, 0x47, 0x4A, 0x50, 0x54, 0x58, 0x61, 0x7E, 0x7F)) messages += ObdMessage(ecu, bytes, raw, boundaryKnown)
             else issues += "Неизвестный формат диагностических данных: $raw"
         }
         for (original in body.split(Regex("[\r\n]+"))) {
