@@ -1,0 +1,88 @@
+{
+  "version": "0.7.2",
+  "source_tag": "v0.7.2",
+  "base_commit": "6e119a98ecb58bd457889fc9a75d379d87320683",
+  "date": "2026-11-20",
+  "apk": {
+    "file": "RextonDiagnostics-0.7.2-debug.apk",
+    "size": 11302657,
+    "sha256": "06fb5f05bfda791067e531811240dc8097793463962ac3b9330d176711fd09b1",
+    "version": "0.7.2",
+    "version_code": 12,
+    "signer_sha256": "01ff38c688fe38f3ce2ace36c12080f8a39f03279f25f37b5a64867807a8ec8c",
+    "ordinary_debug": true,
+    "zipalign": true,
+    "zip_crc": true,
+    "installed_apk_hash_matches": true
+  },
+  "build": {
+    "command": "./gradlew.bat :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --offline --no-daemon --console=plain --gradle-user-home H:/Projects/Map/.gradle-user-home",
+    "result": "SUCCESS",
+    "core": {
+      "tests": 126,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "app": {
+      "tests": 26,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "lint": {
+      "errors": 0,
+      "warnings": [
+        "UnusedAttribute",
+        "NewerVersionAvailable",
+        "NewerVersionAvailable",
+        "DataExtractionRules"
+      ]
+    }
+  },
+  "native": {
+    "device": "isolated Rexton_API36 / Android 16 API 36 x86_64 emulator",
+    "data_source": "synthetic",
+    "autostart": {
+      "data_source": "synthetic",
+      "started_without_poll_button": true,
+      "one_initial_session": true,
+      "atfi_count": 1,
+      "diagnostic_session_start_count": 1,
+      "poll_loop_starts": 1,
+      "completed_cycles": 29,
+      "clear_tx": 0,
+      "session": "2026-11-20T20-33-56.052354Z_d7fda980.jsonl"
+    },
+    "pause": {
+      "pause_stops_queries": true,
+      "pause_survives_home_and_configuration": true,
+      "no_extra_poll_start": true
+    },
+    "cleanup": {
+      "owned_avd": "Rexton_API36",
+      "stopped": true,
+      "settings_restored": true,
+      "only_owned_emulator_stopped": true,
+      "adb_server_left_running": true
+    },
+    "screenshots": [
+      "ui-0.7.2/automatic-polling.png",
+      "ui-0.7.2/manual-pause-retained.png"
+    ]
+  },
+  "reviewed_guards": [
+    "Current connection generation, connected state and no existing active poll job.",
+    "Complete validated B0/B1 and recognized numeric layout.",
+    "FAST requires exactly one valid reply per block.",
+    "Read permission and stop flag are checked before starting and throughout the loop.",
+    "Replay and standard simulation initialization do not invoke the automatic KWP poll launcher."
+  ],
+  "limitations": [
+    "Phone / Vgate BLE and SPP / vehicle acceptance not performed for this release.",
+    "Standard OBD keeps its explicit bitmap-discovery workflow; no automatic arbitrary PID queries.",
+    "No automatic reconnect or process-death recovery; no automatic DTC clearing.",
+    "Exact ECU and physical calibration of eight KWP formulas remain unconfirmed.",
+    "Published evidence contains no new private vehicle recording or Bluetooth identifier."
+  ]
+}

@@ -165,7 +165,10 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
                     state.update{it.copy(backgroundPermissionsPending=true)}
                 }
             }
-            if(useKwp && token==generation)runLegacyProbe(newSession=false)
+            if(useKwp && token==generation) {
+                val result=runLegacyProbe(newSession=false)
+                beginKwpPolling(result,token)
+            }
         } finally { if(token==generation)state.update{it.copy(busy=false)} }
     }
     private suspend fun configureStandard(token: Long, keepBusy: Boolean = false) {
@@ -343,13 +346,16 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
         if(!state.value.busy && !state.value.polling)state.update{it.copy(kwpPollingMode=mode)}
     }
     private fun startKwpPolling() = perform("Подготовка K-line-опроса…") {
-        val result=runLegacyProbe()
         val owner=generation
-        if(!result.complete || !readingAllowed() || legacyStop.get() || state.value.kwpReadings.any{it.status=="UNRECOGNIZED_LAYOUT"})return@perform
+        val result=runLegacyProbe()
+        beginKwpPolling(result,owner)
+    }
+    private fun beginKwpPolling(result: KwpProbeReport,owner: Long) {
+        if(owner!=generation || !state.value.connected || poll?.isActive==true || !result.complete || !readingAllowed() || legacyStop.get() || state.value.kwpReadings.any{it.status=="UNRECOGNIZED_LAYOUT"})return
         val mode=state.value.kwpPollingMode
         if(mode.singleResponse && !result.singleResponseEligible) {
             state.update{it.copy(error="Ускорение ELM требует одного полного ответа на блок. Выберите совместимый режим",status="Быстрый опрос не начат")}
-            return@perform
+            return
         }
         state.update{it.copy(polling=true,kwpCycleMs=null,status="K-line: предварительные показания, режим ${mode.name}")}
         store.append(event("kwp_poll_start").put("decoder_id",LegacyKwpDecoder.ID).put("cycle_delay_ms",mode.cycleDelayMs).put("polling_mode",mode.name).put("single_response_hint",mode.singleResponse),owner)
