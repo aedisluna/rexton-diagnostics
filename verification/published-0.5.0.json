@@ -1,0 +1,27 @@
+{
+  "date": "2026-11-20",
+  "tag": "v0.5.0",
+  "source_commit": "ac9c7bfd8885ed6d9443fef6d04f60e62ccf45a9",
+  "release_id": 451817143,
+  "release_url": "https://github.com/aedisluna/rexton-diagnostics/releases/tag/v0.5.0",
+  "private": true,
+  "draft": false,
+  "prerelease": true,
+  "downloaded_assets_verified": [
+    {
+      "name": "RextonDiagnostics-0.5.0-debug.apk",
+      "bytes": 11385913,
+      "sha256": "8945ce00749faa2cc2dcc1b00f2f402406233a50684a76f78b1f62072a26b94d",
+      "url": "https://github.com/aedisluna/rexton-diagnostics/releases/download/v0.5.0/RextonDiagnostics-0.5.0-debug.apk"
+    },
+    {
+      "name": "SHA256SUMS-0.5.0.txt",
+      "bytes": 100,
+      "sha256": "4d82a04a7d9cd9eac09dbcbae6effa39d5444296b995754cd10057604b84a2cc",
+      "url": "https://github.com/aedisluna/rexton-diagnostics/releases/download/v0.5.0/SHA256SUMS-0.5.0.txt"
+    }
+  ],
+  "upload_transport": "gh through existing local HTTP proxy; process environment only",
+  "apk_shrunk": false,
+  "physical_fast_mode_verified": false
+}
