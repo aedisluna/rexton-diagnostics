@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -39,7 +40,6 @@ import dev.rexton.core.*
 import dev.rexton.transport.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     private val model by lazy { ViewModelProvider(this)[DiagnosticsViewModel::class.java] }
@@ -69,19 +69,30 @@ class MainActivity : ComponentActivity() {
     val csvExport=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")){ export(it,false) }
     val permissions=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted -> if(granted.values.all { it }) model.scan() else model.exportResult("Разрешения Bluetooth не предоставлены. Симулятор остаётся доступен") }
     val enableBluetooth=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()){model.refreshBonded()}
-    val backgroundPermissions=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { model.setBackgroundRecording(true) }
+    var backgroundPermissionOwner by rememberSaveable { mutableStateOf<Long?>(null) }
+    val backgroundPermissions=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if(backgroundPermissionOwner==model.ui.value.connectionId && model.ui.value.connected)model.setBackgroundRecording(true)
+        backgroundPermissionOwner=null
+    }
     fun enableBackground() {
         val needed=mutableListOf<String>()
         if(Build.VERSION.SDK_INT>=31 && context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)!=PackageManager.PERMISSION_GRANTED)needed+=Manifest.permission.BLUETOOTH_CONNECT
         if(Build.VERSION.SDK_INT>=33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)needed+=Manifest.permission.POST_NOTIFICATIONS
-        if(needed.isEmpty())model.setBackgroundRecording(true)else backgroundPermissions.launch(needed.toTypedArray())
+        if(needed.isEmpty())model.setBackgroundRecording(true)
+        else { backgroundPermissionOwner=state.connectionId;backgroundPermissions.launch(needed.toTypedArray()) }
+    }
+    LaunchedEffect(state.connectionId,state.connected,state.backgroundPermissionsPending,state.appVisible) {
+        if(state.connected && state.backgroundPermissionsPending && state.appVisible) {
+            model.acknowledgeBackgroundPermissions(state.connectionId)
+            enableBackground()
+        }
     }
     DiagnosticTheme {
         if(blackScreen && state.connected && state.recording!=null)BlackRecordingScreen{blackScreen=false}
         else Scaffold(topBar={
             Column {
-                TopAppBar(title={Text("Rexton Diagnostics",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)},actions={Text(BuildConfig.VERSION_NAME,modifier=Modifier.padding(horizontal=16.dp),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)})
-                if(!compactHeader)Text("Rexton 2008 · 2.7 D · АКПП",Modifier.padding(horizontal=16.dp,vertical=4.dp),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                TopAppBar(title={Text("Rexton Diagnostics",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)},actions={IconButton(onClick={blackScreen=true},enabled=state.connected&&state.recording!=null){Icon(painterResource(R.drawable.ic_black_screen),contentDescription="Чёрный экран")}})
+                if(!compactHeader)Text("${BuildConfig.VERSION_NAME} · Rexton 2008 · 2.7 D · АКПП",Modifier.padding(horizontal=16.dp,vertical=4.dp),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 if(state.simulator) Surface(color=MaterialTheme.colorScheme.tertiaryContainer,contentColor=MaterialTheme.colorScheme.onTertiaryContainer) { Text(if(state.dataSource=="recording")"Запись поездки · прошлые данные"else"Симулятор · не автомобиль",modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp),style=MaterialTheme.typography.labelMedium,fontWeight=FontWeight.Bold) }
                 PrimaryScrollableTabRow(selectedTabIndex=page,edgePadding=8.dp) {
                     listOf("Соединение","Панель","DTC","PID","Журнал","Сессии").forEachIndexed { i,title -> Tab(selected=page==i,onClick={page=i;if(i==5)model.refreshSessions()},text={Text(title)}) }
@@ -98,7 +109,7 @@ class MainActivity : ComponentActivity() {
                     2 -> DtcScreen(state,model){page=0}
                     3 -> PidScreen(state,model){page=0}
                     4 -> LogScreen(state)
-                    5 -> SessionScreen(state,model,onBackground={if(state.backgroundRequested)model.setBackgroundRecording(false)else enableBackground()},onBlack={blackScreen=true}) { id,json -> exportId=id; if(json)jsonExport.launch("rexton-$id.json") else csvExport.launch("rexton-$id.csv") }
+                    5 -> SessionScreen(state,model,onBackground={if(state.backgroundRequested)model.setBackgroundRecording(false)else enableBackground()}) { id,json -> exportId=id; if(json)jsonExport.launch("rexton-$id.json") else csvExport.launch("rexton-$id.csv") }
                 }
                 }
                 }
@@ -112,10 +123,10 @@ class MainActivity : ComponentActivity() {
     OutlinedCard(Modifier.fillMaxWidth().padding(vertical=4.dp)) {Column(Modifier.padding(12.dp)){Text(device.title,fontWeight=FontWeight.Bold);Text("${device.address} · ${device.rssi?.let{"$it dBm"} ?: "сопряжён"}",fontFamily=FontFamily.Monospace,fontSize=11.sp);OutlinedButton(onClick={if(ble)model.connectBle(device.address)else model.connectSpp(device.address)},enabled=enabled){Text(if(ble)"Обнаружить GATT" else "Подключить Classic SPP")}}}
 }
 @Composable private fun ConnectionScreen(s:DiagnosticState,devices:List<AdapterDevice>,m:DiagnosticsViewModel,onPermissions:()->Unit,onEnable:()->Unit,onSettings:()->Unit){
-    var scenario by rememberSaveable { mutableStateOf(ElmSimulator.Scenario.NORMAL) }
+    var scenario by rememberSaveable { mutableStateOf(ElmSimulator.Scenario.LEGACY_KWP) }
     val canConnect=!s.busy && !s.connected
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=16.dp)){
-        Heading("Соединение с автомобилем", if(s.legacyProfile) "Профиль: D20DT/D27DT · K-line, предварительная расшифровка" else "Профиль: стандартный OBD-II / EOBD")
+        Heading("Соединение с автомобилем", if(s.legacyProfile) "Профиль: D20DT/D27DT · K-line, предварительная расшифровка" else if(!s.connected)"При подключении: K-line D20DT/D27DT · лог и фон включены" else "Профиль: стандартный OBD-II / EOBD")
         if(s.connected || s.busy || s.channels.isNotEmpty()) OutlinedButton(onClick={m.disconnect()}){Text("Отключить / отменить")}
         if(s.identity.isNotBlank()) {Text(s.identity,fontFamily=FontFamily.Monospace,color=MaterialTheme.colorScheme.primary);Hint("Протокол: ${s.protocol}")}
         if(s.connected || s.dataSource=="recording" && s.kwpBlocks.isNotEmpty()) {
@@ -158,69 +169,6 @@ class MainActivity : ComponentActivity() {
         }
         Button(onClick={m.simulate(scenario)},enabled=canConnect){Text("Запустить симулятор")}
         Spacer(Modifier.height(32.dp))
-    }
-}
-@Composable private fun Dashboard(s:DiagnosticState,m:DiagnosticsViewModel,onConnection:()->Unit){
-    if(s.legacyProfile){KwpDashboard(s,m,onConnection);return}
-    LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-        item{Heading("Параметры двигателя","Значения публикуются только после ответа поддерживающего ECU.");ActionGroup {Button(onClick={m.probe()},enabled=s.connected&&!s.busy&&!s.legacyProfile){Text("Тест ECU")};OutlinedButton(onClick={m.togglePolling()},enabled=s.connected&&!s.busy&&!s.legacyProfile&&s.support.isNotEmpty()){Text(if(s.polling)"Пауза"else"Начать опрос")}}}
-        if(!s.connected)item{TextButton(onClick=onConnection){Text("Открыть соединение")}}
-        if(s.readings.isEmpty())item{Hint(if(s.legacyProfile)"K-line-блоки показаны на экране «Соединение». Стандартные приборы для этого профиля отключены."else"Показаний пока нет. Выполните стандартный тест ECU.")}
-        items(s.readings,key={"${it.ecu}-${it.pid}"}){r->
-            Card(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text(r.title,style=MaterialTheme.typography.titleSmall);ValueAndUnit(if(r.status.startsWith("Устарело"))null else r.value,r.unit);Text("${r.status} · ECU ${r.ecu ?: "не установлен"}",style=MaterialTheme.typography.bodySmall);Text("Время статуса: ${displayTime(r.updated)}",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}}
-        }
-        item{Hint("Давление во впуске абсолютное. Показания АКПП и температура ATF в этот MVP не включены. Для опроса при выключенном экране включите фоновую запись на «Сессиях».")}
-    }
-}
-private fun kwpValueStatus(status:String):String = when(status) {
-    "CANDIDATE_VALUE"->"Предварительно"
-    "UNRECOGNIZED_LAYOUT"->"Другая разметка блока: числовые данные скрыты"
-    "UNVERIFIED_RAW_FF"->"Raw FF: валидность поля не установлена"
-    "AWAITING_DATA"->"Ожидание полного ответа"
-    "STALE_OR_INTERRUPTED"->"Актуального показания нет: опрос прерван"
-    "NO_DATA"->"ECU не вернул данные"
-    "VEHICLE_UNREACHABLE"->"ELM не смог связаться с ECU"
-    "NEGATIVE_RESPONSE"->"Отрицательный ответ ECU"
-    else->"Показание не установлено: $status"
-}
-@Composable private fun KwpDashboard(s:DiagnosticState,m:DiagnosticsViewModel,onConnection:()->Unit) {
-    LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-        item {
-            Heading("K-line · двигатель","Восемь предварительных показателей B0/B1. Модель ECU неизвестна.")
-            Surface(color=MaterialTheme.colorScheme.secondaryContainer) {
-                Text("Предварительные формулы. Сверьте показания с приборами на машине; совпадение двух статических источников не является калибровкой.",Modifier.fillMaxWidth().padding(12.dp),fontSize=13.sp)
-            }
-            ActionGroup {
-                Button(onClick={m.togglePolling()},enabled=s.connected&&!s.busy){Text(if(s.polling)"Пауза после ответа"else"Начать опрос")}
-                OutlinedButton(onClick={m.legacyProbe()},enabled=s.connected&&!s.busy&&!s.polling){Text("Снимок B0/B1")}
-            }
-            if(s.dataSource!="recording") {
-                Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    KwpPollingMode.entries.forEach { mode ->
-                        FilterChip(selected=s.kwpPollingMode==mode,onClick={m.setKwpPollingMode(mode)},enabled=!s.busy&&!s.polling,
-                            label={Text(when(mode){KwpPollingMode.FAST->"Быстро";KwpPollingMode.COMPATIBLE->"Совместимый";KwpPollingMode.SLOW->"Пауза 1 с"})})
-                    }
-                }
-                Hint(when(s.kwpPollingMode){KwpPollingMode.FAST->"Без дополнительной паузы; ELM возвращает один полный ответ. При ошибке попробуйте совместимый режим.";KwpPollingMode.COMPATIBLE->"Без дополнительной паузы, с обычным ожиданием ответов адаптером.";KwpPollingMode.SLOW->"Дополнительная пауза 1 с между полными циклами, как в 0.4.0."})
-                s.kwpCycleMs?.let { ms -> Text((if(s.polling)"Последний полный цикл"else"Последний цикл до паузы")+String.format(Locale.US,": %.2f с · %.2f Гц",ms/1000.0,1000.0/ms),fontSize=12.sp,color=MaterialTheme.colorScheme.tertiary) }
-            }
-            Hint(if(s.dataSource=="recording")"Данные сохранённой поездки. Время на карточках — время воспроизведения."else if(s.polling)"Идёт опрос B0/B1; сырые ответы записываются в сессию."else"Показан последний снимок с временем чтения. Запуск опроса заново выполняет K-line-инициализацию.")
-        }
-        if(!s.connected)item{TextButton(onClick=onConnection){Text("Открыть соединение")}}
-        if(s.kwpReadings.isEmpty())item{Hint("Нажмите «Снимок B0/B1» или «Начать опрос» после подключения ELM.")}
-        items(s.kwpReadings,key={it.metric.id}) { reading ->
-            Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(18.dp)) {
-                Text(reading.metric.title,style=MaterialTheme.typography.titleSmall)
-                ValueAndUnit(reading.value,reading.metric.unit)
-                Text(kwpValueStatus(reading.status),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.tertiary)
-                Text((if(reading.rawHex!=null)"Ответ: "else"Время статуса: ")+displayTime(reading.updated),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                TechnicalDetails("metric-${reading.metric.id}","Байт и формула") {
-                    Text("${reading.metric.request.wire} · ECU ${reading.ecu ?: "не установлен"} · ${reading.metric.formula}"+(reading.rawByte?.let{" · raw %02X".format(it)} ?: ""),style=MaterialTheme.typography.bodySmall,fontFamily=FontFamily.Monospace)
-                    Text(reading.updated,style=MaterialTheme.typography.bodySmall)
-                }
-            } }
-        }
-        item { Hint("Источники формул, raw-байт и смещение сохраняются в CSV/JSON. Давление наддува, педаль, EGR и передача не расшифрованы. Расчётный момент не является измерением на валу. Полные B0/B1 доступны на экране «Соединение».") }
     }
 }
 @Composable private fun DtcScreen(s:DiagnosticState,m:DiagnosticsViewModel,onConnection:()->Unit){
@@ -344,7 +292,7 @@ private fun inventoryStatusText(status:InventoryStatus):String=when(status){
         items(s.logs.asReversed()){Text(it,fontFamily=FontFamily.Monospace,fontSize=11.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)}
     }
 }
-@Composable private fun SessionScreen(s:DiagnosticState,m:DiagnosticsViewModel,onBackground:()->Unit,onBlack:()->Unit,onExport:(String,Boolean)->Unit){
+@Composable private fun SessionScreen(s:DiagnosticState,m:DiagnosticsViewModel,onBackground:()->Unit,onExport:(String,Boolean)->Unit){
     val recordingLocked=s.busy || s.inventoryRunning || s.legacyRunning || (s.legacyProfile&&s.polling)
     val exportAllowed=!s.busy && !s.inventoryRunning && !s.legacyRunning
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -363,10 +311,9 @@ private fun inventoryStatusText(status:InventoryStatus):String=when(status){
             Text(when {s.backgroundActive->"Фоновая служба работает. Управление — в уведомлении.";s.backgroundRequested->"Запускается фоновая служба…";else->"Без фоновой службы опрос при сворачивании приостанавливается"},style=MaterialTheme.typography.bodyMedium)
             ActionGroup {
                 OutlinedButton(onClick=onBackground,enabled=s.backgroundRequested || (s.connected&&s.recording!=null&&s.dataSource!="recording")){Text(if(s.backgroundRequested)"Выключить фон"else"Включить фоновую запись")}
-                Button(onClick=onBlack,enabled=s.connected&&s.recording!=null){Text("Чёрный экран")}
             }
             s.backgroundError?.let{Text(it,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.error)}
-            Hint("Чёрный экран остаётся включённым без автоблокировки. Выход — двойным касанием или кнопкой «Назад». Кнопка питания работает как обычно.")
+            Hint("Чёрный экран включается кнопкой в верхней шапке. Выход — двойное касание или «Назад». Кнопка питания работает как обычно.")
 
         }
         items(s.sessions,key={it.id}) {session->

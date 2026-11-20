@@ -1,0 +1,152 @@
+{
+  "version": "0.7.1",
+  "source_tag": "v0.7.1",
+  "base_commit": "04165ad0aadde87637b3acda4b762cb007a77a52",
+  "date": "2026-11-20",
+  "apk": {
+    "file": "RextonDiagnostics-0.7.1-debug.apk",
+    "size": 11302657,
+    "sha256": "7938a08fd455764217ed8159d37bb2e3844b50d7607eb699d907d08ee30dc61a",
+    "version": "0.7.1",
+    "version_code": 11,
+    "signer_sha256": "01ff38c688fe38f3ce2ace36c12080f8a39f03279f25f37b5a64867807a8ec8c",
+    "ordinary_debug": true,
+    "zipalign": true,
+    "zip_crc": true,
+    "installed_apk_hash_matches": true
+  },
+  "build": {
+    "command": "./gradlew.bat :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --offline --no-daemon --console=plain --gradle-user-home H:/Projects/Map/.gradle-user-home",
+    "result": "SUCCESS",
+    "core": {
+      "tests": 126,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "app": {
+      "tests": 26,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "python": {
+      "tests": 14,
+      "failures": 0
+    },
+    "lint": {
+      "errors": 0,
+      "warnings": [
+        "UnusedAttribute",
+        "NewerVersionAvailable",
+        "NewerVersionAvailable",
+        "DataExtractionRules"
+      ]
+    }
+  },
+  "native": {
+    "device": "Isolated Rexton_API36 / Android 16 API 36 x86_64 emulator",
+    "defaults": {
+      "data_source": "synthetic",
+      "profile_automatic": true,
+      "background_automatic": true,
+      "notification_denied_service_running": true,
+      "connection_initialization_and_kwp_one_file": true,
+      "session": "2026-11-20T20-05-58.633364Z_40c1108b.jsonl",
+      "initialization_tx": [
+        "ATZ",
+        "ATE0",
+        "ATL0",
+        "ATS0",
+        "ATH1",
+        "ATSP0",
+        "ATI",
+        "AT@1",
+        "ATDP",
+        "ATDPN",
+        "ATZ",
+        "ATE0",
+        "ATL0",
+        "ATH1",
+        "ATS0",
+        "ATSP5",
+        "ATAL",
+        "ATSH8110F1",
+        "ATST32",
+        "ATSW00",
+        "ATIB10",
+        "ATFI",
+        "1081",
+        "3E",
+        "21B0",
+        "21B1",
+        "ATDP",
+        "ATDPN"
+      ],
+      "kwp_candidate_values": 8,
+      "clear_tx": 0
+    },
+    "dashboard": {
+      "all_eight_visible_at_411dp": true,
+      "details_hidden_until_tap": true,
+      "missing_and_stale_values_not_zero": "DashboardValuesTest; real zero remains visible"
+    },
+    "background_and_header": {
+      "data_source": "synthetic",
+      "details_by_tap": true,
+      "home_cycles_before": 1,
+      "home_cycles_after": 17,
+      "background_continues_without_notification_permission": true,
+      "header_available_on_dtc": true,
+      "header_black_rgb_zero": true,
+      "black_prevents_autolock": true,
+      "back_returns_to_same_tab": true
+    },
+    "manual_off": {
+      "manual_background_off_survives_configuration_and_home": true,
+      "polling_pauses_without_service": true,
+      "file_size_after_inflight": 8492981,
+      "file_size_after_wait": 8492981,
+      "header_present_at_360dp": true,
+      "large_font_adapts_to_one_column": true
+    },
+    "standard": {
+      "data_source": "synthetic",
+      "can_scenario_uses_standard_profile": true,
+      "bitmap_read": true,
+      "no_kwp_auto_probe_for_can_scenario": true,
+      "no_clear_tx": true
+    },
+    "historical_replay": {
+      "data_source": "recording",
+      "historical_values_visible_after_replay": true,
+      "no_background_service_for_historical_replay": true,
+      "replay_completed": true,
+      "rpm_visible_after_disconnect": 768
+    },
+    "cleanup": {
+      "owned_avd": "Rexton_API36",
+      "settings_restored": true,
+      "stopped": true,
+      "only_owned_emulator_stopped": true,
+      "adb_server_left_running": true
+    },
+    "screenshots": [
+      "ui-0.7.1/compact-default-dashboard.png",
+      "ui-0.7.1/metric-details.png",
+      "ui-0.7.1/header-oled-black.png",
+      "ui-0.7.1/small-screen-large-font.png",
+      "ui-0.7.1/standard-can-dashboard.png",
+      "ui-0.7.1/historical-replay-dashboard.png"
+    ]
+  },
+  "limitations": [
+    "Physical phone / Vgate BLE and SPP / vehicle acceptance not performed for 0.7.1.",
+    "Default K-line uses the existing tested read-only B0/B1 startup; no new ECU commands or background DTC clear.",
+    "Periodic polling starts with the dashboard button; the default background service does not invent a new poll.",
+    "The background default is applied to new connections; manual disable is retained for the current connection.",
+    "On small screens or larger fonts the grid scrolls or uses one column.",
+    "Exact ECU identity and physical calibration of the eight formulas remain unconfirmed.",
+    "No new private vehicle recordings, reports or Bluetooth identifiers are published."
+  ]
+}

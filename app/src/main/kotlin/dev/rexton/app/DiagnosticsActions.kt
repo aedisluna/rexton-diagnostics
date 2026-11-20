@@ -23,6 +23,7 @@ interface DiagnosticsActions {
     fun stopInventory()
     fun onAppForeground()
     fun onAppBackground()
+    fun acknowledgeBackgroundPermissions(connectionId: Long)
     fun setBackgroundRecording(enabled: Boolean)
     fun legacyProbe()
     fun setKwpPollingMode(mode: KwpPollingMode)

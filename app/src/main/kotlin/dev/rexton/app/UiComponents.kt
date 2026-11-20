@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 
@@ -82,8 +83,8 @@ private val DayColors=lightColorScheme(
 }
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun ValueAndUnit(value: Double?, unit: String) {
-    FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(0.dp),itemVerticalAlignment=Alignment.Bottom) {
-        Text(displayValue(value),style=MaterialTheme.typography.displaySmall,fontFamily=FontFamily.Monospace,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Medium)
-        Text(unit,Modifier.padding(bottom=4.dp),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+    FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(0.dp),itemVerticalAlignment=Alignment.Bottom) {
+        Text(displayValue(value),style=MaterialTheme.typography.headlineMedium.copy(fontSize=28.sp),fontFamily=FontFamily.Monospace,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Medium)
+        Text(unit,Modifier.padding(bottom=4.dp),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
