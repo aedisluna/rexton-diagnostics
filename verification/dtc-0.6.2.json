@@ -1,0 +1,108 @@
+{
+  "date": "2026-11-20",
+  "source_tag": "v0.6.2",
+  "source_base": "bc855523fd2fd31032c8f89aef569a32c8cb17a4",
+  "app_version": "0.6.2",
+  "version_code": 9,
+  "artifact": {
+    "name": "RextonDiagnostics-0.6.2-debug.apk",
+    "bytes": 11252132,
+    "sha256": "56b26b375b3f6841973a3295328eab2534c1f64f7f19c1d1cc6e44e123e7debd",
+    "variant": "ordinary debug, no R8/minify",
+    "signature_certificate_sha256": "01ff38c688fe38f3ce2ace36c12080f8a39f03279f25f37b5a64867807a8ec8c",
+    "apksigner_verified": true,
+    "zipalign_16k_verified": true,
+    "zip_crc_verified": true
+  },
+  "change": {
+    "zero_rpm_requirement_removed": true,
+    "zero_speed_requirement_removed": true,
+    "engine_stopped_checkbox_removed": true,
+    "stationary_checkbox_removed": true,
+    "manual_confirmation": "one dialog with Clear / Cancel",
+    "save_before_send_retained": true,
+    "clear_never_retried": true,
+    "ecu_reply_verification_retained": true,
+    "post_clear_read_retained": true,
+    "no_background_or_replay_clear": true
+  },
+  "tests": {
+    "jvm": {
+      "core": {
+        "tests": 121,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "app": {
+        "tests": 20,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      }
+    },
+    "python_unittest": {
+      "tests": 14,
+      "failures": 0
+    },
+    "lint": [
+      {
+        "id": "UnusedAttribute",
+        "severity": "Warning"
+      },
+      {
+        "id": "NewerVersionAvailable",
+        "severity": "Warning"
+      },
+      {
+        "id": "NewerVersionAvailable",
+        "severity": "Warning"
+      },
+      {
+        "id": "DataExtractionRules",
+        "severity": "Warning"
+      }
+    ]
+  },
+  "native": {
+    "avd": "Rexton_API36",
+    "android_api": 36,
+    "functional_smoke": {
+      "app_version": "0.6.2",
+      "scenario": "LEGACY_KWP_MOVING",
+      "rpm_before_clear": 800,
+      "speed_before_clear": 40,
+      "no_checkboxes": true,
+      "clear_button_enabled_without_checkboxes": true,
+      "cancel_clear_tx_count": 0,
+      "confirmed_clear_tx_count": 1,
+      "status": "VERIFIED_EMPTY",
+      "pre_clear_codes": [
+        "P0102",
+        "P0133"
+      ],
+      "post_clear_codes": [],
+      "session_id": "2026-11-20T16-54-38.828119Z_127d362f",
+      "installed_apk_sha256": "56b26b375b3f6841973a3295328eab2534c1f64f7f19c1d1cc6e44e123e7debd"
+    },
+    "cleanup": {
+      "avd": "Rexton_API36",
+      "settings_restored": true,
+      "stopped_and_serial_absent": true,
+      "unrelated_devices_untouched": true
+    },
+    "evidence": [
+      "verification/ui-0.6.2/dtc-before.png",
+      "verification/ui-0.6.2/single-confirmation.png",
+      "verification/ui-0.6.2/clear-result.png",
+      "verification/ui-0.6.2/synthetic-clear.jsonl"
+    ]
+  },
+  "limitations": [
+    "No real vehicle, ECU or Bluetooth used in this check",
+    "Synthetic successful clear proves app behavior, not real ECU preconditions or exit from limp mode",
+    "Exact ECU identity and physical calibration remain unknown",
+    "Telemetry decoding remains incomplete",
+    "No tuning, adaptations, actuator tests or arbitrary commands added"
+  ]
+}

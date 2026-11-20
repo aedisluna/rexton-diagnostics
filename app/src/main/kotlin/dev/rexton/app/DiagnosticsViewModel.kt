@@ -398,22 +398,19 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
             store.append(event("dtc").put("code",dtc.code).put("category",dtc.category).put("ecu",dtc.ecu).put("dtc_status_byte",dtc.statusByte).put("command",KwpDtcCommand.READ.wire).put("command_id",read.reply.commandId).put("raw_layer","obd_frame").put("raw_hex",read.frames.joinToString("\n"){it.rawHex}).put("description",definition?.description ?: JSONObject.NULL).put("manual",definition?.manual ?: JSONObject.NULL).put("manual_page",definition?.page ?: JSONObject.NULL).put("source_url",definition?.sourceUrl ?: JSONObject.NULL),owner)
         }
     }
-    fun clearKwpDtc(stationaryConfirmed: Boolean, engineStoppedConfirmed: Boolean) {
-        if(!stationaryConfirmed || !engineStoppedConfirmed || !state.value.legacyProfile || state.value.dataSource=="recording" || state.value.kwpDtcRead?.valid!=true || state.value.dtcs.isEmpty())return
+    fun clearKwpDtc(confirmed: Boolean) {
+        if(!confirmed || !state.value.legacyProfile || state.value.dataSource=="recording" || state.value.kwpDtcRead?.valid!=true || state.value.dtcs.isEmpty())return
         perform("Подготовка стирания DTC двигателя…") {
             val owner=generation
             val connection=runLegacyProbe()
             if(!connection.complete || owner!=generation || !appInForeground)return@perform
             val bound=engine ?: return@perform
-            val values=state.value.kwpReadings
-            fun observed(id: String)=values.singleOrNull{it.metric.id==id && it.ecu=="10" && it.status=="CANDIDATE_VALUE"}?.value
-            val conditions=KwpClearConditions(stationaryConfirmed,engineStoppedConfirmed,observed("rpm"),observed("speed"))
             var sent=false
             val result=try {
-                KwpDtcService{query(it,owner,bound)}.clear(conditions,{owner==generation && appInForeground && !legacyStop.get() && state.value.connected && state.value.legacyProfile},{before->
+                KwpDtcService{query(it,owner,bound)}.clear(confirmed,{owner==generation && appInForeground && !legacyStop.get() && state.value.connected && state.value.legacyProfile},{before->
                     check(store.active!=null){"Не удалось сохранить список перед стиранием"}
                     acceptKwpDtc(before,owner)
-                    store.append(event("dtc_clear_start").put("command",KwpDtcCommand.CLEAR.wire).put("ecu","10").put("pre_clear_codes",JSONArray(before.codes.map{it.code})).put("detail","Пользователь подтвердил остановку и выключенный двигатель; свежие RPM=0 и скорость=0; повтор команды запрещён"),owner)
+                    store.append(event("dtc_clear_start").put("command",KwpDtcCommand.CLEAR.wire).put("ecu","10").put("pre_clear_codes",JSONArray(before.codes.map{it.code})).put("detail","Пользователь подтвердил стирание DTC; обороты и скорость не ограничивают отправку; повтор команды запрещён"),owner)
                     sent=true
                 })
             } catch(e:CancellationException) {

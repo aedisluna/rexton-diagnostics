@@ -18,11 +18,6 @@ enum class KwpClearStatus { NOT_ALLOWED, PRE_READ_FAILED, NO_CODES, REJECTED, OU
     VERIFIED_EMPTY, ACKNOWLEDGED_CODES_PRESENT, READBACK_UNCONFIRMED }
 data class KwpClearResult(val status: KwpClearStatus, val before: KwpDtcRead? = null,
     val acknowledgement: ElmReply? = null, val after: KwpDtcRead? = null, val detail: String)
-data class KwpClearConditions(val stationaryConfirmed: Boolean, val engineStoppedConfirmed: Boolean,
-    val rpm: Double?, val speed: Double?) {
-    val allowed: Boolean get() = stationaryConfirmed && engineStoppedConfirmed && rpm == 0.0 && speed == 0.0
-}
-
 object KwpDtcParser {
     private fun verified(m: ObdMessage): Boolean = KwpResponses.fromTarget(m) && (m.rawHex.take(2).toInt(16) and 0xC0)==0x80
     fun pendingOnly(body: String, service: Int): Boolean {
@@ -72,9 +67,9 @@ object KwpDtcParser {
 
 class KwpDtcService(private val query: suspend (ElmRequest)->ElmReply) {
     suspend fun read(): KwpDtcRead = KwpDtcParser.read(query(KwpDtcCommand.READ))
-    suspend fun clear(conditions: KwpClearConditions, stillCurrent: ()->Boolean,
+    suspend fun clear(confirmed: Boolean, stillCurrent: ()->Boolean,
         saveBefore: (KwpDtcRead)->Unit): KwpClearResult {
-        if(!conditions.allowed || !stillCurrent())return KwpClearResult(KwpClearStatus.NOT_ALLOWED,detail="Нужны подтверждения остановки, свежие RPM=0 и скорость=0")
+        if(!confirmed || !stillCurrent())return KwpClearResult(KwpClearStatus.NOT_ALLOWED,detail="Нет подтверждения стирания или сеанс уже недействителен")
         val before=read()
         if(!before.valid)return KwpClearResult(KwpClearStatus.PRE_READ_FAILED,before,detail="Сначала нужен подтверждённый список DTC")
         if(before.codes.isEmpty())return KwpClearResult(KwpClearStatus.NO_CODES,before,detail="В полученном списке нет кодов; команда очистки не отправлена")

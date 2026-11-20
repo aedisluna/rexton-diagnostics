@@ -5,7 +5,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -56,12 +55,6 @@ private val DayColors=lightColorScheme(
         RadioButton(selected=selected,onClick=null,enabled=enabled)
         Spacer(Modifier.width(12.dp))
         Text(label,Modifier.weight(1f).padding(vertical=8.dp),style=MaterialTheme.typography.bodyLarge,color=if(enabled)MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha=.38f))
-    }
-}
-@Composable internal fun ConfirmationOption(label: String, checked: Boolean, onChange: (Boolean)->Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min=48.dp).toggleable(value=checked,role=Role.Checkbox,onValueChange=onChange).padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically) {
-        Checkbox(checked=checked,onCheckedChange=null)
-        Spacer(Modifier.width(12.dp));Text(label,Modifier.weight(1f).padding(vertical=8.dp),style=MaterialTheme.typography.bodyLarge)
     }
 }
 @Composable internal fun TechnicalDetails(id: String, title: String = "Технические данные", content: @Composable ()->Unit) {

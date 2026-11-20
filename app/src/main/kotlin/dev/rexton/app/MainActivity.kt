@@ -143,7 +143,7 @@ class MainActivity : ComponentActivity() {
         OutlinedButton(onClick={m.replay("standard")},enabled=canConnect){Text("Запись Rexton: отказ OBD")}
         OutlinedButton(onClick={m.replay("kwp_poll")},enabled=canConnect){Text("Запись Rexton: периодический опрос")}
         Column(Modifier.selectableGroup()) {
-            ElmSimulator.Scenario.entries.forEach { item -> ChoiceOption(label=when(item){ElmSimulator.Scenario.LEGACY_KWP_STOPPED->"K-line: двигатель выключен, чтение и очистка DTC";ElmSimulator.Scenario.LEGACY_KWP->"K-line: стандартный OBD недоступен, фирменные блоки отвечают";ElmSimulator.Scenario.VGATE_UNREACHABLE->"Как в ZIP: ELM отвечает, связи с ECU нет";ElmSimulator.Scenario.INVENTORY->"Инвентаризация: расширенные карты, raw PID и ошибки";ElmSimulator.Scenario.NORMAL->"CAN: два ECU и пример DTC";ElmSimulator.Scenario.KLINE->"K-line / KWP";ElmSimulator.Scenario.NO_DATA->"NO DATA";ElmSimulator.Scenario.TIMEOUT->"Таймаут без prompt";ElmSimulator.Scenario.STOPPED_ONCE->"STOPPED и повтор"},selected=scenario==item,enabled=canConnect,onClick={scenario=item}) }
+            ElmSimulator.Scenario.entries.forEach { item -> ChoiceOption(label=when(item){ElmSimulator.Scenario.LEGACY_KWP_MOVING->"K-line: ненулевые обороты и скорость, очистка DTC";ElmSimulator.Scenario.LEGACY_KWP_STOPPED->"K-line: двигатель выключен, чтение и очистка DTC";ElmSimulator.Scenario.LEGACY_KWP->"K-line: стандартный OBD недоступен, фирменные блоки отвечают";ElmSimulator.Scenario.VGATE_UNREACHABLE->"Как в ZIP: ELM отвечает, связи с ECU нет";ElmSimulator.Scenario.INVENTORY->"Инвентаризация: расширенные карты, raw PID и ошибки";ElmSimulator.Scenario.NORMAL->"CAN: два ECU и пример DTC";ElmSimulator.Scenario.KLINE->"K-line / KWP";ElmSimulator.Scenario.NO_DATA->"NO DATA";ElmSimulator.Scenario.TIMEOUT->"Таймаут без prompt";ElmSimulator.Scenario.STOPPED_ONCE->"STOPPED и повтор"},selected=scenario==item,enabled=canConnect,onClick={scenario=item}) }
         }
         Button(onClick={m.simulate(scenario)},enabled=canConnect){Text("Запустить симулятор")}
         Spacer(Modifier.height(32.dp))
@@ -214,28 +214,24 @@ private fun kwpValueStatus(status:String):String = when(status) {
 }
 @Composable private fun DtcScreen(s:DiagnosticState,m:DiagnosticsViewModel,onConnection:()->Unit){
     var confirmClear by remember(s.connected,s.transport,s.recording,s.kwpDtcRead?.reply?.commandId){mutableStateOf(false)}
-    var stationary by remember{mutableStateOf(false)}
-    var stopped by remember{mutableStateOf(false)}
     if(confirmClear && s.connected && s.legacyProfile && !s.busy && s.kwpDtcRead?.valid==true) {
         AlertDialog(onDismissRequest={confirmClear=false},title={Text("Стереть DTC двигателя?")},text={
             Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text("Будут удалены диагностические данные двигателя. Список до операции и результат проверки сохранятся в сессии. Стоп-кадры не сохраняются. Причину неисправности стирание не устраняет.")
-                ConfirmationOption("Автомобиль неподвижен",stationary){stationary=it}
-                ConfirmationOption("Зажигание включено, двигатель выключен",stopped){stopped=it}
-                Text("Перед отправкой проверим связь, DTC, свежие обороты и скорость. Повторная отправка команды запрещена.",style=MaterialTheme.typography.bodySmall)
+                Text("Перед отправкой сохраним список DTC. Команда отправляется один раз; результат проверим повторным чтением. ECU может отклонить запрос.",style=MaterialTheme.typography.bodySmall)
             }
-        },confirmButton={TextButton(enabled=stationary&&stopped,colors=ButtonDefaults.textButtonColors(contentColor=MaterialTheme.colorScheme.error),onClick={confirmClear=false;m.clearKwpDtc(stationary,stopped)}){Text("Стереть")}},dismissButton={TextButton(onClick={confirmClear=false}){Text("Отмена")}})
+        },confirmButton={TextButton(colors=ButtonDefaults.textButtonColors(contentColor=MaterialTheme.colorScheme.error),onClick={confirmClear=false;m.clearKwpDtc(confirmed=true)}){Text("Стереть")}},dismissButton={TextButton(onClick={confirmClear=false}){Text("Отмена")}})
     }
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         item {
             Heading("Коды неисправностей",if(s.legacyProfile)"Список ошибок ECU двигателя по K-line."else"Стандартные режимы чтения 03 / 07 / 0A.")
             ActionGroup {
                 Button(onClick={m.scanDtc()},enabled=s.connected&&!s.busy&&s.dataSource!="recording"){Text("Прочитать DTC")}
-                if(s.legacyProfile)OutlinedButton(onClick={stationary=false;stopped=false;confirmClear=true},colors=ButtonDefaults.outlinedButtonColors(contentColor=MaterialTheme.colorScheme.error),enabled=s.connected&&!s.busy&&s.dataSource!="recording"&&s.kwpDtcRead?.valid==true&&s.dtcs.isNotEmpty()){Text("Стереть DTC двигателя…")}
+                if(s.legacyProfile)OutlinedButton(onClick={confirmClear=true},colors=ButtonDefaults.outlinedButtonColors(contentColor=MaterialTheme.colorScheme.error),enabled=s.connected&&!s.busy&&s.dataSource!="recording"&&s.kwpDtcRead?.valid==true&&s.dtcs.isNotEmpty()){Text("Стереть DTC двигателя…")}
             }
             if(!s.connected)TextButton(onClick=onConnection){Text("Открыть соединение")}
             else if(!s.legacyProfile)TextButton(onClick={m.legacyProbe()},enabled=!s.busy&&s.dataSource!="recording"){Text("Проверить K-line двигателя")}
-            if(s.legacyProfile)Hint("Стирание — только отдельно, при включённом зажигании, выключенном двигателе и неподвижном автомобиле.")
+            if(s.legacyProfile)Hint("Стирание — по отдельному подтверждению. Обороты и скорость не блокируют отправку; результат зависит от ответа ECU.")
             s.dtcClearStatus?.let{Text(it,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.tertiary)}
         }
         items(s.dtcStatus.entries.toList(),key={it.key}){(category,status)->

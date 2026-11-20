@@ -19,7 +19,6 @@ class KwpDtcTest {
     private val empty get()=frame(0x58,0)
     private val ack get()=frame(0x54,0xFF,0)
     private val pending get()=frame(0x7F,0x14,0x78)
-    private val conditions=KwpClearConditions(true,true,0.0,0.0)
     @Test fun readsCountedTriplesWithoutInventingStatusMeaning() {
         val r=KwpDtcParser.read(reply(KwpDtcCommand.READ,codes))
         assertTrue(r.detail,r.valid);assertEquals(listOf("P0102","P0133"),r.codes.map{it.code})
@@ -43,44 +42,47 @@ class KwpDtcTest {
         val r=KwpDtcParser.read(reply(KwpDtcCommand.READ,raw));assertTrue(r.detail,r.valid);assertEquals(21,r.codes.size)
     }
     @Test fun standardAllowlistStillCannotSendClear(){assertFalse(Command.entries.any{it.wire in listOf("04","14FF00")});assertFalse(KwpDtcCommand.CLEAR.retryable)}
-    @Test fun blocksMissingConsentRpmSpeedOrStationary()=runTest {
-        for(c in listOf(KwpClearConditions(false,true,0.0,0.0),KwpClearConditions(true,false,0.0,0.0),KwpClearConditions(true,true,null,0.0),KwpClearConditions(true,true,0.0,null),KwpClearConditions(true,true,800.0,0.0),KwpClearConditions(true,true,0.0,1.0))) {
-            val s=KwpDtcService{error("must not query")};assertEquals(KwpClearStatus.NOT_ALLOWED,s.clear(c,{true},{error("must not save")}).status)
-        }
+    @Test fun missingConfirmationPreventsAllQueries()=runTest {
+        val service=KwpDtcService{error("must not query")}
+        assertEquals(KwpClearStatus.NOT_ALLOWED,service.clear(false,{true},{error("must not save")}).status)
+    }
+    @Test fun expiredConnectionPreventsAllQueries()=runTest {
+        val service=KwpDtcService{error("must not query")}
+        assertEquals(KwpClearStatus.NOT_ALLOWED,service.clear(true,{false},{error("must not save")}).status)
     }
     @Test fun failedPreReadAndEmptyListNeverClear()=runTest {
         for(body in listOf(frame(0x7F,0x18,0x12),empty)) {
             val sent=mutableListOf<ElmRequest>();val s=KwpDtcService{sent+=it;reply(it,body)}
-            val r=s.clear(conditions,{true},{error("no snapshot expected")});assertTrue(r.status in listOf(KwpClearStatus.PRE_READ_FAILED,KwpClearStatus.NO_CODES));assertEquals(listOf(KwpDtcCommand.READ),sent)
+            val r=s.clear(true,{true},{error("no snapshot expected")});assertTrue(r.status in listOf(KwpClearStatus.PRE_READ_FAILED,KwpClearStatus.NO_CODES));assertEquals(listOf(KwpDtcCommand.READ),sent)
         }
     }
     @Test fun savesBeforeSingleClearAndVerifiesReadback()=runTest {
         val sent=mutableListOf<ElmRequest>();var saved=false;var reads=0
         val s=KwpDtcService{sent+=it;when(it){KwpDtcCommand.READ->reply(it,if(reads++==0)codes else empty);KwpDtcCommand.CLEAR->{assertTrue(saved);reply(it,pending+"\n"+ack)};else->error("unexpected")}}
-        val r=s.clear(conditions,{true},{assertEquals(2,it.codes.size);saved=true})
+        val r=s.clear(true,{true},{assertEquals(2,it.codes.size);saved=true})
         assertEquals(KwpClearStatus.VERIFIED_EMPTY,r.status);assertEquals(listOf(KwpDtcCommand.READ,KwpDtcCommand.CLEAR,KwpDtcCommand.READ),sent)
     }
     @Test fun snapshotWriteFailurePreventsClear()=runTest {
         val sent=mutableListOf<ElmRequest>();val s=KwpDtcService{sent+=it;reply(it,codes)}
-        try{s.clear(conditions,{true},{throw IOException("disk full")});fail("must propagate")}catch(_:IOException){}
+        try{s.clear(true,{true},{throw IOException("disk full")});fail("must propagate")}catch(_:IOException){}
         assertEquals(listOf(KwpDtcCommand.READ),sent)
     }
     @Test fun changedConnectionAfterSnapshotPreventsClear()=runTest {
         val sent=mutableListOf<ElmRequest>();var current=true;val s=KwpDtcService{sent+=it;reply(it,codes)}
-        assertEquals(KwpClearStatus.NOT_ALLOWED,s.clear(conditions,{current},{current=false}).status);assertEquals(listOf(KwpDtcCommand.READ),sent)
+        assertEquals(KwpClearStatus.NOT_ALLOWED,s.clear(true,{current},{current=false}).status);assertEquals(listOf(KwpDtcCommand.READ),sent)
     }
     @Test fun acknowledgementDoesNotEraseRemainingCodesInUiModel()=runTest {
         val s=KwpDtcService{reply(it,if(it==KwpDtcCommand.CLEAR)ack else codes)}
-        val r=s.clear(conditions,{true},{})
+        val r=s.clear(true,{true},{})
         assertEquals(KwpClearStatus.ACKNOWLEDGED_CODES_PRESENT,r.status);assertEquals(2,r.after!!.codes.size)
     }
     @Test fun lostClearReplyIsUnknownAndNeverRepeated()=runTest {
         val sent=mutableListOf<ElmRequest>();val s=KwpDtcService{sent+=it;if(it==KwpDtcCommand.CLEAR)throw IOException("timeout");reply(it,codes)}
-        assertEquals(KwpClearStatus.OUTCOME_UNKNOWN,s.clear(conditions,{true},{}).status);assertEquals(listOf(KwpDtcCommand.READ,KwpDtcCommand.CLEAR),sent)
+        assertEquals(KwpClearStatus.OUTCOME_UNKNOWN,s.clear(true,{true},{}).status);assertEquals(listOf(KwpDtcCommand.READ,KwpDtcCommand.CLEAR),sent)
     }
     @Test fun readbackFailureIsNotReportedAsEmpty()=runTest {
         var reads=0;val s=KwpDtcService{if(it==KwpDtcCommand.READ && reads++>0)throw IOException("lost");reply(it,if(it==KwpDtcCommand.CLEAR)ack else codes)}
-        assertEquals(KwpClearStatus.READBACK_UNCONFIRMED,s.clear(conditions,{true},{}).status)
+        assertEquals(KwpClearStatus.READBACK_UNCONFIRMED,s.clear(true,{true},{}).status)
     }
     @Test fun clearStoppedIsNotRetriedByEngine()=runTest {
         val ch=Channel<ByteArray>(Channel.UNLIMITED);var writes=0
@@ -110,7 +112,29 @@ class KwpDtcTest {
     @Test fun stoppedEngineSimulatorExercisesFullWorkflow()=runTest {
         val e=ElmEngine(ElmSimulator(backgroundScope,ElmSimulator.Scenario.LEGACY_KWP_STOPPED),backgroundScope)
         assertTrue(LegacyKwpProbe(query={e.execute(it)}).run().complete)
-        val result=KwpDtcService{e.execute(it)}.clear(conditions,{true},{assertEquals(2,it.codes.size)})
+        val result=KwpDtcService{e.execute(it)}.clear(true,{true},{assertEquals(2,it.codes.size)})
         assertEquals(KwpClearStatus.VERIFIED_EMPTY,result.status);e.close()
     }
+    @Test fun movingSimulatorClearsWithNonzeroRpmAndSpeedAndOnlyOneTransmission()=runTest {
+        val wire=mutableListOf<WireEvent>()
+        val engine=ElmEngine(ElmSimulator(backgroundScope,ElmSimulator.Scenario.LEGACY_KWP_MOVING),backgroundScope,record={wire+=it})
+        val probe=LegacyKwpProbe(query={engine.execute(it)}).run()
+        assertTrue(probe.complete)
+        val readings=probe.blocks.flatMap{LegacyKwpDecoder.decode(it.reply,"t")}
+        assertTrue(readings.single{it.metric.id=="rpm"}.value!!>0)
+        assertEquals(40.0,readings.single{it.metric.id=="speed"}.value!!,0.0)
+        val result=KwpDtcService{engine.execute(it)}.clear(true,{true},{assertEquals(2,it.codes.size)})
+        assertEquals(KwpClearStatus.VERIFIED_EMPTY,result.status)
+        assertEquals(1,wire.count{it.direction=="TX" && it.bytes.toString(Charsets.US_ASCII).trim()=="14FF00"})
+        engine.close()
+    }
+    @Test fun runningSimulatorCanRejectClearWithoutTheAppHidingItsReply()=runTest {
+        val engine=ElmEngine(ElmSimulator(backgroundScope,ElmSimulator.Scenario.LEGACY_KWP),backgroundScope)
+        assertTrue(LegacyKwpProbe(query={engine.execute(it)}).run().complete)
+        val result=KwpDtcService{engine.execute(it)}.clear(true,{true},{})
+        assertEquals(KwpClearStatus.REJECTED,result.status)
+        assertEquals(2,result.before!!.codes.size)
+        engine.close()
+    }
+
 }
