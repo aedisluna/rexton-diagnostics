@@ -37,17 +37,25 @@ class SessionStore(private val directory: File) {
     fun list(): List<SavedSession> = synchronized(lock) {
         directory.listFiles().orEmpty().filter { it.extension == "jsonl" }.sortedByDescending { it.name }.map { SavedSession(it.nameWithoutExtension, it.length()) }
     }
-    fun export(id: String, json: Boolean, output: OutputStream) {
-        require(id.matches(Regex("[A-Za-z0-9_.-]+")))
-        val file = File(directory, "$id.jsonl")
-        val snapshotLength = synchronized(lock) { file.length() }
+    private data class ExportSnapshot(val id: String,val file: File,val bytes: Long)
+    private fun snapshots(ids: List<String>): List<ExportSnapshot> = synchronized(lock) {
+        require(ids.isNotEmpty()) { "Не выбраны сессии" }
+        ids.distinct().map { id ->
+            require(id.matches(Regex("[A-Za-z0-9_.-]+"))) { "Некорректный идентификатор сессии" }
+            val file=File(directory,"$id.jsonl")
+            if(!file.isFile)throw java.io.FileNotFoundException("Сессия недоступна: $id")
+            ExportSnapshot(id,file,file.length())
+        }
+    }
+    fun export(id: String, json: Boolean, output: OutputStream) = export(snapshots(listOf(id)).single(),json,output)
+    private fun export(source: ExportSnapshot,json: Boolean,output: OutputStream) {
         val columns = listOf("timestamp","monotonic_nanos","session_id","type","data_source","command_id","command","direction","status","raw_layer","raw_hex","obd_payload_hex","frames","raw_text","pid","advertised","value","unit","protocol","profile","ecu","category","code","description","manual","manual_page","source_url","attempted_pids","advertised_pids","support_discovery_complete","sample_rows","detail","metric_id","decoder_id","validation","raw_value","byte_offset","byte_offset_origin","formula","source_refs","elm_command","cycle_ms","cycle_hz","cycle_delay_ms","polling_mode","single_response_hint","command_ids","app_version","app_version_code","dtc_status_byte","pre_clear_codes","post_clear_codes","count")
         output.bufferedWriter(Charsets.UTF_8).use { writer ->
             if (json) writer.write("{\"schema_version\":1,\"events\":[\n")
             else { writer.write("\uFEFF"); writer.write(columns.joinToString(",")); writer.newLine() }
             var first = true
-            val snapshot = object : java.io.FilterInputStream(file.inputStream()) {
-                private var remaining = snapshotLength
+            val snapshot = object : java.io.FilterInputStream(source.file.inputStream()) {
+                private var remaining = source.bytes
                 override fun read(): Int { if(remaining<=0)return -1;val value=super.read();if(value>=0)remaining--;return value }
                 override fun read(bytes: ByteArray, off: Int, len: Int): Int { if(remaining<=0)return -1;val n=super.read(bytes,off,minOf(len.toLong(),remaining).toInt());if(n>0)remaining-=n;return n }
             }
@@ -59,20 +67,24 @@ class SessionStore(private val directory: File) {
             if (json) writer.write("\n]}\n")
         }
     }
-    fun exportZip(id: String, json: Boolean, output: OutputStream) {
-        require(id.matches(Regex("[A-Za-z0-9_.-]+")))
+    fun exportZip(id: String,json: Boolean,output: OutputStream) = exportZip(listOf(id),json,output)
+    fun exportZip(ids: List<String>,json: Boolean,output: OutputStream) {
+        // Validate every input and fix all lengths before writing the first entry.
+        val sources=snapshots(ids)
         ZipOutputStream(output.buffered(64*1024)).use { zip ->
             zip.setLevel(6)
-            zip.putNextEntry(ZipEntry("rexton-$id.${if(json)"json"else"csv"}"))
-            // The formatter owns its writer; closing it must not close the ZIP before its directory is written.
+            // The formatter closes its writer, but the archive must stay open between entries.
             val entry=object:OutputStream() {
                 override fun write(b: Int)=zip.write(b)
                 override fun write(b: ByteArray,off: Int,len: Int)=zip.write(b,off,len)
                 override fun flush()=zip.flush()
                 override fun close()=flush()
             }
-            export(id,json,entry)
-            zip.closeEntry()
+            sources.forEach { source ->
+                zip.putNextEntry(ZipEntry("rexton-${source.id}.${if(json)"json"else"csv"}"))
+                export(source,json,entry)
+                zip.closeEntry()
+            }
         }
     }
     companion object {

@@ -1,6 +1,9 @@
 import json
 import unittest
-from build_vehicle_replays import convert, events_from
+import tempfile
+import zipfile
+from pathlib import Path
+from build_vehicle_replays import convert, events_from, documents
 
 
 class ConverterTest(unittest.TestCase):
@@ -47,6 +50,19 @@ class ConverterTest(unittest.TestCase):
             mutate(events)
             with self.assertRaises(ValueError):
                 convert(self.data(events))
+
+    def test_multi_session_zip_reads_every_session_separately(self):
+        first, second = self.capture(), self.capture()
+        first[0]["session_id"], second[0]["session_id"] = "one", "two"
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "sessions.zip"
+            with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+                archive.writestr("rexton-b.jsonl", "\n".join(json.dumps(e) for e in second))
+                archive.writestr("rexton-a.json", self.data(first))
+                archive.writestr("ignored.txt", "not a session")
+            captured = list(documents(path))
+        self.assertEqual(["one", "two"], [events_from(data)[0]["session_id"] for data in captured])
+        self.assertTrue(all(convert(data) is not None for data in captured))
 
     def test_jsonl_supported_and_truncated_jsonl_rejected(self):
         events = self.capture()

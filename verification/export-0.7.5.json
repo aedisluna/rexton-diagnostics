@@ -1,0 +1,106 @@
+{
+  "version": "0.7.5",
+  "source_tag": "v0.7.5",
+  "base_commit": "ad8ad75c56a820293354aabb2a805269d1c863f3",
+  "date": "2026-11-22",
+  "apk": {
+    "file": "RextonDiagnostics-0.7.5-debug.apk",
+    "size": 11604358,
+    "sha256": "32c375391697822b38df70a787f165359702bcf855d9b854404e50971110a3a5",
+    "version": "0.7.5",
+    "version_code": 15,
+    "signer_sha256": "01ff38c688fe38f3ce2ace36c12080f8a39f03279f25f37b5a64867807a8ec8c",
+    "ordinary_debug": true,
+    "zipalign": true,
+    "zip_crc": true,
+    "installed_apk_hash_matches": true
+  },
+  "build": {
+    "command": "./gradlew.bat :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --offline --no-daemon --console=plain --gradle-user-home H:/Projects/Map/.gradle-user-home",
+    "result": "SUCCESS",
+    "core": {
+      "tests": 135,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "app": {
+      "tests": 34,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "python": {
+      "tests": 15,
+      "failures": 0
+    },
+    "lint": {
+      "errors": 0,
+      "warnings": [
+        "UnusedAttribute",
+        "NewerVersionAvailable",
+        "NewerVersionAvailable",
+        "DataExtractionRules"
+      ]
+    }
+  },
+  "new_tests": [
+    "Each JSON and CSV member equals the plain export of its own session",
+    "All lengths fixed before compressing the first file; appending to later active file does not block and remains outside snapshot",
+    "Empty, invalid and missing selections fail before any ZIP bytes; duplicate IDs exported once",
+    "Python documents() iterates every JSON/JSONL archive member without merging sessions"
+  ],
+  "native": {
+    "device": "Isolated Rexton_API36 / Android 16 API 36 x86_64 emulator",
+    "data_source": "synthetic",
+    "select_all": true,
+    "clear_selection": true,
+    "selection_survives_tab_change": true,
+    "picker_cancel_keeps_selection": true,
+    "native_multi_json": true,
+    "entries_separate_and_in_selection_order": true,
+    "full_json_event_equality": true,
+    "json_event_counts": {
+      "zz-ui075-beta": 5,
+      "zz-ui075-alpha": 110002,
+      "2026-11-22T15-04-35.258098Z_5c40a072": 28308
+    },
+    "large_synthetic_input_bytes": 112309135,
+    "large_archive_bytes": 1437331,
+    "pending_selection_survives_saf_recreation": true,
+    "export_survives_activity_recreation": true,
+    "recording_continues_in_same_session": true,
+    "native_multi_csv": true,
+    "csv_rows_and_raw_fields_match_each_source": true,
+    "activity_destroy_events_observed": 2,
+    "single_zip_does_not_reuse_batch": true,
+    "single_plain_json_still_matches": true,
+    "selection_unchanged_by_individual_export": true,
+    "cleanup": {
+      "avd": "Rexton_API36",
+      "serial": "emulator-5560",
+      "settings_restored": true,
+      "own_fixture_copies_removed": true,
+      "owned_emulator_stopped": true,
+      "other_emulators_untouched": true
+    },
+    "screenshots": [
+      "verification/ui-0.7.5/session-checkboxes.png",
+      "verification/ui-0.7.5/export-progress.png"
+    ]
+  },
+  "privacy": {
+    "new_vehicle_logs_published": false,
+    "new_vehicle_analysis_published": false,
+    "native_fixtures_synthetic": true
+  },
+  "limits": [
+    "Source JSONL files on the phone remain uncompressed",
+    "Batch members retain separate session IDs and command IDs; no cross-session merging",
+    "Snapshot excludes events recorded after export starts",
+    "Keep the existing background service enabled for polling while SAF hides the app",
+    "Export survives Activity recreation, not Android process termination",
+    "Replay conversion retains its existing 32 MiB per member limit and safety checks; app export has no such limit",
+    "No connection, polling, DTC or decoding changes; physical phone/Vgate acceptance pending"
+  ]
+}

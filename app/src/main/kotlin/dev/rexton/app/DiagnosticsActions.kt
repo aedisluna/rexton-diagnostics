@@ -34,7 +34,7 @@ interface DiagnosticsActions {
     fun pausePolling()
     fun toggleRecording()
     fun refreshSessions()
-    fun export(id: String,json: Boolean,destination: android.net.Uri,compressed: Boolean = false)
+    fun export(ids: List<String>,json: Boolean,destination: android.net.Uri,compressed: Boolean = false)
     fun exportResult(error: String?)
     fun disconnect()
 }

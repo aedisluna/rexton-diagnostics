@@ -577,7 +577,8 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
         if(store.active==null)setBackgroundRecording(false)
     }
     override fun refreshSessions(){state.update { it.copy(sessions=store.list()) }}
-    override fun export(id: String,json: Boolean,destination: android.net.Uri,compressed: Boolean) {
+    override fun export(ids: List<String>,json: Boolean,destination: android.net.Uri,compressed: Boolean) {
+        val selected=ids.toList()
         synchronized(exportLock) {
             if(state.value.exporting)return
             state.update{it.copy(exporting=true,exportStatus=if(compressed)"Создание ZIP…"else"Сохранение экспорта…",exportError=null)}
@@ -588,7 +589,7 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
             var problem: String?=null
             try {
                 val output=application.contentResolver.openOutputStream(destination) ?: error("Не удалось открыть файл")
-                output.use{if(compressed)store.exportZip(id,json,it)else store.export(id,json,it)}
+                output.use{if(compressed)store.exportZip(selected,json,it)else store.export(selected.single(),json,it)}
                 saved=true
             } catch(e:Exception){problem=e.message ?: e.javaClass.simpleName}
             finally {

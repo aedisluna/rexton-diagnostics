@@ -19,11 +19,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
@@ -45,20 +47,21 @@ class MainActivity : ComponentActivity() {
     override fun onStart() { super.onStart();model.onAppForeground() }
     override fun onStop() { if(!isChangingConfigurations) model.onAppBackground(); super.onStop() }
 }
+private val sessionIdsSaver=listSaver<List<String>,String>(save={it},restore={it.toList()})
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun RextonApp(model: DiagnosticsViewModel) {
     val state by model.ui.collectAsStateWithLifecycle()
     val devices by model.discovery.devices.collectAsStateWithLifecycle()
     var page by rememberSaveable { mutableIntStateOf(0) }
-    var exportId by rememberSaveable { mutableStateOf<String?>(null) }
+    var exportIds by rememberSaveable(stateSaver=sessionIdsSaver) { mutableStateOf(emptyList<String>()) }
+    var selectedSessions by rememberSaveable(stateSaver=sessionIdsSaver) { mutableStateOf(emptyList<String>()) }
     var zipJson by rememberSaveable { mutableStateOf(true) }
     var blackScreen by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(state.connected,state.recording) { if(!state.connected || state.recording==null)blackScreen=false }
     val context=LocalContext.current
     val compactHeader=windowHeightDp()<480.dp || LocalDensity.current.fontScale>1.2f
     fun export(uri: android.net.Uri?, json: Boolean,compressed: Boolean = false) {
-        val id=exportId ?: return
-        if(uri!=null)model.export(id,json,uri,compressed)
+        if(uri!=null && exportIds.isNotEmpty())model.export(exportIds,json,uri,compressed)
     }
     val jsonExport=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")){ export(it,true) }
     val csvExport=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")){ export(it,false) }
@@ -105,10 +108,13 @@ class MainActivity : ComponentActivity() {
                     2 -> DtcScreen(state,model){page=0}
                     3 -> PidScreen(state,model){page=0}
                     4 -> LogScreen(state)
-                    5 -> SessionScreen(state,model,onBackground={if(state.backgroundRequested)model.setBackgroundRecording(false)else enableBackground()}) { id,json,compressed ->
-                        exportId=id
-                        if(compressed){zipJson=json;zipExport.launch("rexton-$id${if(json)""else"-csv"}.zip")}
-                        else if(json)jsonExport.launch("rexton-$id.json")else csvExport.launch("rexton-$id.csv")
+                    5 -> SessionScreen(state,model,selectedSessions,onSelectionChange={selectedSessions=it.toList()},onBackground={if(state.backgroundRequested)model.setBackgroundRecording(false)else enableBackground()}) { ids,json,compressed ->
+                        exportIds=ids.toList()
+                        if(compressed){
+                            zipJson=json
+                            val name=if(ids.size==1)"rexton-${ids.single()}"else"rexton-sessions-${java.time.Instant.now().toString().replace(':','-')}"
+                            zipExport.launch("$name${if(json)""else"-csv"}.zip")
+                        } else if(json)jsonExport.launch("rexton-${ids.single()}.json")else csvExport.launch("rexton-${ids.single()}.csv")
                     }
                 }
                 }
@@ -297,50 +303,71 @@ private fun sessionSize(bytes: Long): String=when {
     bytes>=1_000_000L->String.format(java.util.Locale.ROOT,"%.1f МБ",bytes/1_000_000.0)
     else->"${bytes/1000} КБ"
 }
-@Composable private fun SessionScreen(s:DiagnosticState,m:DiagnosticsViewModel,onBackground:()->Unit,onExport:(String,Boolean,Boolean)->Unit){
+@Composable private fun SessionScreen(s:DiagnosticState,m:DiagnosticsViewModel,selection:List<String>,onSelectionChange:(List<String>)->Unit,onBackground:()->Unit,onExport:(List<String>,Boolean,Boolean)->Unit){
     val recordingLocked=s.busy || s.inventoryRunning || s.legacyRunning || (s.legacyProfile&&s.polling)
     val exportAllowed=!s.exporting && !s.busy && !s.inventoryRunning && !s.legacyRunning
+    val selectedSet=selection.toSet()
+    val selected=s.sessions.filter{it.id in selectedSet}
+    val selectedIds=selected.map{it.id}
     Column(Modifier.fillMaxSize()) {
         if(s.exportStatus!=null)Column(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
             Text(s.exportStatus,style=MaterialTheme.typography.bodyMedium,color=if(s.exportError!=null)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
             if(s.exporting)LinearProgressIndicator(Modifier.fillMaxWidth())
             s.exportError?.let{Text(it,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.error)}
         }
+        if(s.sessions.isNotEmpty())Column(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=4.dp)) {
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Выбрано: ${selected.size}",style=MaterialTheme.typography.labelLarge)
+                    if(selected.isNotEmpty())Text("${sessionSize(selected.sumOf{it.bytes})} до сжатия",style=MaterialTheme.typography.bodySmall)
+                }
+                TextButton(onClick={onSelectionChange(s.sessions.map{it.id})},enabled=!s.exporting && selected.size<s.sessions.size){Text("Выбрать все")}
+                TextButton(onClick={onSelectionChange(emptyList())},enabled=!s.exporting && selected.isNotEmpty()){Text("Сбросить")}
+            }
+            if(selected.isNotEmpty())ActionGroup {
+                Button(onClick={onExport(selectedIds,true,true)},enabled=exportAllowed){Text("Общий ZIP · JSON")}
+                OutlinedButton(onClick={onExport(selectedIds,false,true)},enabled=exportAllowed){Text("Общий ZIP · CSV")}
+            }
+        }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        item {
-            Heading("Диагностические сессии","Запись начинается при подключении. Файлы хранятся на устройстве; экспорт — через системный выбор файла.")
-            Text(if(s.recording!=null)"Идёт запись"else"Запись остановлена",style=MaterialTheme.typography.titleSmall,color=if(s.recording!=null)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary)
-            ActionGroup {
-                OutlinedButton(onClick={m.toggleRecording()},enabled=(s.recording!=null||s.connected)&&!recordingLocked){Text(if(s.recording!=null)"Завершить запись"else"Начать запись")}
-                TextButton(onClick={m.refreshSessions()}){Text("Обновить")}
-            }
-            if(recordingLocked)Hint("Во время операции запись обязательна. Дождитесь ответа или поставьте опрос на паузу.")
-            if(!exportAllowed && !s.exporting)Hint("Экспорт станет доступен после завершения операции.")
-            Hint("ZIP сжимает полный журнал без потери данных. Размер в списке — до сжатия.")
-            if(s.sessions.isEmpty())Hint("Сохранённых сессий пока нет. Подключитесь к адаптеру или запустите симулятор.")
-            HorizontalDivider(Modifier.padding(top=16.dp,bottom=8.dp))
-            Text("Фон и экран",style=MaterialTheme.typography.titleMedium)
-            Text(when {s.backgroundActive->"Фоновая служба работает. Управление — в уведомлении.";s.backgroundRequested->"Запускается фоновая служба…";else->"Без фоновой службы опрос при сворачивании приостанавливается"},style=MaterialTheme.typography.bodyMedium)
-            ActionGroup {
-                OutlinedButton(onClick=onBackground,enabled=s.backgroundRequested || (s.connected&&s.recording!=null&&s.dataSource!="recording")){Text(if(s.backgroundRequested)"Выключить фон"else"Включить фоновую запись")}
-            }
-            s.backgroundError?.let{Text(it,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.error)}
-            Hint("Чёрный экран включается кнопкой в верхней шапке. Выход — двойное касание или «Назад». Кнопка питания работает как обычно.")
-
-        }
-        items(s.sessions,key={it.id}) {session->
-            OutlinedCard(Modifier.fillMaxWidth()) {Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                Text(session.id,style=MaterialTheme.typography.bodySmall,fontFamily=FontFamily.Monospace)
-                Text(sessionSize(session.bytes)+(if(s.recording==session.id)" · текущая запись"else""),style=MaterialTheme.typography.bodySmall)
+            item {
+                Heading("Диагностические сессии","Отметьте сессии для общего ZIP. Каждая запись останется отдельным файлом внутри архива.")
+                Text(if(s.recording!=null)"Идёт запись"else"Запись остановлена",style=MaterialTheme.typography.titleSmall,color=if(s.recording!=null)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary)
                 ActionGroup {
-                    Button(onClick={onExport(session.id,true,true)},enabled=exportAllowed){Text("ZIP · JSON")}
-                    OutlinedButton(onClick={onExport(session.id,false,true)},enabled=exportAllowed){Text("ZIP · CSV")}
+                    OutlinedButton(onClick={m.toggleRecording()},enabled=(s.recording!=null||s.connected)&&!recordingLocked){Text(if(s.recording!=null)"Завершить запись"else"Начать запись")}
+                    TextButton(onClick={m.refreshSessions()}){Text("Обновить")}
                 }
-                TechnicalDetails("export-${session.id}","Без сжатия") {
-                    ActionGroup { TextButton(onClick={onExport(session.id,true,false)},enabled=exportAllowed){Text("JSON")};TextButton(onClick={onExport(session.id,false,false)},enabled=exportAllowed){Text("CSV")} }
+                if(recordingLocked)Hint("Во время операции запись обязательна. Дождитесь ответа или поставьте опрос на паузу.")
+                if(!exportAllowed && !s.exporting)Hint("Экспорт станет доступен после завершения операции.")
+                Hint("ZIP сжимает полный журнал без потери данных. Размер в списке — до сжатия.")
+                if(s.sessions.isEmpty())Hint("Сохранённых сессий пока нет. Подключитесь к адаптеру или запустите симулятор.")
+                HorizontalDivider(Modifier.padding(top=16.dp,bottom=8.dp))
+                Text("Фон и экран",style=MaterialTheme.typography.titleMedium)
+                Text(when {s.backgroundActive->"Фоновая служба работает. Управление — в уведомлении.";s.backgroundRequested->"Запускается фоновая служба…";else->"Без фоновой службы опрос при сворачивании приостанавливается"},style=MaterialTheme.typography.bodyMedium)
+                ActionGroup {
+                    OutlinedButton(onClick=onBackground,enabled=s.backgroundRequested || (s.connected&&s.recording!=null&&s.dataSource!="recording")){Text(if(s.backgroundRequested)"Выключить фон"else"Включить фоновую запись")}
                 }
-            }}
-        }
+                s.backgroundError?.let{Text(it,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.error)}
+                Hint("Чёрный экран включается кнопкой в верхней шапке. Выход — двойное касание или «Назад». Кнопка питания работает как обычно.")
+            }
+            items(s.sessions,key={it.id}) {session->
+                OutlinedCard(Modifier.fillMaxWidth()) {Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        Checkbox(checked=session.id in selectedSet,enabled=!s.exporting,onCheckedChange={checked->onSelectionChange(if(checked)selectedIds+session.id else selectedIds-session.id)},modifier=Modifier.semantics{contentDescription="Выбрать сессию ${session.id}"})
+                        Column(Modifier.weight(1f)) {
+                            Text(session.id,style=MaterialTheme.typography.bodySmall,fontFamily=FontFamily.Monospace)
+                            Text(sessionSize(session.bytes)+(if(s.recording==session.id)" · текущая запись"else""),style=MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    ActionGroup {
+                        Button(onClick={onExport(listOf(session.id),true,true)},enabled=exportAllowed){Text("ZIP · JSON")}
+                        OutlinedButton(onClick={onExport(listOf(session.id),false,true)},enabled=exportAllowed){Text("ZIP · CSV")}
+                    }
+                    TechnicalDetails("export-${session.id}","Без сжатия") {
+                        ActionGroup { TextButton(onClick={onExport(listOf(session.id),true,false)},enabled=exportAllowed){Text("JSON")};TextButton(onClick={onExport(listOf(session.id),false,false)},enabled=exportAllowed){Text("CSV")} }
+                    }
+                }}
+            }
         }
     }
 }
