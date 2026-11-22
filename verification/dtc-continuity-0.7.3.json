@@ -1,0 +1,175 @@
+{
+  "version": "0.7.3",
+  "source_tag": "v0.7.3",
+  "base_commit": "3027282f586a3576fc8f822537316cf911b649b6",
+  "date": "2026-11-22",
+  "apk": {
+    "file": "RextonDiagnostics-0.7.3-debug.apk",
+    "size": 11565937,
+    "sha256": "f45e097cd4b35ab93068bb638530e62777a18f15cfc89ab139c01ddbaecda85c",
+    "version": "0.7.3",
+    "version_code": 13,
+    "signer_sha256": "01ff38c688fe38f3ce2ace36c12080f8a39f03279f25f37b5a64867807a8ec8c",
+    "ordinary_debug": true,
+    "zipalign": true,
+    "zip_crc": true,
+    "installed_apk_hash_matches": true
+  },
+  "build": {
+    "command": "./gradlew.bat :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --offline --no-daemon --console=plain --gradle-user-home H:/Projects/Map/.gradle-user-home",
+    "result": "SUCCESS",
+    "core": {
+      "tests": 135,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "app": {
+      "tests": 26,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "python": {
+      "tests": 14,
+      "failures": 0
+    },
+    "lint": {
+      "errors": 0,
+      "warnings": [
+        "UnusedAttribute",
+        "NewerVersionAvailable",
+        "NewerVersionAvailable",
+        "DataExtractionRules"
+      ]
+    }
+  },
+  "native": {
+    "device": "Isolated Rexton_API36 / Android 16 API 36 x86_64 emulator",
+    "data_source": "synthetic",
+    "before_fix_072": {
+      "label": "before-fix",
+      "data_source": "synthetic",
+      "session_files": 3,
+      "atfi_count": 3,
+      "clear_tx_count": 1,
+      "clear_status": "VERIFIED_EMPTY",
+      "cycles_after_read": 0,
+      "cycles_after_clear": 0,
+      "session_end_before_disconnect": 2,
+      "checks": {
+        "same_recording": false,
+        "no_extra_fast_init": false,
+        "resume_after_read": false,
+        "resume_after_clear": false,
+        "clear_once": true,
+        "recording_open": false
+      }
+    },
+    "initial_fix": {
+      "label": "after-fix",
+      "data_source": "synthetic",
+      "session_files": 1,
+      "atfi_count": 1,
+      "clear_tx_count": 1,
+      "clear_status": "VERIFIED_EMPTY",
+      "cycles_after_read": 30,
+      "cycles_after_clear": 14,
+      "session_end_before_disconnect": 0,
+      "checks": {
+        "same_recording": true,
+        "no_extra_fast_init": true,
+        "resume_after_read": true,
+        "resume_after_clear": true,
+        "clear_once": true,
+        "recording_open": true
+      }
+    },
+    "explicit_rejection": {
+      "label": "ecu-rejected",
+      "data_source": "synthetic",
+      "session_files": 1,
+      "atfi_count": 1,
+      "clear_tx_count": 1,
+      "clear_status": "REJECTED",
+      "cycles_after_read": 29,
+      "cycles_after_clear": 14,
+      "session_end_before_disconnect": 0,
+      "checks": {
+        "same_recording": true,
+        "no_extra_fast_init": true,
+        "resume_after_read": true,
+        "resume_after_clear": true,
+        "clear_once": true,
+        "recording_open": true
+      }
+    },
+    "rejection_and_manual_pause": {
+      "label": "release-check",
+      "data_source": "synthetic",
+      "session_files": 1,
+      "atfi_count": 1,
+      "clear_tx_count": 1,
+      "clear_status": "REJECTED",
+      "cycles_after_read": 29,
+      "cycles_after_clear": 12,
+      "session_end_before_disconnect": 0,
+      "manual_pause_checked": true,
+      "checks": {
+        "same_recording": true,
+        "no_extra_fast_init": true,
+        "resume_after_read": true,
+        "resume_after_clear": true,
+        "clear_once": true,
+        "recording_open": true,
+        "manual_pause_preserved": true,
+        "paused_read_same_file": true
+      }
+    },
+    "extended_candidate_note": "Rejection scenarios preceded the final write-error catch in resumption. The final APK repeated success and manual-pause paths; the core rejection test passed on final sources.",
+    "final_apk": {
+      "label": "final-apk",
+      "data_source": "synthetic",
+      "session_files": 1,
+      "atfi_count": 1,
+      "clear_tx_count": 1,
+      "clear_status": "VERIFIED_EMPTY",
+      "cycles_after_read": 28,
+      "cycles_after_clear": 14,
+      "session_end_before_disconnect": 0,
+      "manual_pause_checked": true,
+      "checks": {
+        "same_recording": true,
+        "no_extra_fast_init": true,
+        "resume_after_read": true,
+        "resume_after_clear": true,
+        "clear_once": true,
+        "recording_open": true,
+        "manual_pause_preserved": true,
+        "paused_read_same_file": true
+      }
+    },
+    "repro_command": "python tools/verify_dtc_flow.py --apk dist/RextonDiagnostics-0.7.3-debug.apk --label fixed --verify-pause",
+    "cleanup": {
+      "owned_avd": "Rexton_API36",
+      "stopped": true,
+      "settings_restored": true,
+      "only_owned_emulator_stopped": true,
+      "adb_server_left_running": true
+    },
+    "screenshots": [
+      "ui-0.7.3/before-fix-result.png",
+      "ui-0.7.3/after-fix-result.png",
+      "ui-0.7.3/ecu-rejected-result.png",
+      "ui-0.7.3/final-apk-result.png",
+      "ui-0.7.3/final-apk-paused-read.png"
+    ]
+  },
+  "limits": [
+    "Physical Vgate/phone/ECU acceptance not performed for 0.7.3.",
+    "DTC commands temporarily occupy the serial ELM link; measurement gaps retain real timestamps.",
+    "A missing prompt or unknown CLEAR result still closes the connection; no automatic retry of CLEAR or reconnect.",
+    "Fresh vehicle archive, its analysis, identifiers and DTC contents are not published; this verification uses synthetic data.",
+    "Exact ECU identity and physical calibration of eight telemetry formulas remain unconfirmed."
+  ]
+}
