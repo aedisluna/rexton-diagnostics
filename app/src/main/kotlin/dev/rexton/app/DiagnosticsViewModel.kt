@@ -19,6 +19,7 @@ data class DiagnosticState(
     val kwpDtcRead: KwpDtcRead? = null, val dtcClearStatus: String? = null,
     val dtcStatus: Map<String,String> = emptyMap(), val polling: Boolean = false, val recording: String? = null,
     val backgroundRequested: Boolean = false, val backgroundActive: Boolean = false, val backgroundError: String? = null, val appVisible: Boolean = false, val commandInFlight: Boolean = false,
+    val exporting: Boolean = false, val exportStatus: String? = null, val exportError: String? = null,
     val sessions: List<SavedSession> = emptyList(), val error: String? = null, val manualVariant: String = "UNKNOWN", val manualEcu: String? = null,
     val inventoryRunning: Boolean = false, val inventoryPhase: String = "", val inventoryCompleted: Int = 0,
     val inventoryTotal: Int = 0, val inventoryPid: Int? = null, val inventorySamples: List<InventorySample> = emptyList()

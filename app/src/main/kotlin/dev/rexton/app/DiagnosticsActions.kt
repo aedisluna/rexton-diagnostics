@@ -3,7 +3,6 @@ package dev.rexton.app
 import dev.rexton.core.*
 import dev.rexton.transport.*
 import kotlinx.coroutines.flow.StateFlow
-import java.io.OutputStream
 
 interface DiagnosticsActions {
     val ui: StateFlow<DiagnosticState>
@@ -35,7 +34,7 @@ interface DiagnosticsActions {
     fun pausePolling()
     fun toggleRecording()
     fun refreshSessions()
-    suspend fun export(id: String,json: Boolean,output: OutputStream)
+    fun export(id: String,json: Boolean,destination: android.net.Uri,compressed: Boolean = false)
     fun exportResult(error: String?)
     fun disconnect()
 }

@@ -2,6 +2,8 @@ package dev.rexton.app
 
 import java.io.File
 import java.io.OutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import java.time.Instant
 import java.util.UUID
 import org.json.JSONObject
@@ -55,6 +57,22 @@ class SessionStore(private val directory: File) {
                 else { writer.write(columns.joinToString(",") { key -> csv(event.opt(key)) }); writer.newLine() }
             } }
             if (json) writer.write("\n]}\n")
+        }
+    }
+    fun exportZip(id: String, json: Boolean, output: OutputStream) {
+        require(id.matches(Regex("[A-Za-z0-9_.-]+")))
+        ZipOutputStream(output.buffered(64*1024)).use { zip ->
+            zip.setLevel(6)
+            zip.putNextEntry(ZipEntry("rexton-$id.${if(json)"json"else"csv"}"))
+            // The formatter owns its writer; closing it must not close the ZIP before its directory is written.
+            val entry=object:OutputStream() {
+                override fun write(b: Int)=zip.write(b)
+                override fun write(b: ByteArray,off: Int,len: Int)=zip.write(b,off,len)
+                override fun flush()=zip.flush()
+                override fun close()=flush()
+            }
+            export(id,json,entry)
+            zip.closeEntry()
         }
     }
     companion object {

@@ -38,8 +38,6 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.rexton.core.*
 import dev.rexton.transport.*
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val model by lazy { ViewModelProvider(this)[DiagnosticsViewModel::class.java] }
@@ -53,20 +51,18 @@ class MainActivity : ComponentActivity() {
     val devices by model.discovery.devices.collectAsStateWithLifecycle()
     var page by rememberSaveable { mutableIntStateOf(0) }
     var exportId by rememberSaveable { mutableStateOf<String?>(null) }
+    var zipJson by rememberSaveable { mutableStateOf(true) }
     var blackScreen by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(state.connected,state.recording) { if(!state.connected || state.recording==null)blackScreen=false }
     val context=LocalContext.current
     val compactHeader=windowHeightDp()<480.dp || LocalDensity.current.fontScale>1.2f
-    val scope=rememberCoroutineScope()
-    fun export(uri: android.net.Uri?, json: Boolean) {
+    fun export(uri: android.net.Uri?, json: Boolean,compressed: Boolean = false) {
         val id=exportId ?: return
-        if(uri!=null) scope.launch(Dispatchers.IO) {
-            try { val stream=context.contentResolver.openOutputStream(uri) ?: error("Не удалось открыть файл"); model.export(id,json,stream); model.exportResult(null) }
-            catch(e:Exception){model.exportResult("Экспорт не сохранён: ${e.message}")}
-        }
+        if(uri!=null)model.export(id,json,uri,compressed)
     }
     val jsonExport=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")){ export(it,true) }
     val csvExport=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")){ export(it,false) }
+    val zipExport=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")){ export(it,zipJson,true) }
     val permissions=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted -> if(granted.values.all { it }) model.scan() else model.exportResult("Разрешения Bluetooth не предоставлены. Симулятор остаётся доступен") }
     val enableBluetooth=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()){model.refreshBonded()}
     var backgroundPermissionOwner by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -109,7 +105,11 @@ class MainActivity : ComponentActivity() {
                     2 -> DtcScreen(state,model){page=0}
                     3 -> PidScreen(state,model){page=0}
                     4 -> LogScreen(state)
-                    5 -> SessionScreen(state,model,onBackground={if(state.backgroundRequested)model.setBackgroundRecording(false)else enableBackground()}) { id,json -> exportId=id; if(json)jsonExport.launch("rexton-$id.json") else csvExport.launch("rexton-$id.csv") }
+                    5 -> SessionScreen(state,model,onBackground={if(state.backgroundRequested)model.setBackgroundRecording(false)else enableBackground()}) { id,json,compressed ->
+                        exportId=id
+                        if(compressed){zipJson=json;zipExport.launch("rexton-$id${if(json)""else"-csv"}.zip")}
+                        else if(json)jsonExport.launch("rexton-$id.json")else csvExport.launch("rexton-$id.csv")
+                    }
                 }
                 }
                 }
@@ -292,10 +292,21 @@ private fun inventoryStatusText(status:InventoryStatus):String=when(status){
         items(s.logs.asReversed()){Text(it,fontFamily=FontFamily.Monospace,fontSize=11.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)}
     }
 }
-@Composable private fun SessionScreen(s:DiagnosticState,m:DiagnosticsViewModel,onBackground:()->Unit,onExport:(String,Boolean)->Unit){
+private fun sessionSize(bytes: Long): String=when {
+    bytes>=1_000_000_000L->String.format(java.util.Locale.ROOT,"%.2f ГБ",bytes/1_000_000_000.0)
+    bytes>=1_000_000L->String.format(java.util.Locale.ROOT,"%.1f МБ",bytes/1_000_000.0)
+    else->"${bytes/1000} КБ"
+}
+@Composable private fun SessionScreen(s:DiagnosticState,m:DiagnosticsViewModel,onBackground:()->Unit,onExport:(String,Boolean,Boolean)->Unit){
     val recordingLocked=s.busy || s.inventoryRunning || s.legacyRunning || (s.legacyProfile&&s.polling)
-    val exportAllowed=!s.busy && !s.inventoryRunning && !s.legacyRunning
-    LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+    val exportAllowed=!s.exporting && !s.busy && !s.inventoryRunning && !s.legacyRunning
+    Column(Modifier.fillMaxSize()) {
+        if(s.exportStatus!=null)Column(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+            Text(s.exportStatus,style=MaterialTheme.typography.bodyMedium,color=if(s.exportError!=null)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+            if(s.exporting)LinearProgressIndicator(Modifier.fillMaxWidth())
+            s.exportError?.let{Text(it,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.error)}
+        }
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         item {
             Heading("Диагностические сессии","Запись начинается при подключении. Файлы хранятся на устройстве; экспорт — через системный выбор файла.")
             Text(if(s.recording!=null)"Идёт запись"else"Запись остановлена",style=MaterialTheme.typography.titleSmall,color=if(s.recording!=null)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary)
@@ -304,7 +315,8 @@ private fun inventoryStatusText(status:InventoryStatus):String=when(status){
                 TextButton(onClick={m.refreshSessions()}){Text("Обновить")}
             }
             if(recordingLocked)Hint("Во время операции запись обязательна. Дождитесь ответа или поставьте опрос на паузу.")
-            if(!exportAllowed)Hint("Экспорт станет доступен после завершения операции.")
+            if(!exportAllowed && !s.exporting)Hint("Экспорт станет доступен после завершения операции.")
+            Hint("ZIP сжимает полный журнал без потери данных. Размер в списке — до сжатия.")
             if(s.sessions.isEmpty())Hint("Сохранённых сессий пока нет. Подключитесь к адаптеру или запустите симулятор.")
             HorizontalDivider(Modifier.padding(top=16.dp,bottom=8.dp))
             Text("Фон и экран",style=MaterialTheme.typography.titleMedium)
@@ -319,9 +331,16 @@ private fun inventoryStatusText(status:InventoryStatus):String=when(status){
         items(s.sessions,key={it.id}) {session->
             OutlinedCard(Modifier.fillMaxWidth()) {Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 Text(session.id,style=MaterialTheme.typography.bodySmall,fontFamily=FontFamily.Monospace)
-                Text("${session.bytes/1024} КБ"+(if(s.recording==session.id)" · текущая запись"else""),style=MaterialTheme.typography.bodySmall)
-                ActionGroup { Button(onClick={onExport(session.id,true)},enabled=exportAllowed){Text("JSON")};OutlinedButton(onClick={onExport(session.id,false)},enabled=exportAllowed){Text("CSV")} }
+                Text(sessionSize(session.bytes)+(if(s.recording==session.id)" · текущая запись"else""),style=MaterialTheme.typography.bodySmall)
+                ActionGroup {
+                    Button(onClick={onExport(session.id,true,true)},enabled=exportAllowed){Text("ZIP · JSON")}
+                    OutlinedButton(onClick={onExport(session.id,false,true)},enabled=exportAllowed){Text("ZIP · CSV")}
+                }
+                TechnicalDetails("export-${session.id}","Без сжатия") {
+                    ActionGroup { TextButton(onClick={onExport(session.id,true,false)},enabled=exportAllowed){Text("JSON")};TextButton(onClick={onExport(session.id,false,false)},enabled=exportAllowed){Text("CSV")} }
+                }
             }}
+        }
         }
     }
 }

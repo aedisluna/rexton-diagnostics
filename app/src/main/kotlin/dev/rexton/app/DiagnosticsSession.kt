@@ -16,6 +16,7 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
     override val ui = state.asStateFlow()
     override val discovery = DeviceDiscovery(application, sessionScope, ::diagnostic)
     private val store = SessionStore(File(application.filesDir,"sessions"))
+    private val exportLock=Any()
     private var engine: ElmEngine? = null
     private var transport: ElmTransport? = null
     private var action: Job? = null
@@ -60,7 +61,10 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
         val oldLogs=state.value.logs
         val variant=state.value.manualVariant
         try { store.start(name,token,dataSource) } catch(e:Exception){fail(e);return null}
-        state.value=DiagnosticState(connectionId=token,appVisible=appInForeground,status="Подключение…",busy=true,transport=name,simulator=simulated,dataSource=dataSource,logs=oldLogs,manualVariant=variant,recording=store.active,sessions=store.list())
+        synchronized(exportLock) {
+            val previous=state.value
+            state.value=DiagnosticState(exporting=previous.exporting,exportStatus=previous.exportStatus,exportError=previous.exportError,connectionId=token,appVisible=appInForeground,status="Подключение…",busy=true,transport=name,simulator=simulated,dataSource=dataSource,logs=oldLogs,manualVariant=variant,recording=store.active,sessions=store.list())
+        }
         return token
     }
     private fun lost(token: Long, reason: String) {
@@ -573,7 +577,27 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
         if(store.active==null)setBackgroundRecording(false)
     }
     override fun refreshSessions(){state.update { it.copy(sessions=store.list()) }}
-    override suspend fun export(id: String,json: Boolean,output: java.io.OutputStream)=withContext(Dispatchers.IO){store.export(id,json,output)}
+    override fun export(id: String,json: Boolean,destination: android.net.Uri,compressed: Boolean) {
+        synchronized(exportLock) {
+            if(state.value.exporting)return
+            state.update{it.copy(exporting=true,exportStatus=if(compressed)"Создание ZIP…"else"Сохранение экспорта…",exportError=null)}
+        }
+        // Owned by the application, so Activity recreation does not cancel a large export.
+        sessionScope.launch(Dispatchers.IO) {
+            var saved=false
+            var problem: String?=null
+            try {
+                val output=application.contentResolver.openOutputStream(destination) ?: error("Не удалось открыть файл")
+                output.use{if(compressed)store.exportZip(id,json,it)else store.export(id,json,it)}
+                saved=true
+            } catch(e:Exception){problem=e.message ?: e.javaClass.simpleName}
+            finally {
+                synchronized(exportLock) {
+                    state.update{it.copy(exporting=false,exportStatus=if(saved)"Экспорт сохранён"else"Экспорт не сохранён",exportError=if(saved)null else problem ?: "Экспорт прерван")}
+                }
+            }
+        }
+    }
     override fun exportResult(error: String?){state.update { it.copy(error=error,status=error ?: "Экспорт сохранён") }}
     override fun disconnect() {
         setBackgroundRecording(false)
