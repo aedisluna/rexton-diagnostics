@@ -1,0 +1,74 @@
+package dev.rexton.app
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import dev.rexton.core.*
+import java.util.Locale
+import org.json.JSONObject
+
+@Composable internal fun TimelineControls(s:DiagnosticState,m:DiagnosticsViewModel) {
+    var editing by rememberSaveable{mutableStateOf(false)}
+    var note by rememberSaveable{mutableStateOf("")}
+    var loss by rememberSaveable{mutableStateOf(false)}
+    var history by rememberSaveable{mutableStateOf(false)}
+    var selected by rememberSaveable{mutableStateOf<String?>(null)}
+    ActionGroup {
+        OutlinedButton(onClick={editing=true},enabled=s.recording!=null && s.dataSource!="recording"){Text("Метка события")}
+        TextButton(onClick={history=true},enabled=s.markers.isNotEmpty()){Text("События (${s.markers.size})")}
+    }
+    if(editing)AlertDialog(onDismissRequest={editing=false},title={Text("Метка события")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Text("Сохраним время и последние показания с их временем чтения. Команды в ECU не отправляются.")
+        FilterChip(selected=loss,onClick={loss=!loss},label={Text("Потеря тяги")})
+        OutlinedTextField(value=note,onValueChange={note=it.take(200)},label={Text("Комментарий")},supportingText={Text("${note.length}/200")})
+    }},confirmButton={TextButton(onClick={m.addMarker(if(loss)"power_loss"else"user",note.ifBlank{if(loss)"Потеря тяги"else"Метка пользователя"});editing=false;note="";loss=false}){Text("Сохранить метку")}},dismissButton={TextButton(onClick={editing=false}){Text("Отмена")}})
+    if(history)AlertDialog(onDismissRequest={history=false},title={Text("События текущей сессии")},text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Text("Последние 50 меток. Полная история сохранена в журнале; список DTC в метке означает последнее известное чтение.",style=MaterialTheme.typography.bodySmall)
+        s.markers.asReversed().forEach { marker -> TextButton(onClick={selected=marker.id}){Text("${displayTime(marker.timestamp)} · ${marker.title}\n${marker.detail}")} }
+    }},confirmButton={TextButton(onClick={history=false}){Text("Закрыть")}})
+    s.markers.firstOrNull{it.id==selected}?.let { marker ->
+        val data=remember(marker.snapshot){JSONObject(marker.snapshot)}
+        val before=s.markers.firstOrNull{it.id==data.optString("related_marker_id")}
+        val previous=remember(before?.snapshot){before?.let{JSONObject(it.snapshot).getJSONArray("telemetry")}}
+        AlertDialog(onDismissRequest={selected=null},title={Text(marker.title)},text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            Text(displayTime(marker.timestamp));Text(marker.detail)
+            val dtcs=data.getJSONArray("known_dtcs")
+            Text(if(data.optString("dtc_snapshot_status")=="NO_VALID_READ")"Подтверждённого чтения DTC нет"else if(dtcs.length()==0)"Последнее чтение DTC: кодов нет"else"Последние известные DTC: "+(0 until dtcs.length()).joinToString{dtcs.getJSONObject(it).getString("code")})
+            if(before!=null)Text("Сравнение с ${displayTime(before.timestamp)}. Время каждого измерения указано ниже.",style=MaterialTheme.typography.bodySmall)
+            val values=data.getJSONArray("telemetry")
+            for(i in 0 until values.length()) {
+                val row=values.getJSONObject(i);val id=row.optString("metric_id",row.optString("title"))
+                val title=LegacyKwpDecoder.metrics.firstOrNull{it.id==id}?.title ?: id
+                val old=previous?.let{array->(0 until array.length()).map{array.getJSONObject(it)}.firstOrNull{it.optString("metric_id",it.optString("title"))==id && it.optString("unit")==row.optString("unit")}}
+                val value=if(row.isNull("value"))"Нет данных"else row.get("value").toString()+" "+row.optString("unit")
+                val prior=if(old!=null && !old.isNull("value"))old.get("value").toString()+" → "else""
+                Text("$title: $prior$value",style=MaterialTheme.typography.bodyMedium)
+                Text("Измерено: ${row.optString("timestamp")}",style=MaterialTheme.typography.bodySmall)
+            }
+            TechnicalDetails("marker-${marker.id}","Raw, поля и источники"){Text(marker.snapshot,fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.bodySmall)}
+        }},confirmButton={TextButton(onClick={selected=null}){Text("Закрыть")}})
+    }
+}
+
+@Composable internal fun KwpFieldsPanel(s:DiagnosticState) {
+    TechnicalDetails("kwp-field-inspector","Наддув и впрыск · разбор полей") {
+        Text("Исследовательские значения. Фактический и заданный наддув, тип давления, применимость к ECU и порядок байтов MDP не подтверждены. Проценты клапана не являются давлением. Слова MDP не выдаются за коррекции форсунок.",style=MaterialTheme.typography.bodySmall)
+        val fields=remember(s.kwpBlocks,s.connected,s.dataSource){if(s.connected || s.dataSource=="recording")s.kwpBlocks.flatMap{KwpFieldInspector.inspect(it)}.sortedWith(compareBy({it.request},{it.byteOffset}))else emptyList()}
+        if(fields.isEmpty())Text("Нет текущих проверенных блоков B0/B1. Прежние raw остаются в журнале.")
+        fields.forEach { field ->
+            HorizontalDivider(Modifier.padding(vertical=6.dp))
+            Text(field.title,style=MaterialTheme.typography.labelLarge)
+            Text("${field.request} · data[${field.byteOffset}] · raw ${field.raw.joinToString(" "){"%02X".format(it)}}",fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.bodySmall)
+            if(field.bigEndian!=null)Text("BE ${field.bigEndian} / LE ${field.littleEndian}; порядок не установлен",style=MaterialTheme.typography.bodySmall)
+            else Text(field.value?.let{String.format(Locale.ROOT,"По таблице: %.3f %s",it,field.unit.orEmpty())} ?: "Raw FF: значение не подтверждено",style=MaterialTheme.typography.bodyMedium)
+            field.formula?.let{Text(it,fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.bodySmall)}
+            Text(field.sourceLine?.let{"SsangYongTool · DS_Info, строка $it; привязка к ECU не подтверждена"} ?: "Определение назначения в выбранных строках отсутствует",style=MaterialTheme.typography.bodySmall)
+        }
+    }
+}

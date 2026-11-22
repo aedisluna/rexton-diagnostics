@@ -58,7 +58,7 @@ class RecordingService : Service() {
         val builder=Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.ic_recording).setContentTitle("Rexton Diagnostics")
             .setContentText(RecordingPolicy.notificationText(s)).setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true)
             .setCategory(Notification.CATEGORY_SERVICE).setVisibility(Notification.VISIBILITY_PRIVATE)
-        if(s.polling)builder.addAction(Notification.Action.Builder(null,"Пауза опроса",action(ACTION_PAUSE,2)).build())
+        if(s.polling || s.reconnecting)builder.addAction(Notification.Action.Builder(null,"Пауза опроса",action(ACTION_PAUSE,2)).build())
         builder.addAction(Notification.Action.Builder(null,"Остановить",action(ACTION_STOP,3)).build())
         return builder.build()
     }

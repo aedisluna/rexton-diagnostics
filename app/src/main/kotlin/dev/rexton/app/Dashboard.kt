@@ -31,6 +31,7 @@ import java.util.Locale
                 Button(onClick={m.probe()},enabled=s.connected&&!s.busy){Text("Тест ECU")}
                 OutlinedButton(onClick={m.togglePolling()},enabled=s.connected&&!s.busy&&s.support.isNotEmpty()){Text(if(s.polling)"Пауза"else"Начать опрос")}
             }
+            TimelineControls(s,m)
             if(!s.connected)TextButton(onClick=onConnection){Text("Открыть соединение")}
             if(s.readings.isEmpty())Text("Показаний пока нет. Выполните тест ECU.",style=MaterialTheme.typography.bodyMedium)
         } }
@@ -74,11 +75,13 @@ private fun kwpValueStatus(status: String)=when(status) {
                 Button(onClick={m.togglePolling()},enabled=s.connected&&!s.busy&&s.dataSource!="recording"){Text(if(s.polling)"Пауза"else"Начать опрос")}
                 OutlinedButton(onClick={m.legacyProbe()},enabled=s.connected&&!s.busy&&!s.polling&&s.dataSource!="recording"){Text("Снимок")}
             }
+            TimelineControls(s,m)
             val timestamp=s.kwpReadings.maxOfOrNull{it.updated}
             Text(if(s.polling)s.kwpCycleMs?.let{String.format(Locale.US,"%.2f Гц · %.0f мс",1000.0/it,it)} ?: "Опрос…" else timestamp?.let{"Снимок · ${displayTime(it)}"} ?: "Ожидание данных",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
             if(!s.connected && s.dataSource!="recording")TextButton(onClick=onConnection){Text("Открыть соединение")}
         } }
         items(s.kwpReadings,key={it.metric.id}) { r -> MetricTile(shortTitle(r.metric.id,r.metric.title),kwpTileValue(r,s.connected,s.dataSource=="recording"),r.metric.unit,if(r.status=="CANDIDATE_VALUE" && (s.connected || s.dataSource=="recording"))null else if(!s.connected && s.dataSource!="recording")"Нет связи"else kwpValueStatus(r.status)){selected=r.metric.id} }
+        item(span={GridItemSpan(maxLineSpan)}) { KwpFieldsPanel(s) }
         item(span={GridItemSpan(maxLineSpan)}) { TechnicalDetails("dashboard-settings","Настройки и сведения") {
             if(s.dataSource!="recording")ActionGroup { KwpPollingMode.entries.forEach { mode ->
                 FilterChip(selected=s.kwpPollingMode==mode,onClick={m.setKwpPollingMode(mode)},enabled=!s.busy&&!s.polling,label={Text(when(mode){KwpPollingMode.FAST->"Быстро";KwpPollingMode.COMPATIBLE->"Совместимый";KwpPollingMode.SLOW->"Пауза 1 с"})})

@@ -133,6 +133,9 @@ private val sessionIdsSaver=listSaver<List<String>,String>(save={it},restore={it
     val canConnect=!s.busy && !s.connected
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=16.dp)){
         Heading("Соединение с автомобилем", if(s.legacyProfile) "Профиль: D20DT/D27DT · K-line, предварительная расшифровка" else if(!s.connected)"При подключении: K-line D20DT/D27DT · лог и фон включены" else "Профиль: стандартный OBD-II / EOBD")
+        Row(verticalAlignment=Alignment.CenterVertically) { Switch(checked=s.autoReconnect,onCheckedChange={m.setAutoReconnect(it)});Text("Автовосстановление связи",Modifier.padding(start=8.dp)) }
+        if(s.reconnecting)Hint("До трёх попыток прежнего соединения. «Отключить / отменить» прекращает восстановление; CLEAR не повторяется.")
+        if(s.simulator && s.dataSource=="synthetic" && s.connected)TextButton(onClick={m.simulateConnectionLoss()}){Text("Имитировать разрыв связи")}
         if(s.connected || s.busy || s.channels.isNotEmpty()) OutlinedButton(onClick={m.disconnect()}){Text("Отключить / отменить")}
         if(s.identity.isNotBlank()) {Text(s.identity,fontFamily=FontFamily.Monospace,color=MaterialTheme.colorScheme.primary);Hint("Протокол: ${s.protocol}")}
         if(s.connected || s.dataSource=="recording" && s.kwpBlocks.isNotEmpty()) {
@@ -319,7 +322,7 @@ private fun sessionSize(bytes: Long): String=when {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Выбрано: ${selected.size}",style=MaterialTheme.typography.labelLarge)
-                    if(selected.isNotEmpty())Text("${sessionSize(selected.sumOf{it.bytes})} до сжатия",style=MaterialTheme.typography.bodySmall)
+                    if(selected.isNotEmpty())Text("${sessionSize(selected.sumOf{it.bytes})} на устройстве",style=MaterialTheme.typography.bodySmall)
                 }
                 TextButton(onClick={onSelectionChange(s.sessions.map{it.id})},enabled=!s.exporting && selected.size<s.sessions.size){Text("Выбрать все")}
                 TextButton(onClick={onSelectionChange(emptyList())},enabled=!s.exporting && selected.isNotEmpty()){Text("Сбросить")}
@@ -339,7 +342,10 @@ private fun sessionSize(bytes: Long): String=when {
                 }
                 if(recordingLocked)Hint("Во время операции запись обязательна. Дождитесь ответа или поставьте опрос на паузу.")
                 if(!exportAllowed && !s.exporting)Hint("Экспорт станет доступен после завершения операции.")
-                Hint("ZIP сжимает полный журнал без потери данных. Размер в списке — до сжатия.")
+                Hint("Закрытые журналы сжимаются автоматически. Размер в списке — на устройстве. ZIP содержит обычные JSON/CSV без потери raw.")
+                if(s.archiving)LinearProgressIndicator(Modifier.fillMaxWidth())
+                s.storageStatus?.let{Text(it,style=MaterialTheme.typography.bodySmall)}
+                s.storageError?.let{Text(it,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)}
                 if(s.sessions.isEmpty())Hint("Сохранённых сессий пока нет. Подключитесь к адаптеру или запустите симулятор.")
                 HorizontalDivider(Modifier.padding(top=16.dp,bottom=8.dp))
                 Text("Фон и экран",style=MaterialTheme.typography.titleMedium)
@@ -356,7 +362,7 @@ private fun sessionSize(bytes: Long): String=when {
                         Checkbox(checked=session.id in selectedSet,enabled=!s.exporting,onCheckedChange={checked->onSelectionChange(if(checked)selectedIds+session.id else selectedIds-session.id)},modifier=Modifier.semantics{contentDescription="Выбрать сессию ${session.id}"})
                         Column(Modifier.weight(1f)) {
                             Text(session.id,style=MaterialTheme.typography.bodySmall,fontFamily=FontFamily.Monospace)
-                            Text(sessionSize(session.bytes)+(if(s.recording==session.id)" · текущая запись"else""),style=MaterialTheme.typography.bodySmall)
+                            Text(sessionSize(session.bytes)+(if(session.compressed)" · GZIP"else"")+(if(s.recording==session.id)" · текущая запись"else""),style=MaterialTheme.typography.bodySmall)
                         }
                     }
                     ActionGroup {

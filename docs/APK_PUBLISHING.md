@@ -1,6 +1,6 @@
 # Публикация тестового APK
 
-Обычный debug APK собирается без R8/minify. Размер файла не меняем ради загрузки. Отмена уменьшения сохранена в истории. Проверки обычного APK 0.5.0 находятся в `verification/polling-0.5.0.json`; 0.6.0 — в `verification/dtc-0.6.0.json`, 0.6.1 — в `verification/ux-0.6.1.json`, 0.7.0 — в `verification/background-0.7.0.json`, 0.7.1 — в `verification/defaults-0.7.1.json`, 0.7.2 — в `verification/autopoll-0.7.2.json`, 0.7.3 — в `verification/dtc-continuity-0.7.3.json`, 0.7.4 — в `verification/export-0.7.4.json`, текущего 0.7.5 — в `verification/export-0.7.5.json`.
+Обычный debug APK собирается без R8/minify. Размер файла не меняем ради загрузки. Отмена уменьшения сохранена в истории. Проверки обычного APK 0.5.0 находятся в `verification/polling-0.5.0.json`; 0.6.0 — в `verification/dtc-0.6.0.json`, 0.6.1 — в `verification/ux-0.6.1.json`, 0.7.0 — в `verification/background-0.7.0.json`, 0.7.1 — в `verification/defaults-0.7.1.json`, 0.7.2 — в `verification/autopoll-0.7.2.json`, 0.7.3 — в `verification/dtc-continuity-0.7.3.json`, 0.7.4 — в `verification/export-0.7.4.json`, 0.7.5 — в `verification/export-0.7.5.json`, текущего 0.8.0 — в `verification/reliability-0.8.0.json`.
 
 Публикуем только в приватный `aedisluna/rexton-diagnostics`. Исходные диагностические архивы, адреса устройств, ключи и локальные настройки в выпуск не входят.
 

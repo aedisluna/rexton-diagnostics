@@ -1,4 +1,5 @@
 import json
+import gzip
 import unittest
 import tempfile
 import zipfile
@@ -63,6 +64,15 @@ class ConverterTest(unittest.TestCase):
             captured = list(documents(path))
         self.assertEqual(["one", "two"], [events_from(data)[0]["session_id"] for data in captured])
         self.assertTrue(all(convert(data) is not None for data in captured))
+
+    def test_internal_gzip_recording_remains_readable(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/"session.jsonl.gz"
+            with gzip.open(path,"wb") as stream:
+                stream.write("\n".join(json.dumps(e) for e in self.capture()).encode())
+            captured=list(documents(path))
+        self.assertEqual(1,len(captured))
+        self.assertIsNotNone(convert(captured[0]))
 
     def test_jsonl_supported_and_truncated_jsonl_rejected(self):
         events = self.capture()

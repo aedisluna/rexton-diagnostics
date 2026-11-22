@@ -1,0 +1,163 @@
+{
+  "version": "0.8.0",
+  "source_tag": "v0.8.0",
+  "base_commit": "2cf78462f02bc7c98a4a3978e85a872101510823",
+  "date": "2026-11-22",
+  "apk": {
+    "file": "RextonDiagnostics-0.8.0-debug.apk",
+    "size": 11725703,
+    "sha256": "9ea0da6b57063c53aa5d919a7232de9ecedf02497126f641c672253570445bff",
+    "version": "0.8.0",
+    "version_code": 16,
+    "signer_sha256": "01ff38c688fe38f3ce2ace36c12080f8a39f03279f25f37b5a64867807a8ec8c",
+    "ordinary_debug": true,
+    "zipalign": true,
+    "zip_crc": true,
+    "installed_apk_hash_matches": true
+  },
+  "build": {
+    "command": "./gradlew.bat :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --offline --no-daemon --console=plain --gradle-user-home H:/Projects/Map/.gradle-user-home",
+    "result": "SUCCESS",
+    "core": {
+      "tests": 141,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "app": {
+      "tests": 44,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "python": {
+      "tests": 21,
+      "failures": 0
+    },
+    "lint": {
+      "errors": 0,
+      "warnings": [
+        "UnusedAttribute",
+        "NewerVersionAvailable",
+        "NewerVersionAvailable",
+        "DataExtractionRules"
+      ]
+    }
+  },
+  "new_coverage": [
+    "Pressure and duty remain separate hypotheses; tail words retain both byte orders and no inferred fifth MDP assignment",
+    "Finite reconnect attempts, explicit stop during backoff, cancellation while connecting",
+    "Gzip raw byte equality, JSON/CSV export equality, active-file exclusion, export leases, corrupted archives and interrupted two-copy commits",
+    "Marker zero/null, sample timestamp, immutable linked snapshots and delayed marker rejection after a recording replacement",
+    "Streaming JSON/JSONL/GZIP/multiple ZIP members, truncated JSON rejection and transactional timeline reports"
+  ],
+  "native": {
+    "device": "Isolated Rexton_API36 / Android 16 API 36 x86_64 emulator",
+    "data_source": "synthetic",
+    "feature_cases_during_implementation": {
+      "recovery": {
+        "data_source": "synthetic",
+        "manual_marker_with_eight_values": true,
+        "candidate_fields_in_snapshot": 12,
+        "field_inspector_visible": true,
+        "same_recording_after_recovery": true,
+        "epochs_distinguish_command_ids": true,
+        "automatic_polling_resume": true,
+        "manual_pause_preserved": true,
+        "explicit_disconnect_stops_recording": true,
+        "closed_session_compressed": true,
+        "session_end_preserved": true,
+        "no_clear_replayed": true
+      },
+      "mixed_storage_export_and_events": {
+        "data_source": "synthetic",
+        "dtc_followup_linked_and_fresh": true,
+        "empty_dtc_read_distinguished_from_unknown": true,
+        "human_before_after_visible": true,
+        "completed_clear_not_replayed_on_reconnect": true,
+        "toggle_cancels_backoff": true,
+        "known_fixture_gzip_byte_exact": true,
+        "mixed_gzip_and_active_zip": true,
+        "plain_json_members_and_event_equality": true,
+        "polling_continues_during_export": true,
+        "fixture_sha256": "8adaadf111c0476601b2b3183bb74f80a707cdaa0d4a63413c7504c8639da523",
+        "fixture_bytes": 115047
+      }
+    },
+    "final_binary_cases": {
+      "dtc": {
+        "label": "release-080",
+        "data_source": "synthetic",
+        "session_files": 1,
+        "atfi_count": 1,
+        "clear_tx_count": 1,
+        "clear_status": "VERIFIED_EMPTY",
+        "cycles_after_read": 29,
+        "cycles_after_clear": 14,
+        "session_end_before_disconnect": 0,
+        "manual_pause_checked": true,
+        "checks": {
+          "same_recording": true,
+          "no_extra_fast_init": true,
+          "resume_after_read": true,
+          "resume_after_clear": true,
+          "clear_once": true,
+          "recording_open": true,
+          "manual_pause_preserved": true,
+          "paused_read_same_file": true
+        }
+      },
+      "background_recovery": {
+        "data_source": "synthetic",
+        "final_apk": true,
+        "background_recovery_in_same_recording": true,
+        "polling_resumes_while_hidden": true,
+        "wake_lock_held_during_background_recovery": true,
+        "wake_lock_released_on_foreground": true,
+        "cancel_during_backoff_stops_work": true,
+        "cancel_status_visible": true,
+        "closing_recording_archives_it": true
+      },
+      "markers_and_gzip_reader": {
+        "data_source": "synthetic",
+        "final_apk": true,
+        "linked_fresh_followups": 2,
+        "marker_count": 8,
+        "valid_empty_dtc_distinguished": true,
+        "gzip_timeline_reader_preserves_all_markers": true,
+        "guarded_marker_writes_accepted_in_current_session": true
+      }
+    },
+    "cleanup": {
+      "avd": "Rexton_API36",
+      "serial": "emulator-5560",
+      "settings_restored": true,
+      "own_fixture_removed": true,
+      "owned_emulator_stopped": true,
+      "other_emulators_untouched": true
+    },
+    "screenshots": [
+      "verification/ui-0.8.0/event-before-after.png",
+      "verification/ui-0.8.0/field-mdp-raw.png",
+      "verification/ui-0.8.0/final-background-recovered.png",
+      "verification/ui-0.8.0/final-recovery-cancelled.png"
+    ]
+  },
+  "limits": [
+    "Exact ECU model and physical applicability of preliminary formulas remain unconfirmed",
+    "Actual/target pressure roles, pressure reference and MDP semantics/byte order remain unresolved; inspector is not promoted to dashboard metrics",
+    "Physical Vgate BLE/SPP and phone power-management acceptance remains pending",
+    "Automatic recovery reconnects the already selected target in the current process only; three transport attempts per recovery episode",
+    "Restoring the adapter alone does not confirm ECU; polling requires complete recognized B0/B1 and preserved user intent",
+    "No automatic CLEAR replay; interrupted/unknown clear recovery remains paused pending explicit action/read",
+    "Gzip requires room for the temporary compressed copy; source remains if verification or commit fails",
+    "UI keeps 50 markers; full session history is retained; events do not imply continuous DTC monitoring",
+    "Streaming timeline reader expects app line-oriented exports and limits a single line to 4 MiB; replay converter keeps existing size and command safeguards"
+  ],
+  "privacy": {
+    "new_vehicle_logs_published": false,
+    "new_vehicle_measurements_or_reports_published": false,
+    "test_inputs_synthetic": true
+  },
+  "impeccable_used": false
+}

@@ -7,6 +7,9 @@ import kotlinx.coroutines.flow.StateFlow
 interface DiagnosticsActions {
     val ui: StateFlow<DiagnosticState>
     val discovery: DeviceDiscovery
+    fun addMarker(kind: String,detail: String)
+    fun setAutoReconnect(enabled: Boolean)
+    fun simulateConnectionLoss()
     fun scan()
     fun refreshBonded()
     fun setManualVariant(variant: String)

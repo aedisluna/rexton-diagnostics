@@ -1,6 +1,7 @@
 """Convert Rexton JSON/JSONL/ZIP exports into deidentified, strict ELM transcripts."""
 import argparse
 import hashlib
+import gzip
 import json
 from pathlib import Path
 import re
@@ -20,6 +21,12 @@ def documents(path):
                     if entry.file_size > 32 * 1024 * 1024:
                         raise ValueError("Session exceeds 32 MiB")
                     yield archive.read(entry)
+    elif path.name.lower().endswith(".jsonl.gz"):
+        with gzip.open(path,"rb") as stream:
+            data=stream.read(32*1024*1024+1)
+        if len(data)>32*1024*1024:
+            raise ValueError("Session exceeds 32 MiB")
+        yield data
     else:
         yield path.read_bytes()
 
