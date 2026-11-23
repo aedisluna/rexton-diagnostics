@@ -68,11 +68,19 @@ class SessionStore(private val directory: File) {
     }
     fun export(id: String,json: Boolean,output: OutputStream) = withSnapshots(listOf(id)){export(it.single(),json,output)}
     private fun export(source: ExportSnapshot,json: Boolean,output: OutputStream) {
-        val columns = listOf("timestamp","monotonic_nanos","session_id","type","data_source","command_id","command","direction","status","raw_layer","raw_hex","obd_payload_hex","frames","raw_text","pid","advertised","value","unit","protocol","profile","ecu","category","code","description","manual","manual_page","source_url","attempted_pids","advertised_pids","support_discovery_complete","sample_rows","detail","metric_id","decoder_id","validation","raw_value","byte_offset","byte_offset_origin","formula","source_refs","elm_command","cycle_ms","cycle_hz","cycle_delay_ms","polling_mode","single_response_hint","command_ids","app_version","app_version_code","dtc_status_byte","pre_clear_codes","post_clear_codes","count","connection_epoch","marker_id","marker_kind","related_marker_id","telemetry","candidate_fields","known_dtcs","dtc_snapshot_status","related_command_ids")
+        val columns = listOf("timestamp","monotonic_nanos","session_id","type","data_source","command_id","command","direction","status","raw_layer","raw_hex","obd_payload_hex","frames","raw_text","pid","advertised","value","unit","protocol","profile","ecu","category","code","description","manual","manual_page","source_url","attempted_pids","advertised_pids","support_discovery_complete","sample_rows","detail","metric_id","decoder_id","validation","raw_value","byte_offset","byte_offset_origin","formula","source_refs","elm_command","cycle_ms","cycle_hz","cycle_delay_ms","polling_mode","single_response_hint","command_ids","app_version","app_version_code","dtc_status_byte","pre_clear_codes","post_clear_codes","count","connection_epoch","marker_id","marker_kind","related_marker_id","telemetry","candidate_fields","known_dtcs","dtc_snapshot_status","related_command_ids","previous_valid_read_timestamp","detected_at","changed","baseline")
         output.bufferedWriter(Charsets.UTF_8).use { writer ->
             if (json) writer.write("{\"schema_version\":1,\"events\":[\n")
             else { writer.write("\uFEFF"); writer.write(columns.joinToString(",")); writer.newLine() }
             var first = true
+            eachEvent(source) { event ->
+                if (json) { if (!first) writer.write(",\n"); writer.write(event.toString()); first = false }
+                else { writer.write(columns.joinToString(",") { key -> csv(event.opt(key)) }); writer.newLine() }
+            }
+            if (json) writer.write("\n]}\n")
+        }
+    }
+    private fun eachEvent(source:ExportSnapshot,consume:(JSONObject)->Unit) {
             val snapshot = object : java.io.FilterInputStream(source.file.inputStream()) {
                 private var remaining = source.bytes
                 override fun read(): Int { if(remaining<=0)return -1;val value=super.read();if(value>=0)remaining--;return value }
@@ -80,12 +88,12 @@ class SessionStore(private val directory: File) {
             }
             val input=if(source.compressed)try{GZIPInputStream(snapshot)}catch(e:Exception){snapshot.close();throw e}else snapshot
             input.bufferedReader(Charsets.UTF_8).useLines { lines -> lines.forEach { line ->
-                val event = try { JSONObject(line) } catch (_: Exception) { JSONObject().put("type", "incomplete_record").put("raw_text",line).put("detail","Неполная запись после прерывания процесса") }
-                if (json) { if (!first) writer.write(",\n"); writer.write(event.toString()); first = false }
-                else { writer.write(columns.joinToString(",") { key -> csv(event.opt(key)) }); writer.newLine() }
+                val event=try{JSONObject(line)}catch(_:Exception){JSONObject().put("type","incomplete_record").put("raw_text",line)}
+                consume(event)
             } }
-            if (json) writer.write("\n]}\n")
-        }
+    }
+    fun history(id:String,end:Long?,check:()->Unit):SessionHistory = withSnapshots(listOf(id)) { sources ->
+        SessionHistory.read(end){consume->eachEvent(sources.single()){event->check();consume(event)}}
     }
     fun exportZip(id: String,json: Boolean,output: OutputStream) = exportZip(listOf(id),json,output)
     fun exportZip(ids: List<String>,json: Boolean,output: OutputStream) {

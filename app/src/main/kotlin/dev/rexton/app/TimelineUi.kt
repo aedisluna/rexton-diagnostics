@@ -72,3 +72,17 @@ import org.json.JSONObject
         }
     }
 }
+
+@Composable internal fun EcuComparisonPanel(s:DiagnosticState) {
+    TechnicalDetails("ecu-profile-comparison","Сравнение разметок ECU") {
+        val evidence=remember(s.kwpBlocks){EcuProfileComparison.inspect(s.kwpBlocks)}
+        Text("DCM3.1 и DCM3.2/3.2AP пока остаются кандидатами. Подтверждённых отдельных наборов команд для них нет; чтение B0/B1 общее. Автовыбор модели не выполняется.")
+        Text("Последние проверенные ответы: B0 ${evidence.b0Bytes ?: "—"} байт, B1 ${evidence.b1Bytes ?: "—"} байт")
+        evidence.layouts.forEach { fit ->
+            Text("Таблица ${fit.sourceId}: минимум ${fit.minimumB0}/${fit.minimumB1} байт · "+when(fit.fits){true->"поля помещаются";false->"не все поля помещаются";null->"не хватает ответов"})
+        }
+        Text("900052/900053 — внутренние номера таблиц SsangYongTool. Их соответствие DCM3.1/3.2 не установлено; совпадение длины не подтверждает ECU.",style=MaterialTheme.typography.bodySmall)
+        Text("B0[18] / 10: ${evidence.voltage18 ?: "—"}; B0[19] / 10: ${evidence.voltage19 ?: "—"}. Сравнение гипотез напряжения, не два измеренных напряжения.")
+        Text("В патенте WO2022037150A1 описан признак по двум соседним байтам, но текст и пример расходятся в нумерации. Для выбора модели он не применяется.",style=MaterialTheme.typography.bodySmall)
+    }
+}

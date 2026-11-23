@@ -5,7 +5,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 
 class ElmSimulator(private val scope: CoroutineScope, private val scenario: Scenario = Scenario.NORMAL) : ElmTransport {
-    enum class Scenario { NORMAL, NO_DATA, TIMEOUT, STOPPED_ONCE, KLINE, INVENTORY, VGATE_UNREACHABLE, LEGACY_KWP, LEGACY_KWP_STOPPED, LEGACY_KWP_MOVING }
+    enum class Scenario { NORMAL, NO_DATA, TIMEOUT, STOPPED_ONCE, KLINE, INVENTORY, VGATE_UNREACHABLE, LEGACY_KWP, LEGACY_KWP_STOPPED, LEGACY_KWP_MOVING, LEGACY_KWP_NO_DATA_ONCE, LEGACY_KWP_OFFLINE }
     private val channel = Channel<ByteArray>(Channel.UNLIMITED)
     override val incoming = channel.receiveAsFlow()
     override val name = "СИМУЛЯТОР · ${scenario.name}"
@@ -16,6 +16,8 @@ class ElmSimulator(private val scope: CoroutineScope, private val scenario: Scen
     private var legacySession=false
     private var legacySamples=0
     private var dtcCleared=false
+    private var faultInjected=false
+    private var ecuOffline=false
     private val jobs = mutableListOf<Job>()
     override suspend fun write(bytes: ByteArray) {
         val command = bytes.toString(Charsets.US_ASCII).trim()
@@ -25,7 +27,7 @@ class ElmSimulator(private val scope: CoroutineScope, private val scenario: Scen
             command == "ATZ" -> { legacyProtocol=false;legacyHeader=false;legacyInitialized=false;legacySession=false;legacySamples=0;"ELM327 SIMULATOR 1.0" }
             command == "ATI" -> "ELM327 SIMULATOR 1.0"
             command == "AT@1" -> "Rexton Diagnostics Simulator"
-            scenario in listOf(Scenario.VGATE_UNREACHABLE,Scenario.LEGACY_KWP,Scenario.LEGACY_KWP_STOPPED,Scenario.LEGACY_KWP_MOVING) -> legacyReply(command)
+            scenario in listOf(Scenario.VGATE_UNREACHABLE,Scenario.LEGACY_KWP,Scenario.LEGACY_KWP_STOPPED,Scenario.LEGACY_KWP_MOVING,Scenario.LEGACY_KWP_NO_DATA_ONCE,Scenario.LEGACY_KWP_OFFLINE) -> legacyReply(command)
             command == "ATDP" -> if (scenario == Scenario.KLINE) "ISO 14230-4 KWP (FAST INIT)" else "ISO 15765-4 (CAN 11/500)"
             command == "ATDPN" -> if (scenario == Scenario.KLINE) "A5" else "A6"
             command.startsWith("AT") -> "OK"
@@ -61,17 +63,24 @@ class ElmSimulator(private val scope: CoroutineScope, private val scenario: Scen
             val bytes=listOf(0x80 or payload.size,0xF1,0x10)+payload
             return (bytes+listOf(bytes.sum() and 255)).joinToString(""){"%02X".format(it)}
         }
+        if(scenario in listOf(Scenario.LEGACY_KWP_NO_DATA_ONCE,Scenario.LEGACY_KWP_OFFLINE) && !faultInjected && legacySamples>=10 && command in listOf("21B0","21B01")) {
+            faultInjected=true
+            if(scenario==Scenario.LEGACY_KWP_OFFLINE){ecuOffline=true;legacySession=false}
+            return "NO DATA"
+        }
+        if(ecuOffline && command in listOf("3E","1081","21B0","21B01","21B1","21B11","1802FF00"))return "NO DATA"
+        if(ecuOffline && command=="ATFI")return "BUS INIT: ERROR"
         return when(command) {
             "ATSP0" -> {legacyProtocol=false;legacyInitialized=false;legacySession=false;"OK"}
             "ATSP5" -> {legacyProtocol=true;"OK"}
             "ATSH8110F1" -> {legacyHeader=true;"OK"}
             "ATDP" -> if(legacyProtocol)"ISO 14230-4 KWP (FAST INIT)"else"AUTO"
             "ATDPN" -> if(legacyProtocol)"5"else"A0"
-            "ATFI" -> {legacyInitialized=scenario in listOf(Scenario.LEGACY_KWP,Scenario.LEGACY_KWP_STOPPED,Scenario.LEGACY_KWP_MOVING) && legacyProtocol && legacyHeader;if(legacyInitialized)"BUS INIT: OK"else"BUS INIT: ERROR"}
+            "ATFI" -> {legacyInitialized=scenario in listOf(Scenario.LEGACY_KWP,Scenario.LEGACY_KWP_STOPPED,Scenario.LEGACY_KWP_MOVING,Scenario.LEGACY_KWP_NO_DATA_ONCE,Scenario.LEGACY_KWP_OFFLINE) && legacyProtocol && legacyHeader;if(legacyInitialized)"BUS INIT: OK"else"BUS INIT: ERROR"}
             "1081" -> if(legacyInitialized){legacySession=true;kwp(listOf(0x50,0x81))}else"BUS INIT: ERROR"
             "3E" -> if(legacySession)kwp(listOf(0x7E))else"BUS INIT: ERROR"
             "1802FF00" -> if(legacySession) { if(dtcCleared)kwp(listOf(0x58,0)) else kwp(listOf(0x58,2,0x01,0x02,0x60,0x01,0x33,0x60)) } else "BUS INIT: ERROR"
-            "14FF00" -> if(legacySession && scenario in listOf(Scenario.LEGACY_KWP_STOPPED,Scenario.LEGACY_KWP_MOVING)) { dtcCleared=true;List(3){kwp(listOf(0x7F,0x14,0x78))}.plus(kwp(listOf(0x54,0xFF,0))).joinToString("\r") } else kwp(listOf(0x7F,0x14,0x22))
+            "14FF00" -> if(legacySession && scenario in listOf(Scenario.LEGACY_KWP_STOPPED,Scenario.LEGACY_KWP_MOVING,Scenario.LEGACY_KWP_NO_DATA_ONCE,Scenario.LEGACY_KWP_OFFLINE)) { dtcCleared=true;List(3){kwp(listOf(0x7F,0x14,0x78))}.plus(kwp(listOf(0x54,0xFF,0))).joinToString("\r") } else kwp(listOf(0x7F,0x14,0x22))
             "21B0", "21B01" -> if(legacySession){
                 val data=MutableList(28){0};data[1]=65;data[12]=70+(legacySamples%10);data[14]=60;data[18]=136;data[21]=if(scenario==Scenario.LEGACY_KWP_MOVING)40 else 0
                 kwp(listOf(0x61,0xB0)+data)

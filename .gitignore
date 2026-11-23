@@ -12,3 +12,4 @@ dist/
 .agents/
 .android-avd/
 .android-user/
+.kotlin/

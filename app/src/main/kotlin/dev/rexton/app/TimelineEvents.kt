@@ -21,7 +21,7 @@ object TimelineEvents {
     }
     fun marker(event:JSONObject):TimelineMarker {
         val kind=event.getString("marker_kind")
-        val title=when(kind){"user"->"Метка пользователя";"power_loss"->"Потеря тяги · метка";"dtc_read_start"->"Чтение DTC начато";"dtc_read_result"->"Результат чтения DTC";"dtc_clear_start"->"Перед стиранием DTC";"dtc_clear_result"->"Результат стирания DTC";"dtc_followup"->"Первый снимок после DTC";"connection_lost"->"Связь потеряна";"reconnect_attempt"->"Восстановление связи";"reconnect_success"->"Связь восстановлена";else->kind}
+        val title=when(kind){"user"->"Метка пользователя";"power_loss"->"Потеря тяги · метка";"dtc_read_start"->"Чтение DTC начато";"dtc_read_result"->"Результат чтения DTC";"dtc_clear_start"->"Перед стиранием DTC";"dtc_clear_result"->"Результат стирания DTC";"dtc_followup"->"Первый снимок после DTC";"dtc_watch_start"->"Фоновое чтение DTC";"dtc_watch_baseline"->"Начальный список DTC";"dtc_watch_change"->"Изменился список DTC";"dtc_watch_unconfirmed"->"DTC не подтверждены";"ecu_no_data"->"ECU не выдал данные";"ecu_recovery_attempt"->"Восстановление K-line";"ecu_recovery_success"->"K-line восстановлен";"connection_lost"->"Связь потеряна";"reconnect_attempt"->"Восстановление связи";"reconnect_success"->"Связь восстановлена";else->kind}
         return TimelineMarker(event.getString("marker_id"),kind,title,event.getString("timestamp"),event.optString("detail"),event.toString(2))
     }
 }

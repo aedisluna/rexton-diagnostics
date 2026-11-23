@@ -72,7 +72,7 @@ private fun kwpValueStatus(status: String)=when(status) {
             Text("Двигатель · K-line",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
             Text(if(s.dataSource=="recording")"Предварительно · запись поездки"else"Предварительные показания",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.tertiary)
             ActionGroup {
-                Button(onClick={m.togglePolling()},enabled=s.connected&&!s.busy&&s.dataSource!="recording"){Text(if(s.polling)"Пауза"else"Начать опрос")}
+                Button(onClick={m.togglePolling()},enabled=s.connected&&(!s.busy || s.ecuRecovering)&&s.dataSource!="recording"){Text(if(s.polling)"Пауза"else"Начать опрос")}
                 OutlinedButton(onClick={m.legacyProbe()},enabled=s.connected&&!s.busy&&!s.polling&&s.dataSource!="recording"){Text("Снимок")}
             }
             TimelineControls(s,m)
@@ -82,7 +82,9 @@ private fun kwpValueStatus(status: String)=when(status) {
         } }
         items(s.kwpReadings,key={it.metric.id}) { r -> MetricTile(shortTitle(r.metric.id,r.metric.title),kwpTileValue(r,s.connected,s.dataSource=="recording"),r.metric.unit,if(r.status=="CANDIDATE_VALUE" && (s.connected || s.dataSource=="recording"))null else if(!s.connected && s.dataSource!="recording")"Нет связи"else kwpValueStatus(r.status)){selected=r.metric.id} }
         item(span={GridItemSpan(maxLineSpan)}) { KwpFieldsPanel(s) }
+        item(span={GridItemSpan(maxLineSpan)}) { EcuComparisonPanel(s) }
         item(span={GridItemSpan(maxLineSpan)}) { TechnicalDetails("dashboard-settings","Настройки и сведения") {
+            if(s.dataSource!="recording")DtcWatchSettings(s,m)
             if(s.dataSource!="recording")ActionGroup { KwpPollingMode.entries.forEach { mode ->
                 FilterChip(selected=s.kwpPollingMode==mode,onClick={m.setKwpPollingMode(mode)},enabled=!s.busy&&!s.polling,label={Text(when(mode){KwpPollingMode.FAST->"Быстро";KwpPollingMode.COMPATIBLE->"Совместимый";KwpPollingMode.SLOW->"Пауза 1 с"})})
             } }
@@ -96,4 +98,13 @@ private fun kwpValueStatus(status: String)=when(status) {
     AlertDialog(onDismissRequest=onDismiss,title={Text(title)},text={SelectionContainer { Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         ValueAndUnit(value,unit);Text(status);Text("ECU ${ecu ?: "не установлен"} · ${displayTime(updated)}");Text(updated,style=MaterialTheme.typography.bodySmall);details()
     } }},confirmButton={TextButton(onClick=onDismiss){Text("Закрыть")}})
+}
+
+@Composable internal fun DtcWatchSettings(s:DiagnosticState,m:DiagnosticsViewModel) {
+    Text("Фоновое чтение ошибок",style=MaterialTheme.typography.titleSmall)
+    ActionGroup { DtcWatch.intervals.forEach { seconds ->
+        FilterChip(selected=s.dtcWatchSeconds==seconds,onClick={m.setDtcWatchSeconds(seconds)},label={Text(if(seconds==0)"Выкл."else"$seconds с")})
+    } }
+    Text(s.dtcWatchStatus,style=MaterialTheme.typography.bodySmall)
+    Text("Между полными циклами показателей. Чтение добавляет паузу; отметка означает время обнаружения, не точный момент появления ошибки. Автоматического стирания нет.",style=MaterialTheme.typography.bodySmall)
 }

@@ -9,6 +9,7 @@ interface DiagnosticsActions {
     val discovery: DeviceDiscovery
     fun addMarker(kind: String,detail: String)
     fun setAutoReconnect(enabled: Boolean)
+    fun setDtcWatchSeconds(seconds: Int)
     fun simulateConnectionLoss()
     fun scan()
     fun refreshBonded()
@@ -36,6 +37,7 @@ interface DiagnosticsActions {
     fun togglePolling()
     fun pausePolling()
     fun toggleRecording()
+    suspend fun loadHistory(id:String,end:Long?):SessionHistory
     fun refreshSessions()
     fun export(ids: List<String>,json: Boolean,destination: android.net.Uri,compressed: Boolean = false)
     fun exportResult(error: String?)

@@ -174,14 +174,14 @@ private val sessionIdsSaver=listSaver<List<String>,String>(save={it},restore={it
         OutlinedButton(onClick={m.replay("standard")},enabled=canConnect){Text("Запись Rexton: отказ OBD")}
         OutlinedButton(onClick={m.replay("kwp_poll")},enabled=canConnect){Text("Запись Rexton: периодический опрос")}
         Column(Modifier.selectableGroup()) {
-            ElmSimulator.Scenario.entries.forEach { item -> ChoiceOption(label=when(item){ElmSimulator.Scenario.LEGACY_KWP_MOVING->"K-line: ненулевые обороты и скорость, очистка DTC";ElmSimulator.Scenario.LEGACY_KWP_STOPPED->"K-line: двигатель выключен, чтение и очистка DTC";ElmSimulator.Scenario.LEGACY_KWP->"K-line: стандартный OBD недоступен, фирменные блоки отвечают";ElmSimulator.Scenario.VGATE_UNREACHABLE->"Как в ZIP: ELM отвечает, связи с ECU нет";ElmSimulator.Scenario.INVENTORY->"Инвентаризация: расширенные карты, raw PID и ошибки";ElmSimulator.Scenario.NORMAL->"CAN: два ECU и пример DTC";ElmSimulator.Scenario.KLINE->"K-line / KWP";ElmSimulator.Scenario.NO_DATA->"NO DATA";ElmSimulator.Scenario.TIMEOUT->"Таймаут без prompt";ElmSimulator.Scenario.STOPPED_ONCE->"STOPPED и повтор"},selected=scenario==item,enabled=canConnect,onClick={scenario=item}) }
+            ElmSimulator.Scenario.entries.forEach { item -> ChoiceOption(label=when(item){ElmSimulator.Scenario.LEGACY_KWP_NO_DATA_ONCE->"K-line: один NO DATA, восстановление опроса";ElmSimulator.Scenario.LEGACY_KWP_OFFLINE->"K-line: ECU перестаёт отвечать, три попытки";ElmSimulator.Scenario.LEGACY_KWP_MOVING->"K-line: ненулевые обороты и скорость, очистка DTC";ElmSimulator.Scenario.LEGACY_KWP_STOPPED->"K-line: двигатель выключен, чтение и очистка DTC";ElmSimulator.Scenario.LEGACY_KWP->"K-line: стандартный OBD недоступен, фирменные блоки отвечают";ElmSimulator.Scenario.VGATE_UNREACHABLE->"Как в ZIP: ELM отвечает, связи с ECU нет";ElmSimulator.Scenario.INVENTORY->"Инвентаризация: расширенные карты, raw PID и ошибки";ElmSimulator.Scenario.NORMAL->"CAN: два ECU и пример DTC";ElmSimulator.Scenario.KLINE->"K-line / KWP";ElmSimulator.Scenario.NO_DATA->"NO DATA";ElmSimulator.Scenario.TIMEOUT->"Таймаут без prompt";ElmSimulator.Scenario.STOPPED_ONCE->"STOPPED и повтор"},selected=scenario==item,enabled=canConnect,onClick={scenario=item}) }
         }
         Button(onClick={m.simulate(scenario)},enabled=canConnect){Text("Запустить симулятор")}
         Spacer(Modifier.height(32.dp))
     }
 }
 @Composable private fun DtcScreen(s:DiagnosticState,m:DiagnosticsViewModel,onConnection:()->Unit){
-    var confirmClear by remember(s.connected,s.transport,s.recording,s.kwpDtcRead?.reply?.commandId){mutableStateOf(false)}
+    var confirmClear by remember(s.connected,s.transport,s.recording,s.dtcs,s.kwpDtcRead?.valid){mutableStateOf(false)}
     if(confirmClear && s.connected && s.legacyProfile && !s.busy && s.kwpDtcRead?.valid==true) {
         AlertDialog(onDismissRequest={confirmClear=false},title={Text("Стереть DTC двигателя?")},text={
             Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -206,6 +206,7 @@ private val sessionIdsSaver=listSaver<List<String>,String>(save={it},restore={it
             val parts=category.split(" / ",limit=2)
             Text("${dtcCategoryText(parts[0])} · ECU ${parts.getOrElse(1){"не установлен"}.removePrefix("ECU ")}: $status",style=MaterialTheme.typography.bodySmall)
         }
+        if(s.legacyProfile && s.dataSource!="recording")item{DtcWatchSettings(s,m)}
         if(s.dtcs.isEmpty())item{Hint(if(s.dtcStatus.isEmpty())"DTC ещё не прочитаны. Подключитесь к адаптеру и запустите чтение."else if(s.legacyProfile)dtcEmptyText(s.kwpDtcRead?.valid==true)else"Кодов для показа нет. Результат каждого запроса указан выше; NO DATA и ошибка связи не подтверждают отсутствие неисправностей.")}
         items(s.dtcs,key={"${it.category}-${it.ecu}-${it.code}"}){dtc->
             val definition=m.description(dtc.code,dtc.ecu)
@@ -307,6 +308,9 @@ private fun sessionSize(bytes: Long): String=when {
     else->"${bytes/1000} КБ"
 }
 @Composable private fun SessionScreen(s:DiagnosticState,m:DiagnosticsViewModel,selection:List<String>,onSelectionChange:(List<String>)->Unit,onBackground:()->Unit,onExport:(List<String>,Boolean,Boolean)->Unit){
+    var historyId by rememberSaveable{mutableStateOf<String?>(null)}
+    historyId?.let{SessionHistoryDialog(it,m){historyId=null}}
+
     val recordingLocked=s.busy || s.inventoryRunning || s.legacyRunning || (s.legacyProfile&&s.polling)
     val exportAllowed=!s.exporting && !s.busy && !s.inventoryRunning && !s.legacyRunning
     val selectedSet=selection.toSet()
@@ -366,6 +370,7 @@ private fun sessionSize(bytes: Long): String=when {
                         }
                     }
                     ActionGroup {
+                        TextButton(onClick={historyId=session.id}){Text("Графики")}
                         Button(onClick={onExport(listOf(session.id),true,true)},enabled=exportAllowed){Text("ZIP · JSON")}
                         OutlinedButton(onClick={onExport(listOf(session.id),false,true)},enabled=exportAllowed){Text("ZIP · CSV")}
                     }

@@ -8,6 +8,7 @@ import dev.rexton.transport.*
 data class Reading(val ecu: String?, val pid: Int, val title: String, val value: Double?, val unit: String, val status: String, val updated: String)
 data class Support(val ecu: String?, val base: Int, val supported: Set<Int>)
 data class DiagnosticState(
+    val ecuRecovering: Boolean = false,val dtcWatchSeconds: Int = 15,val dtcWatchStatus: String = "Ожидает опроса K-line",
     val reconnecting: Boolean = false,val reconnectAttempt: Int = 0,val autoReconnect: Boolean = true,
     val archiving: Boolean = false,val storageStatus: String? = null,val storageError: String? = null,
     val markers: List<TimelineMarker> = emptyList(),

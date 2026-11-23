@@ -1,0 +1,117 @@
+{
+  "version": "0.8.1",
+  "version_code": 17,
+  "source_tag": "v0.8.1",
+  "base_commit": "e2fa3eb6ff1df996a648985e082172588a261fc4",
+  "date": "2026-11-23",
+  "apk": {
+    "file": "RextonDiagnostics-0.8.1-debug.apk",
+    "size": 11820459,
+    "sha256": "a15824d648b713b777961889aca13dc0291f8524d09c2317bdbef80488d54628",
+    "ordinary_debug": true,
+    "zip_crc": true,
+    "zipalign": true,
+    "installed_apk_hash_matches": true,
+    "signer_sha256": "01ff38c688fe38f3ce2ace36c12080f8a39f03279f25f37b5a64867807a8ec8c"
+  },
+  "build": {
+    "result": "SUCCESS",
+    "core": {
+      "tests": 156,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "app": {
+      "tests": 49,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "python": {
+      "tests": 21,
+      "failures": 0
+    },
+    "lint": {
+      "errors": 0,
+      "existing_warnings": [
+        "UnusedAttribute",
+        "NewerVersionAvailable",
+        "NewerVersionAvailable",
+        "DataExtractionRules"
+      ]
+    }
+  },
+  "coverage": [
+    "Warm NO DATA recovery without extra initialization or CLEAR; powered-off ECU finite exhaustion",
+    "Pause during backoff, timeout/cancellation propagation, failed warm data fallback and unknown layout refusal",
+    "Monotonic DTC periods, failure backoff, valid baseline, manual clear readback, code ordering and raw status changes",
+    "Streaming snapshot history, gzip/plain equivalence, zero/null, connection and time gaps, point/event bounds and cancellation",
+    "Source-layout evidence does not identify hardware; corrupt/missing replies cannot pass comparison"
+  ],
+  "native": {
+    "device": "Owned Rexton_API36 / emulator-5560 / API36",
+    "data_source": "synthetic",
+    "final_release_apk_verified": true,
+    "warm_recovery": {
+      "same_recording": true,
+      "additional_fast_init": false,
+      "clear_sent": false,
+      "polling_resumed": true,
+      "automatic_dtc_read": true
+    },
+    "clear": {
+      "confirmation_survives_unchanged_background_reads_for_18_seconds": true,
+      "clear_tx_count": 1,
+      "result": "VERIFIED_EMPTY",
+      "independent_readback": true,
+      "polling_resumed_in_same_recording": true
+    },
+    "offline": {
+      "recovery_attempts": 3,
+      "no_further_commands_after_exhaustion": true,
+      "error_visible": true
+    },
+    "background": {
+      "same_recording": true,
+      "ecu_recovery_while_hidden": true,
+      "polling_continues": true,
+      "dtc_watch_continues": true,
+      "manual_pause_stops_commands": true
+    },
+    "history": {
+      "active_session_graphs": true,
+      "closed_gzip_graphs": true,
+      "automatic_closed_session_compression": true,
+      "rpm_speed_rail_first": true,
+      "synthetic_source_visible": true,
+      "visually_inspected": true
+    },
+    "cleanup": {
+      "owned_emulator_stopped": true,
+      "other_emulators_untouched": true,
+      "device_settings_changed": false
+    },
+    "screenshots": [
+      "verification/ui-0.8.1/final-warm-recovered.png",
+      "verification/ui-0.8.1/final-clear-resumed.png",
+      "verification/ui-0.8.1/final-session-graphs.png",
+      "verification/ui-0.8.1/final-offline-exhausted.png",
+      "verification/ui-0.8.1/final-background-manual-pause.png"
+    ]
+  },
+  "limits": [
+    "New version has not been physically accepted on the phone/Vgate/ECU",
+    "ECU hardware identity and physical calibration remain unconfirmed; table fit is not DCM identification",
+    "Background DTC timestamps bound first detection, not exact fault onset; intervals include queue/command duration",
+    "DTC watch runs only during active K-line polling; it does not clear faults",
+    "History displays five-minute windows with 5000 points per series and 300 events; overflow is explicit, raw remains intact",
+    "New factory tests, tuning, arbitrary identifier scanning and unverified ID commands are not added"
+  ],
+  "privacy": {
+    "new_vehicle_logs_published": false,
+    "new_vehicle_measurements_or_reports_published": false,
+    "native_inputs_synthetic": true
+  },
+  "impeccable_used": false
+}
