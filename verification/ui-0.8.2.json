@@ -1,0 +1,123 @@
+{
+  "version": "0.8.2",
+  "version_code": 18,
+  "source_tag": "v0.8.2",
+  "base_commit": "e5cdd46fdcf17658d15ec95abf6186139b43e60e",
+  "date": "2026-11-23",
+  "apk": {
+    "file": "RextonDiagnostics-0.8.2-debug.apk",
+    "size": 11945256,
+    "sha256": "241b2bac11da1fcf0d973f64afdaf42508e09a89e56ce720f88d108e429ebccd",
+    "ordinary_debug": true,
+    "zip_crc": true,
+    "zipalign": true,
+    "installed_apk_hash_matches": true,
+    "signer_sha256": "01ff38c688fe38f3ce2ace36c12080f8a39f03279f25f37b5a64867807a8ec8c"
+  },
+  "build": {
+    "result": "SUCCESS",
+    "core": {
+      "tests": 156,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "app": {
+      "tests": 52,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "python": {
+      "tests": 21,
+      "failures": 0
+    },
+    "lint": {
+      "errors": 0,
+      "existing_warnings": [
+        "UnusedAttribute",
+        "NewerVersionAvailable",
+        "NewerVersionAvailable",
+        "DataExtractionRules"
+      ]
+    }
+  },
+  "impeccable": {
+    "version": "4.8.0",
+    "context_loaded": true,
+    "target": "app/src/main/kotlin/dev/rexton/app/MainActivity.kt",
+    "guidance": [
+      "android",
+      "operate",
+      "distill",
+      "craft-floor",
+      "polish"
+    ],
+    "hooks_enabled": false,
+    "verification": "Native rendered screens and interaction checks; no browser mockup or automated detector quality claim"
+  },
+  "host_regressions": [
+    "Unconfirmed K-line status remains visible without an exception",
+    "Paused valid zero readings do not become a connection failure",
+    "Unknown layout stays visible; loading and disconnect retain their separate states"
+  ],
+  "native": {
+    "device": "Owned Rexton_API36 / API36 / emulator-5560",
+    "data_source": "synthetic",
+    "cases": {
+      "four_primary_destinations": true,
+      "eight_gauges_visible_at_default_font": true,
+      "dtc_codes_before_settings": true,
+      "menu_log_pid_system_back": true,
+      "day_and_night": true,
+      "font_scale_1_3": true,
+      "portrait_and_landscape_rail": true,
+      "window_insets_consumed_once": true,
+      "zip_toggle_row_labeled_and_clickable": true,
+      "selection_survives_activity_recreation": true,
+      "group_zip_json_members": 2,
+      "group_zip_json_event_counts": [
+        28971,
+        25319
+      ],
+      "plain_csv_rows": 18544,
+      "plain_csv_contains_single_clear_tx": true,
+      "export_notice_not_replayed_on_rotation": true,
+      "clear_confirmation_survives_17_seconds_of_unchanged_monitoring": true,
+      "clear_result": "VERIFIED_EMPTY",
+      "clear_tx_count": 1,
+      "clear_at_nonzero_simulated_rpm_and_speed": true,
+      "same_recording_and_polling_after_clear": true,
+      "graphs_loaded": true,
+      "oled_exit": true,
+      "manual_pause_stops_commands": true
+    },
+    "cleanup": {
+      "settings_restored": true,
+      "owned_emulator_stopped": true,
+      "other_emulators_untouched": true
+    },
+    "screenshots": [
+      "verification/ui-0.8.2/final-dashboard-day.png",
+      "verification/ui-0.8.2/final-dashboard-night.png",
+      "verification/ui-0.8.2/final-dashboard-font130.png",
+      "verification/ui-0.8.2/final-landscape-font130.png",
+      "verification/ui-0.8.2/final-sessions-day.png",
+      "verification/ui-0.8.2/final-export-options.png",
+      "verification/ui-0.8.2/graphs-day.png",
+      "verification/ui-0.8.2/clear-confirmation.png",
+      "verification/ui-0.8.2/clear-result.png"
+    ]
+  },
+  "limits": [
+    "Physical phone/Vgate and vehicle acceptance not performed in this UI pass",
+    "ECU model and physical calibration remain unconfirmed",
+    "TalkBack labels checked through accessibility hierarchy; spoken screen-reader output not exercised",
+    "Only presentation and UI state visibility changed; parsers, formulas, session storage and ELM commands unchanged"
+  ],
+  "privacy": {
+    "new_vehicle_logs_or_derived_reports_published": false,
+    "test_inputs_synthetic": true,
+    "global_user_config_modified": false
+  }
+}

@@ -5,6 +5,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -16,12 +17,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 
@@ -58,10 +61,20 @@ private val DayColors=lightColorScheme(
         Text(label,Modifier.weight(1f).padding(vertical=8.dp),style=MaterialTheme.typography.bodyLarge,color=if(enabled)MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha=.38f))
     }
 }
+@Composable internal fun ToggleSetting(label:String,checked:Boolean,onChange:(Boolean)->Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min=48.dp).toggleable(value=checked,role=Role.Switch,onValueChange=onChange).padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically) {
+        Text(label,Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.width(8.dp))
+        Switch(checked=checked,onCheckedChange=null)
+    }
+}
 @Composable internal fun TechnicalDetails(id: String, title: String = "Технические данные", content: @Composable ()->Unit) {
     var expanded by rememberSaveable(id){mutableStateOf(false)}
     Column {
-        TextButton(onClick={expanded=!expanded},contentPadding=PaddingValues(horizontal=0.dp,vertical=8.dp)) { Text(if(expanded)"$title · скрыть"else"$title · показать",style=MaterialTheme.typography.labelLarge) }
+        TextButton(onClick={expanded=!expanded},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).semantics{stateDescription=if(expanded)"Развёрнуто"else"Свёрнуто"},contentPadding=PaddingValues(horizontal=0.dp,vertical=8.dp)) {
+            Text(title,Modifier.weight(1f),style=MaterialTheme.typography.labelLarge)
+            Icon(painterResource(R.drawable.ic_expand),contentDescription=null,modifier=Modifier.rotate(if(expanded)180f else 0f))
+        }
         if(expanded)SelectionContainer{Column(Modifier.fillMaxWidth().padding(bottom=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){content()}}
     }
 }
@@ -84,7 +97,7 @@ private val DayColors=lightColorScheme(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun ValueAndUnit(value: Double?, unit: String) {
     FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(0.dp),itemVerticalAlignment=Alignment.Bottom) {
-        Text(displayValue(value),style=MaterialTheme.typography.headlineMedium.copy(fontSize=28.sp),fontFamily=FontFamily.Monospace,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Medium)
+        Text(displayValue(value),style=MaterialTheme.typography.headlineMedium,fontFamily=FontFamily.Monospace,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Medium)
         Text(unit,Modifier.padding(bottom=4.dp),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

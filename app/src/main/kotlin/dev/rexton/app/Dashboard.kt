@@ -42,9 +42,9 @@ import java.util.Locale
 @Composable private fun dashboardColumns()=GridCells.Adaptive(if(LocalDensity.current.fontScale>1.2f)220.dp else 160.dp)
 
 @Composable private fun MetricTile(title: String,value: Double?,unit: String,notice: String?,onDetails:()->Unit) {
-    Card(onClick=onDetails,modifier=Modifier.fillMaxWidth().heightIn(min=104.dp)) {
-        Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
-            Text(title,Modifier.heightIn(min=32.dp),style=MaterialTheme.typography.labelLarge,maxLines=2,overflow=TextOverflow.Ellipsis)
+    Card(onClick=onDetails,modifier=Modifier.fillMaxWidth().heightIn(min=88.dp)) {
+        Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+            Text(title,Modifier.heightIn(min=20.dp),style=MaterialTheme.typography.labelLarge,maxLines=2,overflow=TextOverflow.Ellipsis)
             ValueAndUnit(value,unit)
             notice?.let{Text(it,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.tertiary)}
         }
@@ -69,26 +69,26 @@ private fun kwpValueStatus(status: String)=when(status) {
     } }
     LazyVerticalGrid(columns=dashboardColumns(),modifier=Modifier.fillMaxSize(),contentPadding=PaddingValues(12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         item(span={GridItemSpan(maxLineSpan)}) { Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
-            Text("Двигатель · K-line",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
-            Text(if(s.dataSource=="recording")"Предварительно · запись поездки"else"Предварительные показания",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.tertiary)
-            ActionGroup {
-                Button(onClick={m.togglePolling()},enabled=s.connected&&(!s.busy || s.ecuRecovering)&&s.dataSource!="recording"){Text(if(s.polling)"Пауза"else"Начать опрос")}
-                OutlinedButton(onClick={m.legacyProbe()},enabled=s.connected&&!s.busy&&!s.polling&&s.dataSource!="recording"){Text("Снимок")}
+            Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Показания · предварительно",style=MaterialTheme.typography.titleSmall)
+                    Text(if(s.dataSource=="recording")"Запись поездки"else if(s.polling)"Опрос идёт"+(if(s.recording!=null)" · запись включена"else"")else"Опрос на паузе",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if(s.dataSource!="recording")FilledTonalButton(onClick={m.togglePolling()},enabled=s.connected&&(!s.busy || s.ecuRecovering)){Text(if(s.polling)"Пауза"else"Начать")}
             }
-            TimelineControls(s,m)
             val timestamp=s.kwpReadings.maxOfOrNull{it.updated}
-            Text(if(s.polling)s.kwpCycleMs?.let{String.format(Locale.US,"%.2f Гц · %.0f мс",1000.0/it,it)} ?: "Опрос…" else timestamp?.let{"Снимок · ${displayTime(it)}"} ?: "Ожидание данных",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if(s.polling)s.kwpCycleMs?.let{String.format(Locale.US,"%.2f Гц · %.0f мс",1000.0/it,it)} ?: "Ожидание цикла…"else timestamp?.let{"Последний снимок · ${displayTime(it)}"} ?: "Ожидание данных",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
             if(!s.connected && s.dataSource!="recording")TextButton(onClick=onConnection){Text("Открыть соединение")}
         } }
         items(s.kwpReadings,key={it.metric.id}) { r -> MetricTile(shortTitle(r.metric.id,r.metric.title),kwpTileValue(r,s.connected,s.dataSource=="recording"),r.metric.unit,if(r.status=="CANDIDATE_VALUE" && (s.connected || s.dataSource=="recording"))null else if(!s.connected && s.dataSource!="recording")"Нет связи"else kwpValueStatus(r.status)){selected=r.metric.id} }
+        item(span={GridItemSpan(maxLineSpan)}) { TimelineControls(s,m) }
         item(span={GridItemSpan(maxLineSpan)}) { KwpFieldsPanel(s) }
         item(span={GridItemSpan(maxLineSpan)}) { EcuComparisonPanel(s) }
-        item(span={GridItemSpan(maxLineSpan)}) { TechnicalDetails("dashboard-settings","Настройки и сведения") {
-            if(s.dataSource!="recording")DtcWatchSettings(s,m)
+        item(span={GridItemSpan(maxLineSpan)}) { TechnicalDetails("dashboard-settings","Настройки опроса") {
+            OutlinedButton(onClick={m.legacyProbe()},enabled=s.connected&&!s.busy&&!s.polling&&s.dataSource!="recording"){Text("Снять один снимок")}
             if(s.dataSource!="recording")ActionGroup { KwpPollingMode.entries.forEach { mode ->
                 FilterChip(selected=s.kwpPollingMode==mode,onClick={m.setKwpPollingMode(mode)},enabled=!s.busy&&!s.polling,label={Text(when(mode){KwpPollingMode.FAST->"Быстро";KwpPollingMode.COMPATIBLE->"Совместимый";KwpPollingMode.SLOW->"Пауза 1 с"})})
             } }
-            Text("Нажмите на показатель для времени, ECU и формулы. Чёрный экран — кнопка в верхней шапке.",style=MaterialTheme.typography.bodySmall)
             Text("Формулы предварительные, точная модель ECU не установлена. Сверьте показания с приборами автомобиля. Момент ECU расчётный. Наддув, педаль, EGR и передача пока не расшифрованы; raw B0/B1 сохранён.",style=MaterialTheme.typography.bodySmall)
         } }
     }
@@ -101,10 +101,9 @@ private fun kwpValueStatus(status: String)=when(status) {
 }
 
 @Composable internal fun DtcWatchSettings(s:DiagnosticState,m:DiagnosticsViewModel) {
-    Text("Фоновое чтение ошибок",style=MaterialTheme.typography.titleSmall)
     ActionGroup { DtcWatch.intervals.forEach { seconds ->
         FilterChip(selected=s.dtcWatchSeconds==seconds,onClick={m.setDtcWatchSeconds(seconds)},label={Text(if(seconds==0)"Выкл."else"$seconds с")})
     } }
     Text(s.dtcWatchStatus,style=MaterialTheme.typography.bodySmall)
-    Text("Между полными циклами показателей. Чтение добавляет паузу; отметка означает время обнаружения, не точный момент появления ошибки. Автоматического стирания нет.",style=MaterialTheme.typography.bodySmall)
+    Text("Чтение между циклами показателей. Метка означает время обнаружения, не возникновения ошибки. Стирание выполняется вручную.",style=MaterialTheme.typography.bodySmall)
 }

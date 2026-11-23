@@ -26,3 +26,14 @@ internal fun dtcEmptyText(verified: Boolean): String = if(verified)
 internal fun dtcCategoryText(category: String): String = when(category) {
     "confirmed"->"Сохранённые";"pending"->"Ожидающие";"permanent"->"Постоянные";"kwp-by-status","KWP"->"Список K-line";else->category
 }
+
+internal fun kwpStatusNeedsAttention(s:DiagnosticState):Boolean = s.connected && s.legacyProfile &&
+    !s.busy && !s.polling && !s.legacyRunning && !s.reconnecting && s.kwpReadings.any {
+        it.status in setOf("UNRECOGNIZED_LAYOUT","STALE_OR_INTERRUPTED","NO_DATA","VEHICLE_UNREACHABLE","UNVERIFIED_RESPONSE","NEGATIVE_RESPONSE")
+    }
+
+internal fun sessionLabel(id:String,zone:ZoneId=ZoneId.systemDefault()):String = runCatching {
+    val stamp=id.substringBefore('_')
+    val instant=Instant.parse(stamp.take(11)+stamp.substring(11,19).replace('-',':')+stamp.drop(19))
+    DateTimeFormatter.ofPattern("d MMM · HH:mm:ss",Locale.forLanguageTag("ru")).withZone(zone).format(instant)
+}.getOrDefault(id)

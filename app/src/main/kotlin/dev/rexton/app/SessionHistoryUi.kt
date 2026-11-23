@@ -10,6 +10,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import java.time.Instant
@@ -32,23 +34,28 @@ import kotlinx.coroutines.CancellationException
     Dialog(onDismissRequest=onDismiss,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize().padding(16.dp)) {
-                Text("Графики сессии",style=MaterialTheme.typography.titleLarge)
-                ActionGroup {TextButton(onClick=onDismiss){Text("Закрыть")};TextButton(onClick={reload++},enabled=!loading){Text("Обновить")}}
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                    IconButton(onClick=onDismiss){Icon(painterResource(R.drawable.ic_back),"Закрыть графики")}
+                    Text("Графики",Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
+                    TextButton(onClick={reload++},enabled=!loading){Text("Обновить")}
+                }
                 if(loading)LinearProgressIndicator(Modifier.fillMaxWidth())
                 error?.let{Text(it,color=MaterialTheme.colorScheme.error)}
                 history?.let { h ->
-                    Text(when(h.dataSource){"synthetic"->"Симулятор · не автомобиль";"recording"->"Воспроизведение · прошлые данные";"vehicle"->"Запись автомобиля";else->"Источник данных не установлен"},style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.tertiary)
+                    Text(when(h.dataSource){"synthetic"->"Симулятор · не автомобиль";"recording"->"Воспроизведение · прошлые данные";"vehicle"->"Запись автомобиля · предварительно";else->"Источник данных не установлен"},style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.tertiary)
                     Text("${displayTime(Instant.ofEpochMilli(h.start).toString())} — ${displayTime(Instant.ofEpochMilli(h.end).toString())}")
                     ActionGroup {
-                        OutlinedButton(onClick={end=h.start},enabled=!loading && h.start>h.first){Text("← Раньше")}
-                        OutlinedButton(onClick={end=minOf(h.last,h.end+SessionHistory.WINDOW_MS)},enabled=!loading && h.end<h.last){Text("Позже →")}
-                        TextButton(onClick={end=null;reload++},enabled=!loading){Text("Последние 5 минут")}
+                        TextButton(onClick={end=h.start},enabled=!loading && h.start>h.first){Text("Раньше")}
+                        TextButton(onClick={end=minOf(h.last,h.end+SessionHistory.WINDOW_MS)},enabled=!loading && h.end<h.last){Text("Позже")}
+                        if(h.end<h.last)TextButton(onClick={end=null;reload++},enabled=!loading){Text("К концу")}
                     }
-                    Text("Предварительные значения. У каждой шкалы свой диапазон. Линии обрываются при отсутствии данных более 1 с; пропуски не заполнены нулями.",style=MaterialTheme.typography.bodySmall)
                     if(h.limited)Text("Окно превышает лимит точек или событий; показана часть данных. Полный raw сохранён.",color=MaterialTheme.colorScheme.tertiary)
                     LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                         if(h.series.isEmpty())item{Text("В этом окне нет показателей K-line")}
                         items(h.series,key={it.id}) { series -> HistoryPlot(series,h) }
+                        item{TechnicalDetails("history-guide","Как читать графики") {
+                            Text("Значения предварительные. У каждого ряда своя шкала. Пропуски более 1 с не соединяются и не заполняются нулями. Вертикальные линии — события журнала.",style=MaterialTheme.typography.bodySmall)
+                        }}
                         item{Text("События окна",style=MaterialTheme.typography.titleMedium)}
                         items(h.events){e->Text("${displayTime(Instant.ofEpochMilli(e.time).toString())} · ${e.title}",style=MaterialTheme.typography.bodySmall)}
                     }
@@ -61,7 +68,7 @@ import kotlinx.coroutines.CancellationException
     val values=series.points.mapNotNull{it.value}
     val low=values.minOrNull();val high=values.maxOrNull()
     val color=MaterialTheme.colorScheme.primary;val eventColor=MaterialTheme.colorScheme.tertiary.copy(alpha=.4f)
-    OutlinedCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) {
+    Column(Modifier.fillMaxWidth().padding(vertical=8.dp)) {
         Text(series.title,style=MaterialTheme.typography.titleSmall)
         Text(if(low==null || high==null)"Нет подтверждённых значений"else String.format(Locale.ROOT,"%.2f … %.2f %s",low,high,series.unit),style=MaterialTheme.typography.bodySmall)
         Canvas(Modifier.fillMaxWidth().height(100.dp)) {
@@ -69,9 +76,14 @@ import kotlinx.coroutines.CancellationException
                 fun x(t:Long)=((t-h.start).toDouble()/maxOf(1L,h.end-h.start)*size.width).toFloat()
                 fun y(v:Double)=if(high==low)size.height/2 else (size.height-(v-low)/(high-low)*size.height).toFloat()
                 h.events.forEach{drawLine(eventColor,Offset(x(it.time),0f),Offset(x(it.time),size.height),1.dp.toPx())}
-                series.points.forEach{p->p.value?.let{drawCircle(color,1.5.dp.toPx(),Offset(x(p.time),y(it)))}}
+                series.points.forEachIndexed { i,p ->
+                    val previous=series.points.getOrNull(i-1)?.let{SessionHistory.connected(it,p)}==true
+                    val next=series.points.getOrNull(i+1)?.let{SessionHistory.connected(p,it)}==true
+                    if(!previous && !next)p.value?.let{drawCircle(color,2.dp.toPx(),Offset(x(p.time),y(it)))}
+                }
                 series.points.zipWithNext().forEach{(a,b)->if(SessionHistory.connected(a,b))drawLine(color,Offset(x(a.time),y(a.value!!)),Offset(x(b.time),y(b.value!!)),1.5.dp.toPx())}
             }
         }
-    } }
+        HorizontalDivider(Modifier.padding(top=8.dp))
+    }
 }
