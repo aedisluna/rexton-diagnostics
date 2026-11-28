@@ -19,6 +19,9 @@ import org.json.JSONObject
     var loss by rememberSaveable{mutableStateOf(false)}
     var history by rememberSaveable{mutableStateOf(false)}
     var selected by rememberSaveable{mutableStateOf<String?>(null)}
+    var graphSession by rememberSaveable{mutableStateOf<String?>(null)}
+    var graphFocus by rememberSaveable{mutableStateOf<Long?>(null)}
+    var graphEvent by rememberSaveable{mutableStateOf<String?>(null)}
     ActionGroup {
         OutlinedButton(onClick={editing=true},enabled=s.recording!=null && s.dataSource!="recording"){Text("Метка события")}
         TextButton(onClick={history=true},enabled=s.markers.isNotEmpty()){Text("События (${s.markers.size})")}
@@ -35,25 +38,29 @@ import org.json.JSONObject
     s.markers.firstOrNull{it.id==selected}?.let { marker ->
         val data=remember(marker.snapshot){JSONObject(marker.snapshot)}
         val before=s.markers.firstOrNull{it.id==data.optString("related_marker_id")}
-        val previous=remember(before?.snapshot){before?.let{JSONObject(it.snapshot).getJSONArray("telemetry")}}
         AlertDialog(onDismissRequest={selected=null},title={Text(marker.title)},text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Text(displayTime(marker.timestamp));Text(marker.detail)
             val dtcs=data.getJSONArray("known_dtcs")
             Text(if(data.optString("dtc_snapshot_status")=="NO_VALID_READ")"Подтверждённого чтения DTC нет"else if(dtcs.length()==0)"Последнее чтение DTC: кодов нет"else"Последние известные DTC: "+(0 until dtcs.length()).joinToString{dtcs.getJSONObject(it).getString("code")})
-            if(before!=null)Text("Сравнение с ${displayTime(before.timestamp)}. Время каждого измерения указано ниже.",style=MaterialTheme.typography.bodySmall)
-            val values=data.getJSONArray("telemetry")
-            for(i in 0 until values.length()) {
-                val row=values.getJSONObject(i);val id=row.optString("metric_id",row.optString("title"))
-                val title=LegacyKwpDecoder.metrics.firstOrNull{it.id==id}?.title ?: id
-                val old=previous?.let{array->(0 until array.length()).map{array.getJSONObject(it)}.firstOrNull{it.optString("metric_id",it.optString("title"))==id && it.optString("unit")==row.optString("unit")}}
-                val value=if(row.isNull("value"))"Нет данных"else row.get("value").toString()+" "+row.optString("unit")
-                val prior=if(old!=null && !old.isNull("value"))old.get("value").toString()+" → "else""
-                Text("$title: $prior$value",style=MaterialTheme.typography.bodyMedium)
-                Text("Измерено: ${row.optString("timestamp")}",style=MaterialTheme.typography.bodySmall)
+            if(before!=null)Text("Связанная метка: ${displayTime(before.timestamp)}",style=MaterialTheme.typography.bodySmall)
+            TextButton(onClick={
+                graphSession=data.optString("session_id");graphFocus=historyTime(marker.timestamp);graphEvent=HistoryEvent.from(data)?.key
+                selected=null;history=false
+            },enabled=data.optString("session_id").let{it.isNotBlank() && it!="null"}){Text("Сравнить до/после")}
+            TechnicalDetails("marker-snapshot-${marker.id}","Показатели в момент метки") {
+                val values=data.getJSONArray("telemetry")
+                for(i in 0 until values.length()) {
+                    val row=values.getJSONObject(i);val id=row.optString("metric_id",row.optString("title"))
+                    val title=LegacyKwpDecoder.metrics.firstOrNull{it.id==id}?.title ?: id
+                    val value=if(row.isNull("value"))"Нет данных"else row.get("value").toString()+" "+row.optString("unit")
+                    Text("$title: $value",style=MaterialTheme.typography.bodyMedium)
+                    Text("Время отсчёта: ${row.optString("timestamp")}",style=MaterialTheme.typography.bodySmall)
+                }
             }
             TechnicalDetails("marker-${marker.id}","Raw, поля и источники"){Text(marker.snapshot,fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.bodySmall)}
         }},confirmButton={TextButton(onClick={selected=null}){Text("Закрыть")}})
     }
+    graphSession?.let{id->SessionHistoryDialog(id,m,graphFocus,graphEvent){graphSession=null;graphFocus=null;graphEvent=null}}
 }
 
 @Composable internal fun KwpFieldsPanel(s:DiagnosticState) {

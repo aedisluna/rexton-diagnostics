@@ -17,13 +17,17 @@ object TimelineEvents {
         s.kwpReadings.forEach{telemetry.put(KwpReadingExport.event(JSONObject(),it,s.kwpBlocks.takeIf{s.connected || s.dataSource=="recording"}?.firstOrNull{b->KwpResponses.baseCommand(b.reply.command)==it.metric.request}?.reply?.commandId))}
         s.readings.forEach{telemetry.put(JSONObject().put("pid",it.pid).put("title",it.title).put("ecu",it.ecu ?: JSONObject.NULL).put("value",if(it.status.startsWith("Устарело"))JSONObject.NULL else it.value ?: JSONObject.NULL).put("unit",it.unit).put("status",it.status).put("timestamp",it.updated))}
         return base.put("marker_id",UUID.randomUUID().toString()).put("marker_kind",kind).put("detail",detail.take(200)).put("related_marker_id",related ?: JSONObject.NULL)
-            .put("telemetry",telemetry).put("candidate_fields",JSONArray(if(s.connected || s.dataSource=="recording")s.kwpBlocks.flatMap{KwpFieldInspector.inspect(it)}.map{fieldJson(it)}else emptyList<JSONObject>()))
+            .put("telemetry",telemetry).put("candidate_fields",JSONArray(if(s.connected || s.dataSource=="recording")s.kwpBlocks.flatMap{block->
+                val sample=s.kwpReadings.firstOrNull{it.metric.request==KwpResponses.baseCommand(block.reply.command) && it.rawHex==block.messages.firstOrNull()?.rawHex}
+                KwpFieldInspector.inspect(block).map{fieldJson(it).put("timestamp",sample?.updated ?: JSONObject.NULL).put("command_id",block.reply.commandId).put("connection_epoch",if(sample!=null)s.connectionId else JSONObject.NULL)}
+            }else emptyList<JSONObject>()))
             .put("known_dtcs",JSONArray(s.dtcs.map{JSONObject().put("code",it.code).put("ecu",it.ecu ?: JSONObject.NULL).put("status_byte",it.statusByte ?: JSONObject.NULL)}))
             .put("dtc_snapshot_status",when { s.kwpDtcRead?.valid==true -> "LAST_READ_VALID";s.dtcs.isNotEmpty()->"LAST_KNOWN_UNCONFIRMED";else->"NO_VALID_READ" }).put("related_command_ids",JSONArray(if(s.connected || s.dataSource=="recording")s.kwpBlocks.map{it.reply.commandId}else emptyList<Long>()))
     }
+    fun title(kind:String):String=when(kind){"user"->"Метка пользователя";"power_loss"->"Потеря тяги · метка";"dtc_read_start"->"Чтение DTC начато";"dtc_read_result"->"Результат чтения DTC";"dtc_clear_start"->"Перед стиранием DTC";"dtc_clear_result"->"Результат стирания DTC";"dtc_followup"->"Первый снимок после DTC";"dtc_watch_start"->"Фоновое чтение DTC";"dtc_watch_baseline"->"Начальный список DTC";"dtc_watch_change"->"Изменился список DTC";"dtc_watch_unconfirmed"->"DTC не подтверждены";"ecu_no_data"->"ECU не выдал данные";"ecu_recovery_attempt"->"Восстановление K-line";"ecu_recovery_success"->"K-line восстановлен";"connection_lost"->"Связь потеряна";"reconnect_attempt"->"Восстановление связи";"reconnect_success"->"Связь восстановлена";else->kind}
     fun marker(event:JSONObject):TimelineMarker {
         val kind=event.getString("marker_kind")
-        val title=when(kind){"user"->"Метка пользователя";"power_loss"->"Потеря тяги · метка";"dtc_read_start"->"Чтение DTC начато";"dtc_read_result"->"Результат чтения DTC";"dtc_clear_start"->"Перед стиранием DTC";"dtc_clear_result"->"Результат стирания DTC";"dtc_followup"->"Первый снимок после DTC";"dtc_watch_start"->"Фоновое чтение DTC";"dtc_watch_baseline"->"Начальный список DTC";"dtc_watch_change"->"Изменился список DTC";"dtc_watch_unconfirmed"->"DTC не подтверждены";"ecu_no_data"->"ECU не выдал данные";"ecu_recovery_attempt"->"Восстановление K-line";"ecu_recovery_success"->"K-line восстановлен";"connection_lost"->"Связь потеряна";"reconnect_attempt"->"Восстановление связи";"reconnect_success"->"Связь восстановлена";else->kind}
+        val title=title(kind)
         return TimelineMarker(event.getString("marker_id"),kind,title,event.getString("timestamp"),event.optString("detail"),event.toString(2))
     }
 }

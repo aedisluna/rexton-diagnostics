@@ -38,7 +38,7 @@ interface DiagnosticsActions {
     fun togglePolling()
     fun pausePolling()
     fun toggleRecording()
-    suspend fun loadHistory(id:String,end:Long?):SessionHistory
+    suspend fun loadHistory(id:String,end:Long?,focus:Long?=null):SessionHistory
     fun refreshSessions()
     fun export(ids: List<String>,json: Boolean,destination: android.net.Uri,compressed: Boolean = false)
     fun exportResult(error: String?)

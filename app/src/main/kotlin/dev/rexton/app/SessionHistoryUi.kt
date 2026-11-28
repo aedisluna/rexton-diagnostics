@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -17,19 +18,26 @@ import androidx.compose.ui.window.DialogProperties
 import java.time.Instant
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
-@Composable internal fun SessionHistoryDialog(id:String,m:DiagnosticsViewModel,onDismiss:()->Unit) {
+@Composable internal fun SessionHistoryDialog(id:String,m:DiagnosticsViewModel,initialFocus:Long?=null,initialEventKey:String?=null,onDismiss:()->Unit) {
     var end by rememberSaveable(id){mutableStateOf<Long?>(null)}
+    var focus by rememberSaveable(id){mutableStateOf(initialFocus)}
+    var selectedKey by rememberSaveable(id){mutableStateOf(initialEventKey)}
+    var requestNumber by remember(id){mutableIntStateOf(0)}
+    val listState=rememberLazyListState()
+    val scope=rememberCoroutineScope()
     var reload by remember(id){mutableIntStateOf(0)}
     var history by remember(id){mutableStateOf<SessionHistory?>(null)}
     var error by remember(id){mutableStateOf<String?>(null)}
     var loading by remember(id){mutableStateOf(true)}
-    LaunchedEffect(id,end,reload) {
+    LaunchedEffect(id,end,focus,reload) {
+        val request=++requestNumber
         loading=true;error=null
-        try { history=m.loadHistory(id,end) }
+        try { val result=m.loadHistory(id,end,focus);if(request==requestNumber)history=result }
         catch(e:CancellationException){throw e}
-        catch(e:Exception){history=null;error=e.message ?: "Не удалось прочитать запись"}
-        finally{loading=false}
+        catch(e:Exception){if(request==requestNumber){history=null;error=e.message ?: "Не удалось прочитать запись"}}
+        finally{if(request==requestNumber)loading=false}
     }
     Dialog(onDismissRequest=onDismiss,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
@@ -45,26 +53,33 @@ import kotlinx.coroutines.CancellationException
                     Text(when(h.dataSource){"synthetic"->"Симулятор · не автомобиль";"recording"->"Воспроизведение · прошлые данные";"vehicle"->"Запись автомобиля · предварительно";else->"Источник данных не установлен"},style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.tertiary)
                     Text("${displayTime(Instant.ofEpochMilli(h.start).toString())} — ${displayTime(Instant.ofEpochMilli(h.end).toString())}")
                     ActionGroup {
-                        TextButton(onClick={end=h.start},enabled=!loading && h.start>h.first){Text("Раньше")}
-                        TextButton(onClick={end=minOf(h.last,h.end+SessionHistory.WINDOW_MS)},enabled=!loading && h.end<h.last){Text("Позже")}
-                        if(h.end<h.last)TextButton(onClick={end=null;reload++},enabled=!loading){Text("К концу")}
+                        if(focus!=null)TextButton(onClick={end=h.end;focus=null;selectedKey=null},enabled=!loading){Text("Окно 5 минут")}
+                        if(focus==null)TextButton(onClick={end=h.start},enabled=!loading && h.start>h.first){Text("Раньше")}
+                        if(focus==null)TextButton(onClick={end=minOf(h.last,h.end+SessionHistory.WINDOW_MS)},enabled=!loading && h.end<h.last){Text("Позже")}
+                        if(focus==null && h.end<h.last)TextButton(onClick={end=null;reload++},enabled=!loading){Text("К концу")}
                     }
                     if(h.limited)Text("Окно превышает лимит точек или событий; показана часть данных. Полный raw сохранён.",color=MaterialTheme.colorScheme.tertiary)
-                    LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                    LazyColumn(Modifier.weight(1f),state=listState,verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                        item { TechnicalDetails("history-events-$id","События окна (${h.events.count{it.kind!="dtc_watch_start"}})") {
+                            val events=h.events.filter{it.kind!="dtc_watch_start"}
+                            if(events.isEmpty())Text("В этом окне нет меток",style=MaterialTheme.typography.bodySmall)
+                            events.forEach { e -> TextButton(onClick={focus=e.time;selectedKey=e.key;scope.launch{listState.scrollToItem(0)}},enabled=!loading){Text("${displayTime(Instant.ofEpochMilli(e.time).toString())} · ${e.title}",style=MaterialTheme.typography.bodySmall)} }
+                        }}
+                        val selected=h.events.firstOrNull{it.key==selectedKey}
+                        if(focus!=null && selected!=null)item{EventComparisonPanel(h,selected)}
+                        if(focus!=null && selected==null)item{Text("Метка в снимке окна не найдена; обновите запись")}
                         if(h.series.isEmpty())item{Text("В этом окне нет показателей K-line")}
-                        items(h.series,key={it.id}) { series -> HistoryPlot(series,h) }
+                        items(h.series,key={it.id}) { series -> HistoryPlot(series,h,selectedKey) }
                         item{TechnicalDetails("history-guide","Как читать графики") {
                             Text("Значения предварительные. У каждого ряда своя шкала. Пропуски более 1 с не соединяются и не заполняются нулями. Вертикальные линии — события журнала.",style=MaterialTheme.typography.bodySmall)
                         }}
-                        item{Text("События окна",style=MaterialTheme.typography.titleMedium)}
-                        items(h.events){e->Text("${displayTime(Instant.ofEpochMilli(e.time).toString())} · ${e.title}",style=MaterialTheme.typography.bodySmall)}
                     }
                 }
             }
         }
     }
 }
-@Composable private fun HistoryPlot(series:HistorySeries,h:SessionHistory) {
+@Composable private fun HistoryPlot(series:HistorySeries,h:SessionHistory,selectedKey:String?) {
     val values=series.points.mapNotNull{it.value}
     val low=values.minOrNull();val high=values.maxOrNull()
     val color=MaterialTheme.colorScheme.primary;val eventColor=MaterialTheme.colorScheme.tertiary.copy(alpha=.4f)
@@ -75,7 +90,7 @@ import kotlinx.coroutines.CancellationException
             if(low!=null && high!=null) {
                 fun x(t:Long)=((t-h.start).toDouble()/maxOf(1L,h.end-h.start)*size.width).toFloat()
                 fun y(v:Double)=if(high==low)size.height/2 else (size.height-(v-low)/(high-low)*size.height).toFloat()
-                h.events.forEach{drawLine(eventColor,Offset(x(it.time),0f),Offset(x(it.time),size.height),1.dp.toPx())}
+                h.events.filter{it.kind!="dtc_watch_start"}.forEach{drawLine(if(it.key==selectedKey)eventColor.copy(alpha=.9f)else eventColor,Offset(x(it.time),0f),Offset(x(it.time),size.height),if(it.key==selectedKey)2.dp.toPx()else 1.dp.toPx())}
                 series.points.forEachIndexed { i,p ->
                     val previous=series.points.getOrNull(i-1)?.let{SessionHistory.connected(it,p)}==true
                     val next=series.points.getOrNull(i+1)?.let{SessionHistory.connected(p,it)}==true

@@ -66,13 +66,14 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
         refreshSessions()
     }
     private fun maintainStorage() { archiveRequests.trySend(Unit) }
-    private fun marker(kind:String,detail:String,related:String?=null):String? {
+    private fun marker(kind:String,detail:String,related:String?=null,observationFrom:String?=null,observationTo:String?=null):String? {
         val owner=generation
         val snapshot=state.value
         val session=store.active ?: return null
         if(snapshot.connectionId!=owner)return null
         return try {
             val data=TimelineEvents.create(event("timeline_marker",snapshot),snapshot,kind,detail,related)
+            if(observationTo!=null)data.put("previous_valid_read_timestamp",observationFrom ?: JSONObject.NULL).put("detected_at",observationTo)
             store.append(data,owner,session)
             if(owner!=generation || store.active!=session)return null
             state.update{if(it.connectionId==owner && it.recording==session)it.copy(markers=(it.markers+TimelineEvents.marker(data)).takeLast(50))else it}
@@ -672,7 +673,7 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
         if(watched) {
             store.append(event("dtc_watch_result").put("status",read.status).put("command_id",read.reply.commandId).put("previous_valid_read_timestamp",change?.previousTimestamp ?: JSONObject.NULL).put("detected_at",observedAt).put("changed",change!=null).put("baseline",change?.baseline ?: false).put("pre_clear_codes",change?.before?.let{JSONArray(it.map{d->d.code})} ?: JSONObject.NULL).put("post_clear_codes",if(read.valid)JSONArray(read.codes.map{it.code})else JSONObject.NULL).put("detail","Время обнаружения; точное время возникновения ECU не сообщает"),owner)
             if(change!=null) {
-                val id=marker(if(change.baseline)"dtc_watch_baseline"else"dtc_watch_change",if(change.baseline)"Первый подтверждённый фоновый список: ${read.codes.joinToString{it.code}.ifBlank{"пусто"}}"else "Изменение DTC: ${change.before.orEmpty().joinToString{it.code}.ifBlank{"пусто"}} → ${read.codes.joinToString{it.code}.ifBlank{"пусто"}}. Время обнаружения")
+                val id=marker(if(change.baseline)"dtc_watch_baseline"else"dtc_watch_change",if(change.baseline)"Первый подтверждённый фоновый список: ${read.codes.joinToString{it.code}.ifBlank{"пусто"}}"else "Изменение DTC: ${change.before.orEmpty().joinToString{it.code}.ifBlank{"пусто"}} → ${read.codes.joinToString{it.code}.ifBlank{"пусто"}}. Время обнаружения",observationFrom=change.previousTimestamp,observationTo=change.timestamp)
                 id?.let{dtcFollowup=DtcFollowup(it,owner,System.nanoTime()+30_000_000_000L)}
             }
         }
@@ -797,9 +798,9 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
         if(store.active==null)setBackgroundRecording(false)
         maintainStorage()
     }
-    override suspend fun loadHistory(id:String,end:Long?):SessionHistory = withContext(Dispatchers.IO) {
+    override suspend fun loadHistory(id:String,end:Long?,focus:Long?):SessionHistory = withContext(Dispatchers.IO) {
         val context=currentCoroutineContext()
-        store.history(id,end){context.ensureActive()}
+        store.history(id,end,focus){context.ensureActive()}
     }
     override fun refreshSessions(){state.update { it.copy(sessions=store.list()) };maintainStorage()}
     override fun export(ids: List<String>,json: Boolean,destination: android.net.Uri,compressed: Boolean) {

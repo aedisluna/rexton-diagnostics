@@ -93,8 +93,8 @@ class SessionStore(private val directory: File,private val vehicleProfile:()->Ve
                 consume(event)
             } }
     }
-    fun history(id:String,end:Long?,check:()->Unit):SessionHistory = withSnapshots(listOf(id)) { sources ->
-        SessionHistory.read(end){consume->eachEvent(sources.single()){event->check();consume(event)}}
+    fun history(id:String,end:Long?,focus:Long?=null,check:()->Unit):SessionHistory = withSnapshots(listOf(id)) { sources ->
+        SessionHistory.read(end,focus){consume->eachEvent(sources.single()){event->check();consume(event)}}
     }
     fun exportZip(id: String,json: Boolean,output: OutputStream) = exportZip(listOf(id),json,output)
     fun exportZip(ids: List<String>,json: Boolean,output: OutputStream) {

@@ -35,4 +35,17 @@ class TimelineEventsTest {
         assertFalse(output.toString("UTF-8").contains("obsolete-marker"));store.finish()
     }
 
+    @Test fun candidateTimestampComesFromMatchingRawReadingNotMarkerTime() {
+        val bytes=listOf(0xAF,0xF1,0x10,0x61,0xB1)+List(45){0}
+        val raw=(bytes+listOf(bytes.sum() and 255)).joinToString(""){"%02X".format(it)}
+        val reply=ElmReply(LegacyKwpCommand.BLOCK_B1,raw,ReplyStatus.OK,1,42)
+        val block=KwpResponses.parse(reply);val readings=LegacyKwpDecoder.decode(reply,"sample-time")
+        val state=DiagnosticState(connected=true,connectionId=8,kwpBlocks=listOf(block),kwpReadings=readings)
+        val fields=TimelineEvents.create(JSONObject().put("timestamp","marker-time"),state,"user","").getJSONArray("candidate_fields")
+        assertTrue(fields.length()>0)
+        for(n in 0 until fields.length()){val row=fields.getJSONObject(n);assertEquals("sample-time",row.getString("timestamp"));assertEquals(42,row.getInt("command_id"));assertEquals(8,row.getInt("connection_epoch"))}
+        val unknown=TimelineEvents.create(JSONObject(),state.copy(kwpReadings=readings.map{it.copy(rawHex="different")}),"user","").getJSONArray("candidate_fields")
+        assertTrue(unknown.getJSONObject(0).isNull("timestamp"));assertTrue(unknown.getJSONObject(0).isNull("connection_epoch"))
+    }
+
 }

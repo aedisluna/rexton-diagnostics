@@ -1,0 +1,88 @@
+{
+  "version": "0.8.6",
+  "version_code": 22,
+  "source_tag": "v0.8.6",
+  "date": "2026-11-28",
+  "base_commit": "b8618863996b8c81dc90de4d3abc3a20ee3543ab",
+  "apk": {
+    "file": "RextonDiagnostics-0.8.6-debug.apk",
+    "size": 11980488,
+    "sha256": "01a514e45f3e38484e307eb611bb2c19f11e89a06582ee31298aacbfcab945d9",
+    "ordinary_debug": true,
+    "zip_crc": true,
+    "zipalign": true,
+    "installed_apk_hash_matches": true,
+    "signer_sha256": "01ff38c688fe38f3ce2ace36c12080f8a39f03279f25f37b5a64867807a8ec8c"
+  },
+  "build": {
+    "result": "SUCCESS",
+    "command": ".\\gradlew.bat :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --offline --no-daemon --console=plain --gradle-user-home H:/Projects/Map/.gradle-user-home",
+    "core": {
+      "tests": 168,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "app": {
+      "tests": 76,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "lint": {
+      "errors": 0,
+      "warnings": [
+        "UnusedAttribute",
+        "DataExtractionRules"
+      ]
+    },
+    "python": {
+      "tests": 36,
+      "failures": 0,
+      "command": "python -m unittest discover -s tools -p \"test_*.py\""
+    }
+  },
+  "native": {
+    "device": "Owned Rexton_API36 / API36 / emulator-5560",
+    "data_source": "synthetic",
+    "cases": {
+      "current_marker_opens_focused_comparison": true,
+      "candidate_timestamp_command_and_epoch_present": true,
+      "refresh_keeps_selected_event_and_focus": true,
+      "nearest_samples_displayed_with_actual_times": true,
+      "five_tail_words_BE_and_LE_without_cylinder_assignment": true,
+      "saved_GZIP_session_event_selection": true,
+      "activity_rotation_preserves_selection_and_focus": true,
+      "manual_pause_stops_TX": true,
+      "one_clear_confirmation": true,
+      "clear_result": "VERIFIED_EMPTY",
+      "ATFI_count": 1,
+      "clear_count": 1,
+      "poll_before_after_same_file": true,
+      "no_extra_B2_or_50_requests": true,
+      "session_end_written": true
+    },
+    "cleanup": {
+      "settings_restored": true,
+      "owned_emulator_stopped": true,
+      "other_emulators_untouched": true
+    },
+    "screenshots": [
+      "verification/ui-0.8.6/comparison.png",
+      "verification/ui-0.8.6/raw-tail.png",
+      "verification/ui-0.8.6/saved-session.png"
+    ]
+  },
+  "limits": [
+    "Physical phone/Vgate background acceptance was not performed",
+    "Fuel portions and pressure roles/calibration remain preliminary",
+    "Raw B1 tail positions are not confirmed cylinder numbers or injector-health percentages",
+    "DTC detection time is an observation interval, not exact fault onset",
+    "Only nearest samples are compared; no automatic causal limp-mode diagnosis or data repair"
+  ],
+  "privacy": {
+    "new_vehicle_logs_or_derived_reports_published": false,
+    "native_inputs_synthetic": true,
+    "global_user_config_modified": false
+  }
+}
