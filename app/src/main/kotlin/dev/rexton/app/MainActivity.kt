@@ -95,7 +95,7 @@ private val sessionIdsSaver=listSaver<List<String>,String>(save={it},restore={it
         }
     }
     fun selectPage(value:Int){page=value;if(value==5)model.refreshSessions()}
-    BackHandler(enabled=page in listOf(3,4)){selectPage(0)}
+    BackHandler(enabled=page in listOf(3,4,6)){selectPage(0)}
     DiagnosticTheme {
         if(blackScreen && state.connected && state.recording!=null)BlackRecordingScreen{blackScreen=false}
         else BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -121,6 +121,7 @@ private val sessionIdsSaver=listSaver<List<String>,String>(save={it},restore={it
                                     2 -> DtcScreen(state,model){selectPage(0)}
                                     3 -> PidScreen(state,model){selectPage(0)}
                                     4 -> LogScreen(state)
+                                    6 -> VehicleProfileScreen(state,model)
                                     5 -> SessionScreen(state,model,selectedSessions,onSelectionChange={selectedSessions=it.toList()}) { ids,json,compressed ->
                                         exportIds=ids.toList()
                                         if(compressed) {
@@ -253,7 +254,7 @@ private val sessionIdsSaver=listSaver<List<String>,String>(save={it},restore={it
             TechnicalDetails("manual-setup","Описания из мануала") {
                 Text("Выбор относится только к описаниям DTC. Модель ECU автомобиля пока не подтверждена.",style=MaterialTheme.typography.bodyMedium)
                 Column(Modifier.selectableGroup()) {
-                    listOf("UNKNOWN" to "Не установлен — только коды","D27DT_EU4" to "D27DT · Euro 4","D27DTP_EU4" to "D27DTP · Euro 4").forEach{(id,title)->ChoiceOption(title,s.manualVariant==id){m.setManualVariant(id)}}
+                    listOf("UNKNOWN" to "Экология не подтверждена — только коды","D27DT_EU4" to "D27DT · Euro 4").forEach{(id,title)->ChoiceOption(title,s.manualVariant==id){m.setManualVariant(id)}}
                 }
                 Text("ECU двигателя для описаний",style=MaterialTheme.typography.titleSmall)
                 val ecus=(s.support.mapNotNull{it.ecu}+s.dtcs.mapNotNull{it.ecu}+(if(s.legacyProfile)s.kwpBlocks.filter{it.status=="RAW_RECEIVED"}.flatMap{b->b.messages.mapNotNull{it.ecu}}else emptyList())+listOfNotNull(s.kwpDtcRead?.takeIf{it.valid}?.let{"10"})).distinct()

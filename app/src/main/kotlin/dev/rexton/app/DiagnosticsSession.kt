@@ -16,7 +16,8 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
     private val state = MutableStateFlow(DiagnosticState())
     override val ui = state.asStateFlow()
     override val discovery = DeviceDiscovery(application, sessionScope, ::diagnostic)
-    private val store = SessionStore(File(application.filesDir,"sessions"))
+    private val profileStore=VehicleProfileStore(File(application.filesDir,"vehicle-profile.json"))
+    private val store = SessionStore(File(application.filesDir,"sessions")){profileStore.current}
     private val exportLock=Any()
     private var engine: ElmEngine? = null
     private var transport: ElmTransport? = null
@@ -51,6 +52,7 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
         (0 until array.length()).map { i -> val o=array.getJSONObject(i); ManualDefinition(o.getString("code"),o.getString("description"),o.getString("manual"),o.getString("edition"),o.getString("page"),o.getString("ecuProfile"),o.getString("sourceUrl")) }
     }.getOrDefault(emptyList())
     init {
+        state.update{it.copy(vehicleProfile=profileStore.current,profileError=profileStore.error)}
         sessionScope.launch(Dispatchers.IO) {
             for(request in archiveRequests) {
                 state.update{it.copy(archiving=true,storageError=null)}
@@ -96,11 +98,31 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
     }
     override fun scan() { try { state.update { it.copy(error=null,bonded=discovery.bonded()) }; discovery.scan() } catch (e:Exception) { fail(e) } }
     override fun refreshBonded() { try { state.update { it.copy(bonded=discovery.bonded()) } } catch(e:Exception) { fail(e) } }
-    override fun setManualVariant(variant: String) { state.update { it.copy(manualVariant=variant) } }
+    override fun saveVehicleProfile(model:String,part:String,hardware:String,software:String) {
+        if(state.value.profileSaving)return
+        val profile=try{VehicleProfile(model,part,hardware,software).normalized()}catch(e:IllegalArgumentException){state.update{it.copy(profileError=e.message,profileStatus=null)};return}
+        state.update{it.copy(profileSaving=true,profileError=null,profileStatus=null)}
+        sessionScope.launch(Dispatchers.IO) {
+            try {
+                profileStore.save(profile)
+                withContext(Dispatchers.Main.immediate) {
+                    state.update{it.copy(vehicleProfile=profile,profileError=null,profileStatus="Сохранено в приложении; идентификация ECU не подтверждена")}
+                    val owner=generation;val recording=store.active
+                    if(recording!=null)store.append(VehicleProfileJson.sessionEvent(event("vehicle_profile_update"),profile),owner,recording)
+                }
+            }catch(e:CancellationException){throw e}
+            catch(e:Exception){state.update{it.copy(profileError="Не удалось завершить сохранение профиля: ${e.message}",profileStatus=null)}}
+            finally{state.update{it.copy(profileSaving=false)}}
+        }
+    }
+    override fun setManualVariant(variant: String) {
+        if(!VehicleProfile.allowsManualVariant(variant))return
+        state.update { it.copy(manualVariant=variant) }
+    }
     override fun setManualEcu(ecu: String?) { state.update { it.copy(manualEcu=ecu) } }
     override fun description(code: String, ecu: String?): ManualDefinition? {
         val variant=state.value.manualVariant
-        if (variant=="UNKNOWN" || ecu==null || ecu!=state.value.manualEcu) return null
+        if (variant=="UNKNOWN" || !VehicleProfile.allowsManualVariant(variant) || ecu==null || ecu!=state.value.manualEcu) return null
         return manualEntries.firstOrNull { it.code==code && it.ecuProfile.split('|').contains(variant) }
     }
     private fun fail(e: Exception) { val text=e.message ?: e.javaClass.simpleName; diagnostic("ОШИБКА: $text"); state.update { it.copy(error=text,busy=false,status=text) } }
@@ -111,7 +133,7 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
         try { store.start(name,token,dataSource) } catch(e:Exception){fail(e);return null}
         synchronized(exportLock) {
             val previous=state.value
-            state.value=DiagnosticState(autoReconnect=previous.autoReconnect,dtcWatchSeconds=previous.dtcWatchSeconds,archiving=previous.archiving,storageStatus=previous.storageStatus,storageError=previous.storageError,exporting=previous.exporting,exportStatus=previous.exportStatus,exportError=previous.exportError,connectionId=token,appVisible=appInForeground,status="Подключение…",busy=true,transport=name,simulator=simulated,dataSource=dataSource,logs=oldLogs,manualVariant=variant,recording=store.active,sessions=store.list())
+            state.value=DiagnosticState(vehicleProfile=profileStore.current,profileSaving=previous.profileSaving,profileStatus=previous.profileStatus,profileError=previous.profileError,autoReconnect=previous.autoReconnect,dtcWatchSeconds=previous.dtcWatchSeconds,archiving=previous.archiving,storageStatus=previous.storageStatus,storageError=previous.storageError,exporting=previous.exporting,exportStatus=previous.exportStatus,exportError=previous.exportError,connectionId=token,appVisible=appInForeground,status="Подключение…",busy=true,transport=name,simulator=simulated,dataSource=dataSource,logs=oldLogs,manualVariant=variant,recording=store.active,sessions=store.list())
         }
         return token
     }

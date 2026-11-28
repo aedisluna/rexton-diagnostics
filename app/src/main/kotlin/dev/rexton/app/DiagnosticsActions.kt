@@ -13,6 +13,7 @@ interface DiagnosticsActions {
     fun simulateConnectionLoss()
     fun scan()
     fun refreshBonded()
+    fun saveVehicleProfile(model:String,part:String,hardware:String,software:String)
     fun setManualVariant(variant: String)
     fun setManualEcu(ecu: String?)
     fun description(code: String, ecu: String?): ManualDefinition?

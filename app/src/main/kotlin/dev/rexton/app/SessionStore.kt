@@ -1,6 +1,7 @@
 package dev.rexton.app
 
 import java.io.File
+import dev.rexton.core.VehicleProfile
 import java.io.OutputStream
 import java.io.InputStream
 import java.util.zip.GZIPInputStream
@@ -14,7 +15,7 @@ import org.json.JSONObject
 
 data class SavedSession(val id: String,val bytes: Long,val compressed: Boolean = false)
 data class ArchiveResult(val compressed: Int,val bytesSaved: Long,val errors: List<String>)
-class SessionStore(private val directory: File) {
+class SessionStore(private val directory: File,private val vehicleProfile:()->VehicleProfile={VehicleProfile()}) {
     private val lock = Any()
     private val archiveLock=Any()
     private var exporters=0
@@ -28,7 +29,7 @@ class SessionStore(private val directory: File) {
         writer = File(directory,"$id.jsonl").outputStream().bufferedWriter(Charsets.UTF_8)
         active = id
         owner = connectionOwner
-        append(JSONObject().put("type", "session_start").put("timestamp", Instant.now()).put("schema_version", 1).put("app_version", BuildConfig.VERSION_NAME).put("app_version_code", BuildConfig.VERSION_CODE).put("data_source", dataSource).put("connection_epoch",connectionOwner).put("transport", transport).put("vehicle", "Rexton 2008 diesel 2.7 AT").put("ecu_variant_confirmed", false))
+        append(JSONObject().put("type", "session_start").put("timestamp", Instant.now()).put("schema_version", 1).put("app_version", BuildConfig.VERSION_NAME).put("app_version_code", BuildConfig.VERSION_CODE).put("data_source", dataSource).put("connection_epoch",connectionOwner).put("transport", transport).put("vehicle", "Rexton 2008 diesel 2.7 D27DT AT").put("ecu_variant_confirmed", false).let{VehicleProfileJson.sessionEvent(it,vehicleProfile())})
         id
     }
     fun append(event: JSONObject,connectionOwner: Long? = null,expectedSession:String?=null) = synchronized(lock) {
@@ -68,7 +69,7 @@ class SessionStore(private val directory: File) {
     }
     fun export(id: String,json: Boolean,output: OutputStream) = withSnapshots(listOf(id)){export(it.single(),json,output)}
     private fun export(source: ExportSnapshot,json: Boolean,output: OutputStream) {
-        val columns = listOf("timestamp","monotonic_nanos","session_id","type","data_source","command_id","command","direction","status","raw_layer","raw_hex","obd_payload_hex","frames","raw_text","pid","advertised","value","unit","protocol","profile","ecu","category","code","description","manual","manual_page","source_url","attempted_pids","advertised_pids","support_discovery_complete","sample_rows","detail","metric_id","decoder_id","validation","raw_value","byte_offset","byte_offset_origin","formula","source_refs","elm_command","cycle_ms","cycle_hz","cycle_delay_ms","polling_mode","single_response_hint","command_ids","app_version","app_version_code","dtc_status_byte","pre_clear_codes","post_clear_codes","count","connection_epoch","marker_id","marker_kind","related_marker_id","telemetry","candidate_fields","known_dtcs","dtc_snapshot_status","related_command_ids","previous_valid_read_timestamp","detected_at","changed","baseline")
+        val columns = listOf("timestamp","monotonic_nanos","session_id","type","data_source","command_id","command","direction","status","raw_layer","raw_hex","obd_payload_hex","frames","raw_text","pid","advertised","value","unit","protocol","profile","ecu","category","code","description","manual","manual_page","source_url","attempted_pids","advertised_pids","support_discovery_complete","sample_rows","detail","metric_id","decoder_id","validation","raw_value","byte_offset","byte_offset_origin","formula","source_refs","elm_command","cycle_ms","cycle_hz","cycle_delay_ms","polling_mode","single_response_hint","command_ids","app_version","app_version_code","dtc_status_byte","pre_clear_codes","post_clear_codes","count","connection_epoch","marker_id","marker_kind","related_marker_id","telemetry","candidate_fields","known_dtcs","dtc_snapshot_status","related_command_ids","previous_valid_read_timestamp","detected_at","changed","baseline","engine_code","engine_source","ecu_identification_status","ecu_variant_confirmed","vehicle_profile")
         output.bufferedWriter(Charsets.UTF_8).use { writer ->
             if (json) writer.write("{\"schema_version\":1,\"events\":[\n")
             else { writer.write("\uFEFF"); writer.write(columns.joinToString(",")); writer.newLine() }

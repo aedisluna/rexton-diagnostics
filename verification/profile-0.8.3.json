@@ -1,0 +1,97 @@
+{
+  "version": "0.8.3",
+  "version_code": 19,
+  "source_tag": "v0.8.3",
+  "base_commit": "937ff313fba0851d3ba886baf165259e7ec59ca4",
+  "date": "2026-11-28",
+  "apk": {
+    "file": "RextonDiagnostics-0.8.3-debug.apk",
+    "size": 11487042,
+    "sha256": "c507715f35b81e24492601919746fce4cd51728bf819cb77c5e149def0e724e8",
+    "ordinary_debug": true,
+    "zip_crc": true,
+    "zipalign": true,
+    "installed_apk_hash_matches": true,
+    "signer_sha256": "01ff38c688fe38f3ce2ace36c12080f8a39f03279f25f37b5a64867807a8ec8c"
+  },
+  "build": {
+    "result": "SUCCESS",
+    "core": {
+      "tests": 161,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "app": {
+      "tests": 61,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "python": {
+      "tests": 21,
+      "failures": 0
+    },
+    "lint": {
+      "errors": 0,
+      "existing_warnings": [
+        "UnusedAttribute",
+        "DataExtractionRules"
+      ]
+    }
+  },
+  "host_regressions": [
+    "Known D27DT remains owner-confirmed; manually entered ECU values remain unverified",
+    "D27DTP manual variant rejected, UNKNOWN and D27DT_EU4 retained",
+    "Profile persists and normalizes; control characters and oversized or wrongly typed fields rejected",
+    "Unknown schema, corrupt data or other engine preserves original file and exposes read error",
+    "Edited provenance flags cannot promote owner strings to verified ECU identity",
+    "Failed replacement does not publish new state and leaves existing data intact",
+    "Session start and updates retain independent profile snapshots in JSON and CSV",
+    "Closed snapshot bytes survive GZIP, then ZIP export after profile changes"
+  ],
+  "native": {
+    "device": "Owned Rexton_API36 / API36 / emulator-5560",
+    "data_source": "synthetic",
+    "cases": {
+      "profile_default_d27dt_unknown_ecu": true,
+      "manual_fields_survive_process_restart": true,
+      "start_snapshot_matches_saved_profile": true,
+      "save_during_polling_keeps_session_and_original_header": true,
+      "profile_update_followed_by_complete_poll_cycle": true,
+      "no_added_initialization_from_profile_save": true,
+      "clear_confirmation_count": 1,
+      "clear_tx_count": 1,
+      "clear_result": "VERIFIED_EMPTY",
+      "same_file_polling_after_clear": true,
+      "manual_dtp_absent": true,
+      "emissions_unknown_selected_by_default": true,
+      "manual_pause_stops_tx": true,
+      "clearing_fields_restores_not_identified_status": true,
+      "save_button_clicked_after_scroll_at_font_scale_1_3": true,
+      "day_and_night_profile_inspected": true,
+      "session_end_written_on_disconnect": true
+    },
+    "cleanup": {
+      "original_font_1_0_and_night_no_restored_and_read_back": true,
+      "owned_emulator_stopped": true,
+      "other_emulators_untouched": true
+    },
+    "screenshots": [
+      "verification/ui-0.8.3/profile-empty.png",
+      "verification/ui-0.8.3/profile-night-font130-save.png"
+    ]
+  },
+  "limits": [
+    "Physical phone/Vgate/ECU acceptance not performed",
+    "D27DT is owner-supplied; ECU model, HW/SW and emissions variant remain unconfirmed",
+    "No new ECU identification request, formula, service test or tuning function added",
+    "Hand-entered profile strings do not select transport commands, decoders or emissions catalogue"
+  ],
+  "privacy": {
+    "new_vehicle_logs_or_derived_reports_published": false,
+    "test_inputs_synthetic": true,
+    "global_user_config_modified": false,
+    "impeccable_used": false
+  }
+}

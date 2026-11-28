@@ -19,7 +19,7 @@ private val destinations=listOf(
 )
 
 @Composable internal fun MainNavigation(page:Int,rail:Boolean,onSelect:(Int)->Unit) {
-    val selected=if(page in listOf(3,4))0 else page
+    val selected=if(page in listOf(3,4,6))0 else page
     if(rail)NavigationRail(Modifier.fillMaxHeight().verticalScroll(rememberScrollState())) {
         destinations.forEach { d -> NavigationRailItem(selected=selected==d.page,onClick={onSelect(d.page)},
             icon={Icon(painterResource(d.icon),contentDescription=null)},label={Text(d.label)}) }
@@ -33,14 +33,15 @@ private val destinations=listOf(
 @Composable internal fun AppHeader(s:DiagnosticState,page:Int,onSelect:(Int)->Unit,onBlack:()->Unit) {
     var menu by remember{mutableStateOf(false)}
     var about by remember{mutableStateOf(false)}
-    TopAppBar(title={Text(when(page){3->"Стандартные PID";4->"Журнал обмена";else->"Rexton Diagnostics"},
+    TopAppBar(title={Text(when(page){3->"Стандартные PID";4->"Журнал обмена";6->"Автомобиль и ECU";else->"Rexton Diagnostics"},
         style=MaterialTheme.typography.titleMedium,maxLines=1,overflow=TextOverflow.Ellipsis)},
-        navigationIcon={if(page in listOf(3,4))IconButton(onClick={onSelect(0)}){Icon(painterResource(R.drawable.ic_back),"Назад к соединению")}},
+        navigationIcon={if(page in listOf(3,4,6))IconButton(onClick={onSelect(0)}){Icon(painterResource(R.drawable.ic_back),"Назад к соединению")}},
         actions={
             IconButton(onClick=onBlack,enabled=s.connected&&s.recording!=null){Icon(painterResource(R.drawable.ic_black_screen),"Чёрный экран")}
             Box {
                 IconButton(onClick={menu=true}){Icon(painterResource(R.drawable.ic_more),"Ещё")}
                 DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
+                    DropdownMenuItem(text={Text("Автомобиль и ECU")},onClick={menu=false;onSelect(6)})
                     DropdownMenuItem(text={Text("Журнал обмена")},onClick={menu=false;onSelect(4)})
                     DropdownMenuItem(text={Text("Стандартные PID")},onClick={menu=false;onSelect(3)})
                     DropdownMenuItem(text={Text("О приложении")},onClick={menu=false;about=true})
@@ -49,7 +50,7 @@ private val destinations=listOf(
         })
     if(about)AlertDialog(onDismissRequest={about=false},title={Text("Rexton Diagnostics")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Text("Версия ${BuildConfig.VERSION_NAME}")
-        Text("Rexton 2008 · дизель 2.7 · АКПП")
+        Text("Rexton 2008 · D27DT · АКПП")
         Text("Показания предварительные. Точная модель ECU и физическая точность формул ещё не подтверждены.")
         Text("Чёрный экран: двойное касание или «Назад» для выхода. Кнопка питания работает как обычно.")
     }},confirmButton={TextButton(onClick={about=false}){Text("Закрыть")}})
