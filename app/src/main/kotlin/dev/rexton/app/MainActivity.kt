@@ -97,7 +97,7 @@ private val sessionIdsSaver=listSaver<List<String>,String>(save={it},restore={it
     fun selectPage(value:Int){page=value;if(value==5)model.refreshSessions()}
     BackHandler(enabled=page in listOf(3,4,6)){selectPage(0)}
     DiagnosticTheme {
-        if(blackScreen && state.connected && state.recording!=null)BlackRecordingScreen{blackScreen=false}
+        if(blackScreen && state.connected && state.recording!=null)BlackRecordingScreen(state){blackScreen=false}
         else BoxWithConstraints(Modifier.fillMaxSize()) {
             val wide=maxWidth>=600.dp
             Scaffold(topBar={AppHeader(state,page,::selectPage){blackScreen=true}},

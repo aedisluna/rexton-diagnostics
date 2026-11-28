@@ -1,0 +1,101 @@
+{
+  "version": "0.8.5",
+  "version_code": 21,
+  "source_tag": "v0.8.5",
+  "date": "2026-11-28",
+  "base_commit": "e8d8d62810dbb8520e204cbccc29e21d2e2e88cb",
+  "apk": {
+    "file": "RextonDiagnostics-0.8.5-debug.apk",
+    "size": 11504072,
+    "sha256": "45b9ac86e08ac756d3c0d4b0a66b84c9b773fa0c4901a3fb28ab0b20eb726839",
+    "ordinary_debug": true,
+    "zip_crc": true,
+    "zipalign": true,
+    "installed_apk_hash_matches": true,
+    "signer_sha256": "01ff38c688fe38f3ce2ace36c12080f8a39f03279f25f37b5a64867807a8ec8c"
+  },
+  "build": {
+    "result": "SUCCESS",
+    "core": {
+      "tests": 168,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "app": {
+      "tests": 63,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "lint": {
+      "errors": 0,
+      "warnings": [
+        "UnusedAttribute",
+        "DataExtractionRules"
+      ]
+    }
+  },
+  "native": {
+    "device": "Owned Rexton_API36 / API36 / emulator-5560",
+    "data_source": "synthetic",
+    "cases": {
+      "persistent_lock_and_status_after_three_second_hint": true,
+      "active_polling_label": true,
+      "paused_polling_label": true,
+      "black_background_rgb": [
+        0,
+        0,
+        0
+      ],
+      "indicator_max_rgb_channel": 85,
+      "nonblack_pixel_fraction": 0.0013078703703703703,
+      "marker_bbox_before": [
+        454,
+        1126,
+        628,
+        1275
+      ],
+      "marker_bbox_after": [
+        475,
+        1105,
+        649,
+        1254
+      ],
+      "marker_shift_pixels": [
+        21,
+        -21
+      ],
+      "shift_observed_after_one_minute": true,
+      "keep_screen_on_flag_observed": true,
+      "brightness_lifecycle_code_preserved": true,
+      "exit_with_back": true,
+      "exit_with_double_tap": true,
+      "accessibility_exit_action_preserved": true,
+      "same_recording_continued_for_over_a_minute_in_black_mode": true,
+      "manual_pause_stops_tx": true,
+      "ATFI_count": 1,
+      "clear_tx_count": 0,
+      "session_end_written": true
+    },
+    "cleanup": {
+      "system_settings_not_modified": true,
+      "owned_emulator_stopped": true,
+      "other_emulators_untouched": true
+    },
+    "screenshots": [
+      "verification/ui-0.8.5/oled-active.png",
+      "verification/ui-0.8.5/oled-paused.png"
+    ]
+  },
+  "limits": [
+    "Indicator visibility and luminance on the physical phone have not been tested",
+    "Minute-scale movement is not a guarantee against OLED burn-in",
+    "Only presentation and status binding changed; telemetry, commands and recording engine unchanged"
+  ],
+  "privacy": {
+    "new_vehicle_logs_or_derived_reports_published": false,
+    "native_inputs_synthetic": true,
+    "global_user_config_modified": false
+  }
+}

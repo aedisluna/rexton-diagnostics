@@ -7,6 +7,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,11 +24,21 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import kotlinx.coroutines.delay
 
-@Composable internal fun BlackRecordingScreen(onExit: ()->Unit) {
+@Composable internal fun BlackRecordingScreen(state:DiagnosticState,onExit: ()->Unit) {
     val activity=LocalActivity.current ?: return
     val exit by rememberUpdatedState(onExit)
     var hint by remember { mutableStateOf(true) }
+    var markerStep by remember { mutableIntStateOf(0) }
+    val markerOffset=listOf(0 to 0,8 to -8,-8 to 8,8 to 8,-8 to -8)[markerStep]
+    val markerColor=Color(0xFF555555)
+    val status=when {
+        state.dataSource=="recording" -> "Просмотр записи"
+        state.polling -> "Опрос идёт"
+        state.busy || state.legacyRunning || state.inventoryRunning -> "Обмен с ECU"
+        else -> "Опрос на паузе"
+    }
     LaunchedEffect(Unit){delay(3000);hint=false}
+    LaunchedEffect(Unit){while(true){delay(60_000);markerStep=(markerStep+1)%5}}
     BackHandler { exit() }
     DisposableEffect(activity) {
         val window=activity.window
@@ -53,8 +66,14 @@ import kotlinx.coroutines.delay
     }
     Box(Modifier.fillMaxSize().background(Color.Black)
         .pointerInput(Unit){detectTapGestures(onDoubleTap={exit()})}
-        .semantics { contentDescription="Чёрный экран. Запись продолжается";onClick(label="Вернуться к диагностике"){exit();true} },
+        .semantics(mergeDescendants=true) { contentDescription="Чёрный экран Rexton Diagnostics. $status";onClick(label="Вернуться к диагностике"){exit();true} },
         contentAlignment=Alignment.Center) {
-        if(hint)Text("Запись продолжается\nДвойное касание или «Назад» — выйти",Modifier.padding(32.dp),color=Color(0xFFAAAAAA),textAlign=TextAlign.Center)
+        Column(Modifier.offset(markerOffset.first.dp,markerOffset.second.dp).padding(24.dp).clearAndSetSemantics{},
+            horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            Icon(painterResource(R.drawable.ic_lock),contentDescription=null,tint=markerColor,modifier=Modifier.size(32.dp))
+            Text(status,color=markerColor,style=MaterialTheme.typography.bodySmall,textAlign=TextAlign.Center)
+        }
+        if(hint)Text("Двойное касание или «Назад» — выйти",Modifier.align(Alignment.BottomCenter).padding(horizontal=24.dp,vertical=48.dp),
+            color=Color(0xFFAAAAAA),style=MaterialTheme.typography.bodySmall,textAlign=TextAlign.Center)
     }
 }
