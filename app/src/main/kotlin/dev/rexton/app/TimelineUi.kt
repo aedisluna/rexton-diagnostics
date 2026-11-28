@@ -58,17 +58,21 @@ import org.json.JSONObject
 
 @Composable internal fun KwpFieldsPanel(s:DiagnosticState) {
     TechnicalDetails("kwp-field-inspector","Наддув и впрыск · разбор полей") {
-        Text("Исследовательские значения. Фактический и заданный наддув, тип давления, применимость к ECU и порядок байтов MDP не подтверждены. Проценты клапана не являются давлением. Слова MDP не выдаются за коррекции форсунок.",style=MaterialTheme.typography.bodySmall)
+        Text("Предварительная расшифровка по источникам; привязка и физическая точность на машине ещё не подтверждены. Расчётные порции не являются независимым замером впрыска. Номера слов MDP не означают номера цилиндров.",style=MaterialTheme.typography.bodySmall)
         val fields=remember(s.kwpBlocks,s.connected,s.dataSource){if(s.connected || s.dataSource=="recording")s.kwpBlocks.flatMap{KwpFieldInspector.inspect(it)}.sortedWith(compareBy({it.request},{it.byteOffset}))else emptyList()}
         if(fields.isEmpty())Text("Нет текущих проверенных блоков B0/B1. Прежние raw остаются в журнале.")
         fields.forEach { field ->
             HorizontalDivider(Modifier.padding(vertical=6.dp))
             Text(field.title,style=MaterialTheme.typography.labelLarge)
-            Text("${field.request} · data[${field.byteOffset}] · raw ${field.raw.joinToString(" "){"%02X".format(it)}}",fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.bodySmall)
+            Text("${field.request} · data[${field.byteOffsets.joinToString(",")}] · raw ${field.raw.joinToString(" "){"%02X".format(it)}}",fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.bodySmall)
             if(field.bigEndian!=null)Text("BE ${field.bigEndian} / LE ${field.littleEndian}; порядок не установлен",style=MaterialTheme.typography.bodySmall)
-            else Text(field.value?.let{String.format(Locale.ROOT,"По таблице: %.3f %s",it,field.unit.orEmpty())} ?: "Raw FF: значение не подтверждено",style=MaterialTheme.typography.bodyMedium)
+            else Text(field.value?.let{String.format(Locale.ROOT,if(field.status=="RELATIONSHIP_ONLY")"Разность кандидатов: %.3f %s"else"По таблице: %.3f %s",it,field.unit.orEmpty())} ?: "Raw FF: значение не подтверждено",style=MaterialTheme.typography.bodyMedium)
             field.formula?.let{Text(it,fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.bodySmall)}
-            Text(field.sourceLine?.let{"SsangYongTool · DS_Info, строка $it; привязка к ECU не подтверждена"} ?: "Определение назначения в выбранных строках отсутствует",style=MaterialTheme.typography.bodySmall)
+            TechnicalDetails("kwp-definition-${field.id}","Назначение и источники") {
+                field.interpretationNote?.let{Text(it,style=MaterialTheme.typography.bodySmall)}
+                field.sourceLine?.let{Text("SsangYongTool · DS_Info, строка $it",style=MaterialTheme.typography.bodySmall)}
+                field.sources.forEach{Text(it,style=MaterialTheme.typography.bodySmall)}
+            }
         }
     }
 }

@@ -21,6 +21,7 @@ data class SessionHistory(val dataSource:String,val first:Long,val last:Long,val
             val end=(requestedEnd ?: last).coerceIn(first,last);val start=maxOf(first,end-WINDOW_MS)
             val values=linkedMapOf<String,MutableList<HistoryPoint>>()
             val labels=mutableMapOf<String,Pair<String,String>>()
+            val candidateCommands=mutableMapOf<String,LegacyKwpCommand>()
             val events=mutableListOf<HistoryEvent>();var limited=false
             fun add(id:String,title:String,unit:String,t:Long,value:Double?,epoch:Long) {
                 val points=values.getOrPut(id){mutableListOf()};labels[id]=title to unit
@@ -42,11 +43,11 @@ data class SessionHistory(val dataSource:String,val first:Long,val last:Long,val
                                 val reply=ElmReply(command,e.optString("raw_text",e.optString("raw_hex")),if(e.optString("status")=="RAW_RECEIVED")ReplyStatus.OK else ReplyStatus.NO_DATA,1,0)
                                 val block=KwpResponses.parse(reply)
                                 val fields=KwpFieldInspector.inspect(block).filter{it.formula!=null}
-                                if(fields.isEmpty())values.keys.filter{if(command==LegacyKwpCommand.BLOCK_B0)it.contains("b0_")else it.contains("b1_")}.toList().forEach{id->add(id,labels.getValue(id).first,labels.getValue(id).second,t,null,epoch)}
-                                fields.forEach{f->add(f.id,f.title,f.unit.orEmpty(),t,f.value,epoch)}
+                                if(fields.isEmpty())candidateCommands.filterValues{it==command}.keys.toList().forEach{id->add(id,labels.getValue(id).first,labels.getValue(id).second,t,null,epoch)}
+                                fields.forEach{f->candidateCommands[f.id]=command;add(f.id,f.title,f.unit.orEmpty(),t,f.value,epoch)}
                                 if(command==LegacyKwpCommand.BLOCK_B0 && block.status=="RAW_RECEIVED") {
                                     val data=block.messages.firstOrNull()?.payload?.drop(2)
-                                    if(data?.size==28)add("pedal_b0_4","Педаль? B0[4] · raw","байт",t,data[4].takeIf{it!=255}?.toDouble(),epoch)
+                                    if(data?.size==28){candidateCommands["pedal_b0_4"]=command;add("pedal_b0_4","Педаль? B0[4] · raw","байт",t,data[4].takeIf{it!=255}?.toDouble(),epoch)}
                                 }
                             }
                         }
@@ -56,7 +57,7 @@ data class SessionHistory(val dataSource:String,val first:Long,val last:Long,val
                     }
                 }
             }
-            val order=listOf("rpm","speed","rail_pressure","injection_b1_2","injection_b1_20","pilot_b1_19","pedal_b0_4","pressure_b0_3","pressure_b1_7","voltage")
+            val order=listOf("rpm","speed","rail_pressure","injection_b1_2","injection_b1_20","pilot_b1_19","fuel_sum_residual_b1","pedal_b0_4","pressure_b0_3","pressure_b1_7","voltage")
             return SessionHistory(dataSource,first,last,start,end,values.map{(id,points)->HistorySeries(id,labels.getValue(id).first,labels.getValue(id).second,points.sortedBy{it.time})}.sortedBy{order.indexOf(it.id).takeIf{n->n>=0} ?: order.size},events.sortedBy{it.time},limited)
         }
         /** No interpolation across missing data, reconnections, or more than a second without a sample. */

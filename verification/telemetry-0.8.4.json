@@ -1,0 +1,118 @@
+{
+  "version": "0.8.4",
+  "version_code": 20,
+  "source_tag": "v0.8.4",
+  "base_commit": "659265af403c499e8f151d8edf01fcbf555fea3b",
+  "date": "2026-11-28",
+  "apk": {
+    "file": "RextonDiagnostics-0.8.4-debug.apk",
+    "size": 11503426,
+    "sha256": "b0bb609403fb37991cbcc4f45ef517f297a47447c9e433322b3e4a1de71bf071",
+    "ordinary_debug": true,
+    "zip_crc": true,
+    "zipalign": true,
+    "installed_apk_hash_matches": true,
+    "signer_sha256": "01ff38c688fe38f3ce2ace36c12080f8a39f03279f25f37b5a64867807a8ec8c"
+  },
+  "build": {
+    "result": "SUCCESS",
+    "core": {
+      "tests": 168,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "app": {
+      "tests": 63,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "python": {
+      "tests": 27,
+      "failures": 0
+    },
+    "lint": {
+      "errors": 0,
+      "warnings": [
+        "UnusedAttribute",
+        "DataExtractionRules"
+      ]
+    }
+  },
+  "public_source_review": {
+    "training_url": "https://ppt-online.org/362214",
+    "training_slides_visually_checked": [
+      55,
+      56,
+      57,
+      58
+    ],
+    "training_image_sha256": {
+      "training-slide-55.jpg": "081e2b10972d88f9c9326a2cacfbca5de8c0a462ab4806b9f215070654b591d9",
+      "training-slide-56.jpg": "a4f347f7d84174a1e5538d584c91be3970d2c602142cfd0b73f805a53c2f0c72",
+      "training-slide-57.jpg": "6cc2157b795e2f2c92dd3e33de04ce7fd9232615cb3316f8c08797d5ebc81b1f",
+      "training-slide-58.jpg": "e2d731dfd9e20e8e68e8face6144b6236d8bcbd0fe97d86a7439f77e4ec8d59c"
+    },
+    "training_images_republished": false,
+    "ssangyongtool_commit": "77ab25a82af3f062914d07a7c2dc72e5b83c2dc5",
+    "ds_info_sha256": "e594c8b0483c23bd5ed9b789ed68dd692c25003a319989f792784a66351b184f",
+    "mdp_list_order_source": "https://scandoc.online/last/0/70/9/1?lng=en",
+    "mdp_list_order_is_not_byte_mapping": true
+  },
+  "host_cases": [
+    "Separate source-role candidates for total, calculated pilot and calculated main quantities",
+    "Integer arithmetic residual from offsets 2,19,20 of one verified 45-byte B1",
+    "Zero and negative residual retained, FF in any input yields null",
+    "Source roles are not confirmed boost target or physical injector correction",
+    "MDP word positions remain distinct from cylinder numbering and retain BE/LE",
+    "Copied RAW_RECEIVED status cannot bypass raw checksum validation",
+    "Snapshot export retains interpretation version, false role_confirmed, sources and noncontiguous offsets",
+    "Unknown layout and missing input break residual graph, original events remain unchanged",
+    "Offline tool separates sessions, rejects invalid, ambiguous, wrong-source and nonvehicle inputs; rounding is only a hypothesis"
+  ],
+  "native": {
+    "device": "Owned Rexton_API36 / API36 / emulator-5560",
+    "data_source": "synthetic",
+    "cases": {
+      "automatic_kline_polling": true,
+      "candidate_quantities_visible": true,
+      "sum_note_and_sources_expand": true,
+      "marker_contains_candidate_version_role_offsets_sources": true,
+      "polling_continues_after_marker": true,
+      "residual_graph_loaded_from_recorded_raw": true,
+      "clear_confirmation_count": 1,
+      "clear_tx_count": 1,
+      "clear_result": "VERIFIED_EMPTY",
+      "same_recording_polling_resumed_after_clear": true,
+      "manual_pause_stops_tx": true,
+      "ATFI_count": 1,
+      "no_2150_or_21B2_sent": true,
+      "session_end_written": true
+    },
+    "screenshots": [
+      "verification/ui-0.8.4/fuel-sum-source.png",
+      "verification/ui-0.8.4/fuel-sum-graph.png"
+    ],
+    "cleanup": {
+      "system_settings_not_modified_in_this_pass": true,
+      "owned_emulator_stopped": true,
+      "other_emulators_untouched": true
+    }
+  },
+  "limits": [
+    "Physical phone/Vgate/ECU acceptance and fuel or pressure calibration not performed",
+    "Source semantics and sum consistency do not confirm installed ECU identity or byte applicability",
+    "Calculated pressure is not declared a confirmed boost setpoint",
+    "MDP byte order, cylinder assignment and completion thresholds remain unconfirmed",
+    "No new ECU commands, service tests, tuning or changes to eight primary gauges"
+  ],
+  "privacy": {
+    "vehicle_logs_analyzed_locally": true,
+    "new_vehicle_logs_or_derived_reports_published": false,
+    "private_log_statistics_included_in_this_file": false,
+    "native_test_inputs_synthetic": true,
+    "global_user_configuration_modified": false,
+    "impeccable_used": false
+  }
+}
