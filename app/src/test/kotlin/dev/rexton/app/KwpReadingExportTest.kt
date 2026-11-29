@@ -32,7 +32,7 @@ class KwpReadingExportTest {
         assertEquals("2026-11-16T16:17:00Z",speed.getString("timestamp"))
         assertEquals("data_after_61xx_zero_based",speed.getString("byte_offset_origin"))
         assertEquals(LegacyKwpDecoder.VALIDATION,speed.getString("validation"))
-        assertEquals(2,speed.getJSONArray("source_refs").length())
+        assertFalse(speed.has("source_refs"))
         assertEquals(-50.0,metrics.single{it.getString("metric_id")=="coolant"}.getDouble("value"),0.0)
         val voltage=metrics.single{it.getString("metric_id")=="voltage"}
         assertTrue(voltage.isNull("value"));assertEquals(255,voltage.getInt("raw_value"))
@@ -40,10 +40,10 @@ class KwpReadingExportTest {
         val stale=metrics.last();assertTrue(stale.isNull("value"));assertTrue(stale.isNull("command_id"));assertTrue(stale.isNull("raw_hex"))
         val csv=ByteArrayOutputStream();store.export(id,false,csv)
         val text=csv.toString("UTF-8")
-        assertTrue(text.contains("decoder_id,validation,raw_value,byte_offset,byte_offset_origin,formula,source_refs"))
+        assertTrue(text.contains("decoder_id,validation,raw_value,byte_offset,byte_offset_origin,formula,elm_command"))
         assertTrue(text.contains("CANDIDATE_VALUE"));assertTrue(text.contains("UNVERIFIED_RAW_FF"))
         assertTrue(text.contains(raw));assertTrue(text.contains("STATIC_SOURCES_AGREE_VEHICLE_CALIBRATION_PENDING"))
-        assertTrue(text.contains("77ab25a82af3f062914d07a7c2dc72e5b83c2dc5"))
+        assertFalse(text.contains("source_refs"));assertFalse(text.contains("77ab25a82af3f062914d07a7c2dc72e5b83c2dc5"))
     }
     @Test fun newMetricsExportZeroWithCanonicalPidAndActualElmHint() {
         val data=MutableList(45){0};data[4]=50

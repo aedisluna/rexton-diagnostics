@@ -12,6 +12,7 @@ import java.util.zip.ZipOutputStream
 import java.time.Instant
 import java.util.UUID
 import org.json.JSONObject
+import org.json.JSONArray
 
 data class SavedSession(val id: String,val bytes: Long,val compressed: Boolean = false)
 data class ArchiveResult(val compressed: Int,val bytesSaved: Long,val errors: List<String>)
@@ -69,16 +70,24 @@ class SessionStore(private val directory: File,private val vehicleProfile:()->Ve
     }
     fun export(id: String,json: Boolean,output: OutputStream) = withSnapshots(listOf(id)){export(it.single(),json,output)}
     private fun export(source: ExportSnapshot,json: Boolean,output: OutputStream) {
-        val columns = listOf("timestamp","monotonic_nanos","session_id","type","data_source","command_id","command","direction","status","raw_layer","raw_hex","obd_payload_hex","frames","raw_text","pid","advertised","value","unit","protocol","profile","ecu","category","code","description","manual","manual_page","source_url","attempted_pids","advertised_pids","support_discovery_complete","sample_rows","detail","metric_id","decoder_id","validation","raw_value","byte_offset","byte_offset_origin","formula","source_refs","elm_command","cycle_ms","cycle_hz","cycle_delay_ms","polling_mode","single_response_hint","command_ids","app_version","app_version_code","dtc_status_byte","pre_clear_codes","post_clear_codes","count","connection_epoch","marker_id","marker_kind","related_marker_id","telemetry","candidate_fields","known_dtcs","dtc_snapshot_status","related_command_ids","previous_valid_read_timestamp","detected_at","changed","baseline","engine_code","engine_source","ecu_identification_status","ecu_variant_confirmed","vehicle_profile")
+        val columns = listOf("timestamp","monotonic_nanos","session_id","type","data_source","command_id","command","direction","status","raw_layer","raw_hex","obd_payload_hex","frames","raw_text","pid","advertised","value","unit","protocol","profile","ecu","category","code","description","manual","manual_page","source_url","attempted_pids","advertised_pids","support_discovery_complete","sample_rows","detail","metric_id","decoder_id","validation","raw_value","byte_offset","byte_offset_origin","formula","elm_command","cycle_ms","cycle_hz","cycle_delay_ms","polling_mode","single_response_hint","command_ids","app_version","app_version_code","dtc_status_byte","pre_clear_codes","post_clear_codes","count","connection_epoch","marker_id","marker_kind","related_marker_id","telemetry","candidate_fields","known_dtcs","dtc_snapshot_status","related_command_ids","previous_valid_read_timestamp","detected_at","changed","baseline","engine_code","engine_source","ecu_identification_status","ecu_variant_confirmed","vehicle_profile")
         output.bufferedWriter(Charsets.UTF_8).use { writer ->
             if (json) writer.write("{\"schema_version\":1,\"events\":[\n")
             else { writer.write("\uFEFF"); writer.write(columns.joinToString(",")); writer.newLine() }
             var first = true
             eachEvent(source) { event ->
+                removeSourceRefs(event)
                 if (json) { if (!first) writer.write(",\n"); writer.write(event.toString()); first = false }
                 else { writer.write(columns.joinToString(",") { key -> csv(event.opt(key)) }); writer.newLine() }
             }
             if (json) writer.write("\n]}\n")
+        }
+    }
+    // Events are freshly parsed for export; original JSONL/GZIP and raw strings stay untouched.
+    private fun removeSourceRefs(value:Any?) {
+        when(value) {
+            is JSONObject -> { value.remove("source_refs");value.keys().forEach{removeSourceRefs(value.opt(it))} }
+            is JSONArray -> repeat(value.length()){removeSourceRefs(value.opt(it))}
         }
     }
     private fun eachEvent(source:ExportSnapshot,consume:(JSONObject)->Unit) {

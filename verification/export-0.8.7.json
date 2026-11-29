@@ -1,0 +1,63 @@
+{
+  "version": "0.8.7",
+  "version_code": 23,
+  "source_tag": "v0.8.7",
+  "date": "2026-11-29",
+  "base_commit": "03b8777f4220a12f37e648bf0aa1a408221b9822",
+  "scope": "Remove repeated source_refs only, at creation and recursively during legacy session export",
+  "apk": {
+    "file": "RextonDiagnostics-0.8.7-debug.apk",
+    "size": 11520456,
+    "sha256": "80f1a6c76d46b9f54b77a9e89db8cf1a984ed473129d640b3b58a28e08c1963d",
+    "ordinary_debug": true,
+    "zip_crc": true,
+    "zipalign": true,
+    "signer_sha256": "01ff38c688fe38f3ce2ace36c12080f8a39f03279f25f37b5a64867807a8ec8c"
+  },
+  "build": {
+    "result": "SUCCESS",
+    "command": ".\\gradlew.bat :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --offline --no-daemon --console=plain --gradle-user-home H:/Projects/Map/.gradle-user-home",
+    "core": {
+      "tests": 168,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "app": {
+      "tests": 78,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "lint": {
+      "errors": 0,
+      "warnings": [
+        "UnusedAttribute",
+        "DataExtractionRules"
+      ]
+    }
+  },
+  "host_export_cases": {
+    "old_plain_and_GZIP_inputs": true,
+    "nested_objects_and_arrays_cleaned": true,
+    "batch_ZIP_including_active_snapshot": true,
+    "ZIP_entries_match_standalone_JSON_CSV": true,
+    "original_file_bytes_unchanged": true,
+    "all_other_JSON_properties_equal": true,
+    "raw_text_containing_source_refs_unchanged": true,
+    "real_zero_null_negative_and_unknown_fields_preserved": true,
+    "manual_DTC_fields_preserved": true,
+    "recording_continues_after_export": true,
+    "UI_model_sources_retained": true
+  },
+  "native_ui_test_run_this_release": false,
+  "limits": [
+    "UI, transport and ECU commands are unchanged; no new physical vehicle or phone acceptance was performed",
+    "Only source_refs is removed; other repeated fields remain in schema version 1"
+  ],
+  "privacy": {
+    "new_vehicle_logs_or_derived_reports_published": false,
+    "new_test_inputs_synthetic": true,
+    "global_user_config_modified": false
+  }
+}

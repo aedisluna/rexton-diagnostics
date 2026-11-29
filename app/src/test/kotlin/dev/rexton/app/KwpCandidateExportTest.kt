@@ -17,7 +17,7 @@ class KwpCandidateExportTest {
         assertEquals(KwpFieldInspector.ID,json.getString("decoder_id"));assertFalse(json.getBoolean("role_confirmed"))
         assertEquals("SUM_RESIDUAL_NOT_INJECTOR_CORRECTION",json.getString("role_candidate"))
         assertEquals(listOf(2,19,20),(0..2).map{json.getJSONArray("byte_offsets").getInt(it)})
-        assertEquals(4,json.getJSONArray("source_refs").length());assertFalse(json.getString("interpretation_note").isBlank())
+        assertFalse(json.has("source_refs"));assertFalse(row.sources.isEmpty());assertFalse(json.getString("interpretation_note").isBlank())
         assertEquals(0.0,json.getDouble("value"),0.0)
     }
     @Test fun residualGraphPreservesQuantizationGapsAndOriginalEventBytes() {
