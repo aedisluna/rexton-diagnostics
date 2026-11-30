@@ -68,8 +68,8 @@ object ObdParser {
                     val pid = payload.getOrNull(1)
                     val expected = if (payload.firstOrNull() == 0x41) when {
                         pid != null && PidBitmap.isBitmap(pid) -> 6
-                        pid == 0x0C -> 4
-                        pid in listOf(0x05, 0x0B, 0x0D) -> 3
+                        pid == 0x0D -> 3
+                        pid != null && StartPid.byId[pid] != null -> 2 + StartPid.byId.getValue(pid).bytes
                         else -> null
                     } else null
                     if (expected != null) {

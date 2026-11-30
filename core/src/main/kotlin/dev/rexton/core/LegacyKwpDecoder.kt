@@ -9,10 +9,11 @@ data class KwpMetric(val id: String, val title: String, val request: LegacyKwpCo
     )
 }
 data class KwpReading(val metric: KwpMetric, val ecu: String?, val value: Double?, val rawByte: Int?,
-    val status: String, val rawHex: String?, val payloadHex: String?, val updated: String)
+    val status: String, val rawHex: String?, val payloadHex: String?, val updated: String, val timing: ExchangeTime? = null)
 
 object LegacyKwpDecoder {
     const val ID="d27dt-b0-28-b1-45-v2"
+    const val RAIL_NOTE="Предположительно заданное давление по карте ЭБУ. Назначение поля требует сверки на автомобиле."
     const val VALIDATION="STATIC_SOURCES_AGREE_VEHICLE_CALIBRATION_PENDING"
     val metrics=listOf(
         KwpMetric("rpm","Обороты двигателя",LegacyKwpCommand.BLOCK_B1,3,32,1,0,"об/мин","D * 32",944),
@@ -21,7 +22,7 @@ object LegacyKwpDecoder {
         KwpMetric("intake_air","Температура воздуха на впуске",LegacyKwpCommand.BLOCK_B0,14,1,1,-50,"°C","O - 50",937),
         KwpMetric("fuel","Температура топлива",LegacyKwpCommand.BLOCK_B0,1,1,1,-50,"°C","B - 50",926),
         KwpMetric("voltage","Напряжение ECU",LegacyKwpCommand.BLOCK_B0,18,1,10,0,"В","S / 10",938),
-        KwpMetric("rail_pressure","Давление в рампе",LegacyKwpCommand.BLOCK_B1,9,10,1,0,"бар","J * 10",946),
+        KwpMetric("rail_pressure","Давление рампы · не подтверждено",LegacyKwpCommand.BLOCK_B1,9,10,1,0,"бар","J * 10",946),
         KwpMetric("calculated_torque","Расчётный момент ECU",LegacyKwpCommand.BLOCK_B1,4,2,1,-100,"Н·м","E * 2 - 100",945)
     )
     fun decode(reply: ElmReply, timestamp: String): List<KwpReading> {
@@ -42,7 +43,7 @@ object LegacyKwpDecoder {
             // Conservative policy, not a claim that FF is the OEM's unsupported-value marker.
             val confirmedByte=raw!=null && raw!=255
             KwpReading(metric,message?.ecu,if(confirmedByte)raw.toDouble()*metric.multiplier/metric.divisor+metric.offset else null,
-                raw,if(raw==255)"UNVERIFIED_RAW_FF"else status,message?.rawHex,payloadHex,timestamp)
+                raw,if(raw==255)"UNVERIFIED_RAW_FF"else status,message?.rawHex,payloadHex,reply.timing?.receivedAt ?: timestamp,reply.timing)
         }
     }
     fun unavailable(timestamp: String, status: String): List<KwpReading> = metrics.map {

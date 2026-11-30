@@ -24,7 +24,14 @@ data class HistoryEvent(val time:Long,val title:String,val epoch:Long=0,val kind
                 val rows=(0 until minOf(array.length(),256)).map{if(snapshot)array.optJSONObject(it)?.optString("code").orEmpty()else array.optString(it)}
                 rows.takeIf{array.length()<=256 && it.all{code->code.matches(Regex("[PCBU][0-3][0-9A-F]{3}"))} && !(result && e.optString("status")=="VERIFIED_EMPTY" && rows.isNotEmpty()) && !(result && e.optString("status")=="ACKNOWLEDGED_CODES_PRESENT" && rows.isEmpty())}
             }else null
-            val title=if(type=="timeline_marker")TimelineEvents.title(kind) else if(type=="dtc_clear_start")"Отправка CLEAR"else"CLEAR: "+e.optString("status")
+            val title=when(type) {
+                "timeline_marker" -> TimelineEvents.title(kind)
+                "dtc_clear_start" -> "Отправка CLEAR"
+                "cold_start_begin" -> "Начало записи запуска"
+                "cold_start_end" -> "Конец записи запуска"
+                "cold_start_phase" -> ColdStartPhase.entries.firstOrNull{it.name==e.optString("phase")}?.let{it.title()+" · оценка"} ?: return null
+                else -> "CLEAR: "+e.optString("status")
+            }
             return HistoryEvent(t,title,e.optLong("connection_epoch"),kind,e.optString("marker_id").takeIf{it.isNotBlank() && it!="null"},previous,detected,codes,e.optString("detail").take(200))
         }
     }
@@ -64,6 +71,13 @@ data class SessionHistory(val dataSource:String,val first:Long,val last:Long,val
                             val id=e.optString("metric_id");val metric=LegacyKwpDecoder.metrics.firstOrNull{it.id==id}
                             if(metric!=null)add(id,metric.title,metric.unit,t,if(e.optString("status")=="CANDIDATE_VALUE" && !e.isNull("value"))e.optDouble("value")else null,epoch,commandId)
                         }
+                        "cold_start_pid","start_pid_discovery" -> {
+                            val pid=e.optString("pid").toIntOrNull(16)?.let(StartPid.byId::get)
+                            if(pid!=null && commandId!=null) {
+                                val value=e.optDouble("value").takeIf{e.optString("status")==PidEvidence.SUPPORTED.name}
+                                add(pid.metricId,pid.title,pid.unit,t,value,epoch,commandId)
+                            }
+                        }
                         "kwp_block" -> {
                             val command=when(e.optString("command")){"21B0","21B01"->LegacyKwpCommand.BLOCK_B0;"21B1","21B11"->LegacyKwpCommand.BLOCK_B1;else->null}
                             if(command!=null) {
@@ -78,20 +92,16 @@ data class SessionHistory(val dataSource:String,val first:Long,val last:Long,val
                                 }
                                 if(fields.isEmpty())candidateCommands.filterValues{it==command}.keys.toList().forEach{id->add(id,labels.getValue(id).first,labels.getValue(id).second,t,null,epoch,commandId)}
                                 fields.forEach{f->candidateCommands[f.id]=command;add(f.id,f.title,f.unit.orEmpty(),t,f.value,epoch,commandId)}
-                                if(command==LegacyKwpCommand.BLOCK_B0 && block.status=="RAW_RECEIVED") {
-                                    val data=block.messages.firstOrNull()?.payload?.drop(2)
-                                    if(data?.size==28){candidateCommands["pedal_b0_4"]=command;add("pedal_b0_4","Педаль? B0[4] · raw","байт",t,data[4].takeIf{it!=255}?.toDouble(),epoch,commandId)}
-                                }
                             }
                         }
                         "dtc_watch_result" -> {if(e.optBoolean("changed"))observation=e}
-                        "timeline_marker","dtc_clear_start","dtc_clear_result" -> {
+                        "timeline_marker","dtc_clear_start","dtc_clear_result","cold_start_begin","cold_start_phase","cold_start_end" -> {
                             if(events.size<EVENT_LIMIT)HistoryEvent.from(e,observation)?.let{events+=it}else limited=true
                         }
                     }
                 }
             }
-            val order=listOf("rpm","speed","rail_pressure","injection_b1_2","injection_b1_20","pilot_b1_19","fuel_sum_residual_b1","pedal_b0_4","pressure_b0_3","pressure_b1_7","voltage")
+            val order=listOf("rpm","standard_rpm","voltage","rail_pressure","fuelRailPressureActual","fuelRailPressureActualAbsolute","speed","injection_b1_2","injection_b1_20","pilot_b1_19","fuel_sum_residual_b1","pedal_b0_4","pressure_b0_3","pressure_b1_7")
             return SessionHistory(dataSource,first,last,start,end,values.map{(id,points)->HistorySeries(id,labels.getValue(id).first,labels.getValue(id).second,points.sortedBy{it.time})}.sortedBy{order.indexOf(it.id).takeIf{n->n>=0} ?: order.size},events.sortedBy{it.time},limited,tail.sortedBy{it.time},timeOrderUncertain)
         }
         /** No interpolation across missing data, reconnections, or more than a second without a sample. */

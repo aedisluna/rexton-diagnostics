@@ -23,7 +23,7 @@ class KwpFieldInspectorTest {
     }
     @Test fun noNumbersFromUnrecognizedOrInvalidFramesAndFfStaysUnverified() {
         assertTrue(KwpFieldInspector.inspect(block(List(44){100})).isEmpty())
-        val valid=block(List(45){255});assertTrue(KwpFieldInspector.inspect(valid).filter{it.raw.size==1}.all{it.value==null && it.status=="UNVERIFIED_RAW_FF"})
+        val valid=block(List(45){255});assertTrue(KwpFieldInspector.inspect(valid).filter{it.raw.size==1 && it.roleCandidate!="PEDAL_SIGNAL_CANDIDATE"}.all{it.value==null && it.status=="UNVERIFIED_RAW_FF"})
         assertTrue(KwpFieldInspector.inspect(valid.copy(status="INVALID_FRAME")).isEmpty())
     }
 }

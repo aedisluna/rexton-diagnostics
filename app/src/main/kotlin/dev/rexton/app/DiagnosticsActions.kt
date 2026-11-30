@@ -29,6 +29,8 @@ interface DiagnosticsActions {
     fun onAppBackground()
     fun acknowledgeBackgroundPermissions(connectionId: Long)
     fun setBackgroundRecording(enabled: Boolean)
+    fun discoverStartPids()
+    fun startColdStart(compareMode01: Boolean)
     fun legacyProbe()
     fun setKwpPollingMode(mode: KwpPollingMode)
     fun stopLegacy()

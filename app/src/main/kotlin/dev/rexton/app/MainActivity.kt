@@ -201,7 +201,7 @@ private val sessionIdsSaver=listSaver<List<String>,String>(save={it},restore={it
         OutlinedButton(onClick={m.replay("standard")},enabled=canConnect){Text("Запись Rexton: отказ OBD")}
         OutlinedButton(onClick={m.replay("kwp_poll")},enabled=canConnect){Text("Запись Rexton: периодический опрос")}
         Column(Modifier.selectableGroup()) {
-            ElmSimulator.Scenario.entries.forEach { item -> ChoiceOption(label=when(item){ElmSimulator.Scenario.LEGACY_KWP_NO_DATA_ONCE->"K-line: один NO DATA, восстановление опроса";ElmSimulator.Scenario.LEGACY_KWP_OFFLINE->"K-line: ECU перестаёт отвечать, три попытки";ElmSimulator.Scenario.LEGACY_KWP_MOVING->"K-line: ненулевые обороты и скорость, очистка DTC";ElmSimulator.Scenario.LEGACY_KWP_STOPPED->"K-line: двигатель выключен, чтение и очистка DTC";ElmSimulator.Scenario.LEGACY_KWP->"K-line: стандартный OBD недоступен, фирменные блоки отвечают";ElmSimulator.Scenario.VGATE_UNREACHABLE->"Как в ZIP: ELM отвечает, связи с ECU нет";ElmSimulator.Scenario.INVENTORY->"Инвентаризация: расширенные карты, raw PID и ошибки";ElmSimulator.Scenario.NORMAL->"CAN: два ECU и пример DTC";ElmSimulator.Scenario.KLINE->"K-line / KWP";ElmSimulator.Scenario.NO_DATA->"NO DATA";ElmSimulator.Scenario.TIMEOUT->"Таймаут без prompt";ElmSimulator.Scenario.STOPPED_ONCE->"STOPPED и повтор"},selected=scenario==item,enabled=canConnect,onClick={scenario=item}) }
+            ElmSimulator.Scenario.entries.forEach { item -> ChoiceOption(label=when(item){ElmSimulator.Scenario.COLD_START->"K-line: холодный запуск и ответы Mode 01";ElmSimulator.Scenario.LEGACY_KWP_NO_DATA_ONCE->"K-line: один NO DATA, восстановление опроса";ElmSimulator.Scenario.LEGACY_KWP_OFFLINE->"K-line: ECU перестаёт отвечать, три попытки";ElmSimulator.Scenario.LEGACY_KWP_MOVING->"K-line: ненулевые обороты и скорость, очистка DTC";ElmSimulator.Scenario.LEGACY_KWP_STOPPED->"K-line: двигатель выключен, чтение и очистка DTC";ElmSimulator.Scenario.LEGACY_KWP->"K-line: стандартный OBD недоступен, фирменные блоки отвечают";ElmSimulator.Scenario.VGATE_UNREACHABLE->"Как в ZIP: ELM отвечает, связи с ECU нет";ElmSimulator.Scenario.INVENTORY->"Инвентаризация: расширенные карты, raw PID и ошибки";ElmSimulator.Scenario.NORMAL->"CAN: два ECU и пример DTC";ElmSimulator.Scenario.KLINE->"K-line / KWP";ElmSimulator.Scenario.NO_DATA->"NO DATA";ElmSimulator.Scenario.TIMEOUT->"Таймаут без prompt";ElmSimulator.Scenario.STOPPED_ONCE->"STOPPED и повтор"},selected=scenario==item,enabled=canConnect,onClick={scenario=item}) }
         }
         Button(onClick={m.simulate(scenario)},enabled=canConnect){Text("Запустить симулятор")}
 
@@ -210,7 +210,8 @@ private val sessionIdsSaver=listSaver<List<String>,String>(save={it},restore={it
     }
 }
 @Composable private fun DtcScreen(s:DiagnosticState,m:DiagnosticsViewModel,onConnection:()->Unit){
-    var confirmClear by remember(s.connected,s.transport,s.recording,s.dtcs,s.kwpDtcRead?.valid){mutableStateOf(false)}
+    val recordingStart=s.coldStart && s.polling
+    var confirmClear by remember(s.connected,s.transport,s.recording,s.dtcs,s.kwpDtcRead?.valid,recordingStart){mutableStateOf(false)}
     if(confirmClear && s.connected && s.legacyProfile && !s.busy && s.kwpDtcRead?.valid==true)AlertDialog(
         onDismissRequest={confirmClear=false},title={Text("Стереть ошибки двигателя?")},
         text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -221,9 +222,10 @@ private val sessionIdsSaver=listSaver<List<String>,String>(save={it},restore={it
         item {
             Heading("Ошибки двигателя")
             ActionGroup {
-                Button(onClick={m.scanDtc()},enabled=s.connected&&!s.busy&&s.dataSource!="recording"){Text("Обновить DTC")}
-                if(s.legacyProfile)OutlinedButton(onClick={confirmClear=true},colors=ButtonDefaults.outlinedButtonColors(contentColor=MaterialTheme.colorScheme.error),enabled=s.connected&&!s.busy&&s.dataSource!="recording"&&s.kwpDtcRead?.valid==true&&s.dtcs.isNotEmpty()){Text("Стереть…")}
+                Button(onClick={m.scanDtc()},enabled=s.connected&&!s.busy&&!recordingStart&&s.dataSource!="recording"){Text("Обновить DTC")}
+                if(s.legacyProfile)OutlinedButton(onClick={confirmClear=true},colors=ButtonDefaults.outlinedButtonColors(contentColor=MaterialTheme.colorScheme.error),enabled=s.connected&&!s.busy&&!recordingStart&&s.dataSource!="recording"&&s.kwpDtcRead?.valid==true&&s.dtcs.isNotEmpty()){Text("Стереть…")}
             }
+            if(recordingStart)Hint("Чтение DTC доступно после паузы записи запуска.")
             if(!s.connected)TextButton(onClick=onConnection){Text("Открыть соединение")}
             else if(!s.legacyProfile)TextButton(onClick={m.legacyProbe()},enabled=!s.busy&&s.dataSource!="recording"){Text("Проверить K-line двигателя")}
             if(s.legacyProfile && s.kwpDtcRead?.valid==true)Text(s.dtcWatchStatus,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -297,6 +299,7 @@ private fun inventoryStatusText(status:InventoryStatus):String=when(status){
             }else if(s.inventoryPhase.isNotEmpty())Hint(s.inventoryPhase)
             if(!s.connected)Hint("Сначала подключите ELM или запустите симулятор.")
         }
+        if(s.dataSource!="recording")item { TechnicalDetails("start-pids-standalone","Проверка параметров запуска") { StartPidControls(s,m) } }
         if(s.inventorySamples.isNotEmpty())item{Heading("Результаты прохода", "Строк: ${s.inventorySamples.size}. Нет ответа и неизвестный формат не означают нулевое значение.")}
         items(s.inventorySamples,key={"inventory-${it.ecu}-${it.pid}"}){sample->
             OutlinedCard(Modifier.fillMaxWidth()){

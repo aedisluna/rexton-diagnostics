@@ -1,10 +1,16 @@
 # Rexton Diagnostics
 
-[Скачать обычный debug APK 0.8.7](https://github.com/aedisluna/rexton-diagnostics/releases/download/v0.8.7/RextonDiagnostics-0.8.7-debug.apk) · [Интерфейс и проверка](docs/UI_SIMPLIFICATION_0_8_2.md) · [Проверки DTC](verification/dtc-0.6.0.json) · [Порядок загрузки](docs/APK_PUBLISHING.md)
+[Скачать обычный debug APK 0.8.8](https://github.com/aedisluna/rexton-diagnostics/releases/download/v0.8.8/RextonDiagnostics-0.8.8-debug.apk) · [Интерфейс и проверка](docs/UI_SIMPLIFICATION_0_8_2.md) · [Проверки DTC](verification/dtc-0.6.0.json) · [Порядок загрузки](docs/APK_PUBLISHING.md)
 
-Тестовая Android-версия 0.8.7 для SsangYong Rexton 2008, дизель 2.7 D27DT, АКПП и ELM-совместимого Vgate iCar Pro 2S. По пользовательским логам подтверждены четыре успешных K-line-прохода B0/B1 через два BLE-канала; [полевая проверка](docs/FIELD_TEST_0_3_0.md). В 0.5.0 доступны восемь предварительных показаний B0/B1, быстрый опрос и фактическая частота на панели. Для Android 8.0 и новее.
+Тестовая Android-версия 0.8.8 для SsangYong Rexton 2008, дизель 2.7 D27DT, АКПП и ELM-совместимого Vgate iCar Pro 2S. По пользовательским логам подтверждены четыре успешных K-line-прохода B0/B1 через два BLE-канала; [полевая проверка](docs/FIELD_TEST_0_3_0.md). В 0.5.0 доступны восемь предварительных показаний B0/B1, быстрый опрос и фактическая частота на панели. Для Android 8.0 и новее.
 
 Kotlin · Compose · Material 3 · MVVM · Coroutines/Flow. Модули: `core` (чистая Kotlin/JVM-логика), `transport-android` (BLE и Classic SPP), `app` (экраны и сессии).
+
+## Запись холодного запуска — 0.8.8
+
+На панели K-line доступны отдельная запись холодного запуска и ручная проверка Mode 01.
+Режим показывает фактическую частоту поступления показаний и сохраняет этапы запуска, метки и сырые ответы.
+[Как записать запуск и интерпретировать поля](docs/COLD_START_DIAGNOSTICS.md).
 
 ## Экспорт — 0.8.7
 

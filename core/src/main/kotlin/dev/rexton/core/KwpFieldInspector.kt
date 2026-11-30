@@ -27,12 +27,20 @@ object KwpFieldInspector {
             return KwpFieldCandidate(id,title,request.wire,index,listOf(raw),if(raw==255)null else raw*scale,unit,formula,line,
                 if(raw==255)"UNVERIFIED_RAW_FF"else"HYPOTHESIS_ONLY",roleCandidate=role,interpretationNote=note,supportingSources=sources)
         }
-        if(request==LegacyKwpCommand.BLOCK_B0)return listOf(
+        fun pedal(index: Int): KwpFieldCandidate {
+            val blockId=request.wire.takeLast(2)
+            val byte=data[index]
+            return KwpFieldCandidate("pedal_${blockId.lowercase()}_$index","Педаль? $blockId[$index] · raw",
+                request.wire,index,listOf(byte),byte.toDouble(),"байт","data[$index]",null,"RAW_BYTE_ONLY",
+                roleCandidate="PEDAL_SIGNAL_CANDIDATE",
+                interpretationNote="Положение и принадлежность к отдельному датчику требуют контрольной записи.")
+        }
+        if(request==LegacyKwpCommand.BLOCK_B0)return listOf(pedal(4),pedal(5),pedal(6),
             scalar("pressure_b0_3","Давление во впуске B0[3] · кандидат",3,.01,"бар","data[3] / 100",927,
                 "ABSOLUTE_PRESSURE_SENSOR_CANDIDATE","Учебная таблица SsangYong, слайд 55: давление во впуске абсолютное. Связь с этим байтом и калибровка на машине ещё не подтверждены; атмосферное давление не вычитается."),
             scalar("barometer_b0_10","Барометр B0[10] · по таблице",10,.01,"бар","data[10] / 100",935,
                 "ATMOSPHERIC_PRESSURE_CANDIDATE","Кандидат атмосферного давления по определению источника. Независимый замер на машине отсутствует."))
-        val fields=listOf(
+        val fields=listOf(pedal(1),
             scalar("pressure_b1_7","Расчётное давление B1[7] · кандидат",7,.01,"бар","data[7] / 100",929,
                 "CALCULATED_ABSOLUTE_PRESSURE_CANDIDATE","SsangYong, слайд 55: давление с пометкой MAP описано как расчётное абсолютное. Это ещё не доказывает, что данный байт является заданием наддува; отдельным датчиком его не считаем."),
             scalar("boost_duty_b1_11","Клапан наддува B1[11] · по таблице",11,.39176,"%","data[11] * 0.39176",930,

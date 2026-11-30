@@ -9,6 +9,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 internal data class OwnedPrompt(val body: String, val commandId: Long?)
+private data class TimedPrompt(val frame: OwnedPrompt, val timestamp: String, val nanos: Long)
 
 class PromptFramer(private val maxBytes: Int = 262144) {
     private val buffer = StringBuilder()
@@ -60,7 +61,7 @@ class ElmEngine(
     private val onFailure: (String)->Unit = {}
 ) {
     private val mutex = Mutex()
-    private val frames = Channel<OwnedPrompt>(64)
+    private val frames = Channel<TimedPrompt>(64)
     @Volatile private var poisoned = false
     @Volatile private var readerFailure: Exception? = null
     private var unsolicitedCount=0L
@@ -71,11 +72,13 @@ class ElmEngine(
         try {
             transport.incoming.collect { bytes ->
                 val packetOwner=activeId
-                record(WireEvent(Instant.now().toString(),System.nanoTime(),packetOwner,"RX",bytes.copyOf()))
+                val receivedNanos=System.nanoTime()
+                val receivedAt=Instant.now().toString()
+                record(WireEvent(receivedAt,receivedNanos,packetOwner,"RX",bytes.copyOf()))
                 for(frame in framer.feedOwned(bytes,packetOwner)) {
                     if(frame.commandId!=null && frame.commandId==activeId) {
                         // Never suspend the RX reader behind a protocol queue.
-                        if(frames.trySend(frame).isFailure)throw IOException("Слишком много ответов ELM; raw сохранён, требуется переподключение")
+                        if(frames.trySend(TimedPrompt(frame,receivedAt,receivedNanos)).isFailure)throw IOException("Слишком много ответов ELM; raw сохранён, требуется переподключение")
                     } else if(frame.body.isNotBlank()) {
                         unsolicitedCount++
                         if(unsolicitedCount==1L || unsolicitedCount%64L==0L)onUnsolicited(unsolicitedCount)
@@ -93,11 +96,11 @@ class ElmEngine(
             } else frames.close(e)
         }
     }
-    private suspend fun receive(id: Long): String {
+    private suspend fun receive(id: Long): TimedPrompt {
         while(true) {
             val frame=frames.receive()
             readerFailure?.let{throw it}
-            if(frame.commandId==id)return frame.body
+            if(frame.frame.commandId==id)return frame
             // Previous owners' bytes are retained in raw, never used as this reply.
         }
     }
@@ -110,16 +113,37 @@ class ElmEngine(
             val id = ++sequence
             activeId = id
             val bytes = (command.wire + "\r").toByteArray(Charsets.US_ASCII)
-            record(WireEvent(Instant.now().toString(), System.nanoTime(), id, "TX", bytes.copyOf()))
+            val sentNanos=System.nanoTime()
+            val sentAt=Instant.now().toString()
+            record(WireEvent(sentAt, sentNanos, id, "TX", bytes.copyOf()))
+            fun timing(prompt: TimedPrompt?) = ExchangeTime(sentAt,sentNanos,prompt?.timestamp,prompt?.nanos)
             try { transport.write(bytes) } catch (e: Exception) { poison(); throw e }
-            val body = try { withTimeoutOrNull(timeoutOverrideMs ?: command.timeoutMs) {
+            val prompts = try { withTimeoutOrNull(timeoutOverrideMs ?: command.timeoutMs) {
                 val parts = mutableListOf(receive(id))
-                while(command.responsePendingService != null && KwpDtcParser.pendingOnly(ElmText.clean(parts.joinToString("\n"),command),command.responsePendingService!!)) {
+                while(command.responsePendingService != null && KwpDtcParser.pendingOnly(ElmText.clean(parts.joinToString("\n"){it.frame.body},command),command.responsePendingService!!)) {
                     parts += receive(id)
                 }
-                parts.joinToString("\n")
+                parts
             } } catch(e: CancellationException) { poison(); throw e }
-            if (body == null) {
+            if (prompts == null) {
+                if(command is StartPidRequest) {
+                    val late = try { withTimeoutOrNull(resyncMs) {
+                        var prompt=receive(id)
+                        while(KwpDtcParser.pendingOnly(ElmText.clean(prompt.frame.body,command),command.responsePendingService)) {
+                            prompt=receive(id)
+                        }
+                        prompt
+                    } } catch(e: CancellationException) { poison(); throw e }
+                    if(late == null) {
+                        val result=ElmReply(command,"",ReplyStatus.TIMEOUT,attempt+1,id,timing(null))
+                        // Return the timeout for logging. A subsequent command must use a fresh transport.
+                        poisoned=true
+                        activeId=null
+                        return@withLock result
+                    }
+                    activeId=null
+                    return@withLock ElmReply(command,ElmText.clean(late.frame.body,command),ReplyStatus.TIMEOUT,attempt+1,id,timing(late))
+                }
                 if(!command.retryable) {
                     poison()
                     throw IOException("Результат ${command.wire} неизвестен: таймаут. Повторная отправка запрещена; нужно подключиться заново и прочитать DTC")
@@ -131,11 +155,11 @@ class ElmEngine(
                     throw IOException("Таймаут ${command.wire}; исходный RX сохранён. Требуется переподключение")
                 }
             } else {
-                val clean = ElmText.clean(body, command)
+                val clean = ElmText.clean(prompts.joinToString("\n"){it.frame.body}, command)
                 val status = ElmText.status(clean)
                 if (status != ReplyStatus.STOPPED || attempt == retries) {
                     activeId = null
-                    return@withLock ElmReply(command, clean, status, attempt + 1, id)
+                    return@withLock ElmReply(command, clean, status, attempt + 1, id, timing(prompts.last()))
                 }
             }
         }

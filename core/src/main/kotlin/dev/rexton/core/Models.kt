@@ -26,8 +26,12 @@ enum class Command(override val wire: String, override val timeoutMs: Long = 350
     companion object { fun fromWire(value: String): Command = entries.singleOrNull { it.wire == value } ?: error("Команда запрещена: $value") }
 }
 
-enum class ReplyStatus { OK, NO_DATA, STOPPED, VEHICLE_UNREACHABLE, ADAPTER_ERROR, NEGATIVE_RESPONSE }
-data class ElmReply(val command: ElmRequest, val body: String, val status: ReplyStatus, val attempt: Int, val commandId: Long)
+enum class ReplyStatus { OK, NO_DATA, STOPPED, VEHICLE_UNREACHABLE, ADAPTER_ERROR, NEGATIVE_RESPONSE, TIMEOUT }
+data class ExchangeTime(val sentAt: String, val sentNanos: Long, val receivedAt: String?, val receivedNanos: Long?) {
+    val durationMs: Double? get() = receivedNanos?.let { (it - sentNanos) / 1_000_000.0 }
+}
+data class ElmReply(val command: ElmRequest, val body: String, val status: ReplyStatus, val attempt: Int,
+    val commandId: Long, val timing: ExchangeTime? = null)
 data class WireEvent(val timestamp: String, val monotonicNanos: Long, val commandId: Long?, val direction: String, val bytes: ByteArray)
 data class ObdMessage(val ecu: String?, val payload: List<Int>, val rawHex: String, val payloadBoundaryKnown: Boolean = true)
 data class ParseResult(val messages: List<ObdMessage>, val issues: List<String>)

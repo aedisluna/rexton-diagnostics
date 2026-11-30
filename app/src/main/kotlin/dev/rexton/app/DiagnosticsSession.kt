@@ -25,6 +25,16 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
     private var poll: Job? = null
     private val archiveRequests=Channel<Unit>(Channel.CONFLATED)
     private val dtcWatch=DtcWatch()
+    private data class Mode01Key(val ecu: String, val protocol: Int?, val adapter: String,
+        val configuration: RecoveryTarget?, val profile: VehicleProfile, val legacy: Boolean)
+    private data class CachedMode01(val owner: Long, val results: List<StartPidResult>)
+    private val mode01Cache=java.util.concurrent.ConcurrentHashMap<Mode01Key,CachedMode01>()
+    private fun mode01Key(s: DiagnosticState, ecu: String = "10") =
+        Mode01Key(ecu,s.protocolNumber,s.identity,recoveryTarget,s.vehicleProfile,s.legacyProfile)
+    private fun verifiedMode01(s: DiagnosticState): Set<StartPid> = mode01Cache[mode01Key(s)]
+        ?.takeIf{it.owner==s.connectionId}?.results.orEmpty().mapNotNull{result ->
+            StartPid.byId[result.pid]?.takeIf{result.evidence==PidEvidence.SUPPORTED && result.message?.ecu=="10"}
+        }.toSet()
     private var dtcMarkerId: String? = null
     private var clearInFlight=false
     private var unresolvedClear=false
@@ -81,7 +91,7 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
         } catch(e:Exception) { state.update{if(it.connectionId==owner)it.copy(error="Не удалось сохранить метку: ${e.message}")else it};null }
     }
     override fun addMarker(kind:String,detail:String) {
-        if(kind !in listOf("user","power_loss"))return
+        if(kind !in listOf("user","power_loss") && kind !in coldStartMarkers)return
         runCatching{marker(kind,detail)}.onFailure{state.update{s->s.copy(error="Не удалось сохранить метку: ${it.message}")}}
     }
     private fun event(type:String,s:DiagnosticState=state.value):JSONObject = JSONObject().put("type",type).put("timestamp",Instant.now()).put("data_source",s.dataSource).put("connection_epoch",s.connectionId).put("protocol",s.protocol).put("transport",s.transport).put("profile",if(s.legacyProfile)"legacy-kwp-raw"else"standard-obd")
@@ -107,7 +117,7 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
             try {
                 profileStore.save(profile)
                 withContext(Dispatchers.Main.immediate) {
-                    state.update{it.copy(vehicleProfile=profile,profileError=null,profileStatus="Сохранено в приложении; идентификация ECU не подтверждена")}
+                    state.update{it.copy(vehicleProfile=profile,mode01Comparable=false,startPids=emptyList(),mode01Status=null,profileError=null,profileStatus="Сохранено в приложении; идентификация ECU не подтверждена")}
                     val owner=generation;val recording=store.active
                     if(recording!=null)store.append(VehicleProfileJson.sessionEvent(event("vehicle_profile_update"),profile),owner,recording)
                 }
@@ -161,7 +171,8 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
             val owner=++generation;store.rebindOwner(owner)
             poll?.cancel();action?.cancel();poll=null;action=null
             engine?.close();engine=null;transport?.close();transport=null
-            state.update { it.copy(connectionId=owner,ecuRecovering=false,connected=false,polling=false,busy=false,commandInFlight=false,legacyRunning=false,ecuStatus="Соединение с ECU потеряно",error=reason,status=reason,dtcClearStatus=if(clearUnknown)"Результат очистки неизвестен; после подключения прочтите DTC"else it.dtcClearStatus,readings=it.readings.map{r->r.copy(status="Устарело: соединение потеряно")}) }
+            state.update { it.copy(connectionId=owner,ecuRecovering=false,mode01Comparable=false,startPids=emptyList(),mode01Status=null,
+                coldRates=emptyMap(),coldMode01=emptyMap(),coldPhase=null,rpmMinStep=null,rpmNonMultipleOf32=false,connected=false,polling=false,busy=false,commandInFlight=false,legacyRunning=false,ecuStatus="Соединение с ECU потеряно",error=reason,status=reason,dtcClearStatus=if(clearUnknown)"Результат очистки неизвестен; после подключения прочтите DTC"else it.dtcClearStatus,readings=it.readings.map{r->r.copy(status="Устарело: соединение потеряно")}) }
             if(previous.legacyProfile)invalidateKwp(reason,owner)
             diagnostic(reason)
             if(target==null || !previous.autoReconnect || store.active==null || !readingAllowed())return@launch
@@ -241,8 +252,8 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
         action=sessionScope.launch(Dispatchers.IO) {
             try {
                 transport=ElmSimulator(sessionScope+Dispatchers.IO,scenario)
-                val kwp=scenario in listOf(ElmSimulator.Scenario.LEGACY_KWP,ElmSimulator.Scenario.LEGACY_KWP_STOPPED,ElmSimulator.Scenario.LEGACY_KWP_MOVING,ElmSimulator.Scenario.LEGACY_KWP_NO_DATA_ONCE,ElmSimulator.Scenario.LEGACY_KWP_OFFLINE)
-                initialize(token,useKwp=kwp)
+                val kwp=scenario in listOf(ElmSimulator.Scenario.COLD_START,ElmSimulator.Scenario.LEGACY_KWP,ElmSimulator.Scenario.LEGACY_KWP_STOPPED,ElmSimulator.Scenario.LEGACY_KWP_MOVING,ElmSimulator.Scenario.LEGACY_KWP_NO_DATA_ONCE,ElmSimulator.Scenario.LEGACY_KWP_OFFLINE)
+                initialize(token,useKwp=kwp,startPolling={scenario!=ElmSimulator.Scenario.COLD_START})
                 if(token==generation && state.value.connected)recoveryTarget=RecoveryTarget.Sim(scenario,kwp)
             } catch(e:CancellationException){throw e} catch(e:Exception){ if(token==generation) { transport?.close();fail(e) } }
         }
@@ -346,7 +357,7 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
     private suspend fun configureStandard(token: Long, keepBusy: Boolean = false) {
         currentCoroutineContext().ensureActive()
         if(token!=generation)throw CancellationException("Соединение заменено")
-        state.update { it.copy(legacyProfile=false,kwpDtcRead=null,dtcClearStatus=null,kwpBlocks=emptyList(),kwpReadings=emptyList(),ecuStatus="Ответ ECU не проверен",protocol="Не определён",protocolNumber=null,inventorySamples=emptyList(),inventoryPhase="",inventoryCompleted=0,inventoryTotal=0,inventoryPid=null,support=emptyList(),readings=emptyList(),dtcs=emptyList(),dtcStatus=emptyMap(),manualEcu=null) }
+        state.update { it.copy(legacyProfile=false,mode01Comparable=false,startPids=emptyList(),mode01Status=null,kwpDtcRead=null,dtcClearStatus=null,kwpBlocks=emptyList(),kwpReadings=emptyList(),ecuStatus="Ответ ECU не проверен",protocol="Не определён",protocolNumber=null,inventorySamples=emptyList(),inventoryPhase="",inventoryCompleted=0,inventoryTotal=0,inventoryPid=null,support=emptyList(),readings=emptyList(),dtcs=emptyList(),dtcStatus=emptyMap(),manualEcu=null) }
         for(c in listOf(Command.RESET,Command.ECHO_OFF,Command.LINEFEED_OFF,Command.SPACES_OFF,Command.HEADERS_ON,Command.AUTO_PROTOCOL)) {
             val r=query(c,token)
             check(r.status==ReplyStatus.OK && (c==Command.RESET && r.body.isNotBlank() || r.body=="OK")) { "Инициализация ${c.wire}: ${r.body}" }
@@ -366,7 +377,7 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
         try {
             val reply=selectedEngine.execute(command)
             if(owner!=generation) throw CancellationException("Предыдущее соединение завершено")
-            store.append(event("reply").put("command",command.wire).put("command_id",reply.commandId).put("status",reply.status.name).put("raw_text",reply.body).put("attempt",reply.attempt),owner)
+            store.append(event("reply").put("command",command.wire).put("command_id",reply.commandId).put("status",reply.status.name).put("raw_text",reply.body).put("attempt",reply.attempt).exchangeTime(reply.timing),owner)
             return reply
         } finally { if(owner==generation)state.update{it.copy(commandInFlight=false)} }
     }
@@ -430,6 +441,70 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
             if(owner==generation)state.update { it.copy(inventoryRunning=false,sessions=store.list()) }
         }
     }
+    override fun discoverStartPids() {
+        val initial=state.value
+        if(initial.polling || initial.dataSource=="recording")return
+        perform("Проверка Mode 01…") {
+            val owner=generation
+            val bound=engine ?: return@perform
+            if(store.active==null) {
+                store.start(initial.transport,owner,initial.dataSource)
+                state.update{it.copy(recording=store.active,sessions=store.list())}
+            }
+            state.update{it.copy(startPids=emptyList(),mode01Comparable=false,mode01Status="Проверка Mode 01…")}
+            val legacy=initial.legacyProfile
+            val target="10".takeIf{legacy}
+            fun allowed() = owner==generation && appInForeground && state.value.connected
+            if(legacy && !ensureDtcSession(owner)) {
+                state.update{it.copy(mode01Status="Сначала восстановите связь с ECU 10")}
+                return@perform
+            }
+            var outOfSync=false
+            val results=StartPidDiscovery.run(target,{state.value.protocolNumber},{ request ->
+                val reply=query(request,owner,bound)
+                if(!legacy && state.value.protocolNumber==null && reply.status!=ReplyStatus.TIMEOUT && allowed())
+                    updateProtocol(owner)
+                reply
+            },::allowed,{ result ->
+                if(result.transportOutOfSync)outOfSync=true
+                val row=event("start_pid_discovery").mode01(result)
+                if(PidBitmap.isBitmap(result.pid))result.message?.let{PidBitmap.decode(it.payload,result.pid)}
+                    ?.let{row.put("bitmap_supported_pids",JSONArray(it.sorted()))}
+                store.append(row,owner)
+                state.update{if(it.connectionId==owner)it.copy(startPids=it.startPids+result)else it}
+            })
+            if(owner!=generation)return@perform
+            if(outOfSync) {
+                lost(owner,"Mode 01: тайм-аут без завершения ответа ELM")
+                return@perform
+            }
+            if(!allowed()) {
+                state.update{it.copy(mode01Status="Проверка прервана")}
+                return@perform
+            }
+            val restored=if(legacy) {
+                val reader=LegacyKwpProbe(query={query(it,owner,bound)},onBlock={acceptKwpBlock(it,owner)})
+                KwpPollRecovery.recognized(reader.readCycle{!allowed()}) ||
+                    (allowed() && KwpPollRecovery.recognized(runLegacyProbe(newSession=false,owner=owner)))
+            } else true
+            if(owner!=generation)return@perform
+            if(!restored)invalidateKwp("OEM-опрос после проверки Mode 01 недоступен",owner)
+            val key=mode01Key(state.value,target ?: results.firstNotNullOfOrNull{it.message?.ecu} ?: "UNKNOWN")
+            if(restored) {
+                mode01Cache[key]=CachedMode01(owner,results)
+                if(mode01Cache.size>12)mode01Cache.remove(mode01Cache.keys.first())
+            }
+            val comparable=restored && legacy && verifiedMode01(state.value).any{it in coldComparisonPids}
+            val confirmed=results.count{it.evidence==PidEvidence.SUPPORTED}
+            val summary=when {
+                !restored -> "OEM-опрос не ответил после проверки. Переподключите адаптер."
+                legacy && confirmed==0 -> "Mode 01 не подтверждён в сеансе ECU 10. OEM-опрос доступен."
+                else -> "Прочитано стандартных параметров: $confirmed"
+            }
+            state.update{it.copy(mode01Comparable=comparable,mode01Status=summary,status=summary)}
+        }
+    }
+
     override fun stopInventory() { if(state.value.inventoryRunning){inventoryStop.set(true);state.update{it.copy(status="Остановка после текущего ответа ELM…")}} }
     override fun onAppForeground() { appInForeground=true;state.update{it.copy(appVisible=true)};diagnostic("Экран приложения открыт") }
     override fun onAppBackground() {
@@ -504,43 +579,98 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
             throw e
         } finally { if(owner==generation)state.update{it.copy(legacyRunning=false,sessions=store.list())} }
     }
-    private fun acceptKwpBlock(block: KwpBlock, owner: Long) {
+    private fun acceptKwpBlock(block: KwpBlock, owner: Long, tracker: ColdStartTracker? = null) {
         if(owner!=generation)return
         val values=LegacyKwpDecoder.decode(block.reply,Instant.now().toString())
         state.update { it.copy(kwpBlocks=it.kwpBlocks.filterNot{b->KwpResponses.baseCommand(b.reply.command)==KwpResponses.baseCommand(block.reply.command)}+block,
             kwpReadings=(it.kwpReadings.filterNot{v->v.metric.request==KwpResponses.baseCommand(block.reply.command)}+values).sortedBy{v->LegacyKwpDecoder.metrics.indexOf(v.metric)}) }
         val frames=JSONArray(block.messages.map{m->JSONObject().put("raw_hex",m.rawHex).put("obd_payload_hex",m.payload.joinToString(""){"%02X".format(it)}).put("payload_boundary_known",m.payloadBoundaryKnown)})
         store.append(event("kwp_block").put("command",block.reply.command.wire).put("command_id",block.reply.commandId).put("status",block.status).put("ecu",if(block.messages.map{it.ecu}.distinct()==listOf("10"))"10"else JSONObject.NULL).put("raw_layer","obd_frame").put("raw_text",block.reply.body).put("raw_hex",block.messages.joinToString("\n"){it.rawHex}).put("obd_payload_hex",block.messages.joinToString(" | "){m->m.payload.joinToString(""){"%02X".format(it)}}).put("frames",frames).put("value",JSONObject.NULL).put("unit",JSONObject.NULL).put("detail",block.issues.joinToString("; ")),owner)
-        values.forEach { store.append(KwpReadingExport.event(event("kwp_reading"),it,block.reply.commandId,block.reply.command),owner) }
+        val rates=values.associate { reading ->
+            val rate=tracker?.sampleRate(reading.metric.id,reading.timing?.receivedNanos,reading.value!=null)
+            val row=KwpReadingExport.event(event("kwp_reading"),reading,block.reply.commandId,block.reply.command)
+            if(tracker!=null)row.put("sample_hz",rate ?: JSONObject.NULL)
+            store.append(row,owner)
+            reading.metric.id to rate
+        }
+        if(tracker!=null)state.update { s ->
+            s.copy(coldRates=(s.coldRates-rates.keys)+rates.mapNotNull{(id,hz)->hz?.let{id to it}})
+        }
     }
     private fun invalidateKwp(reason: String, owner: Long) {
         if(owner!=generation || !state.value.legacyProfile || state.value.kwpReadings.all{it.status=="STALE_OR_INTERRUPTED"})return
         val values=LegacyKwpDecoder.unavailable(Instant.now().toString(),"STALE_OR_INTERRUPTED")
-        state.update{it.copy(kwpReadings=values,kwpCycleMs=null)}
+        state.update{it.copy(kwpReadings=values,kwpCycleMs=null,coldRates=emptyMap(),coldMode01=emptyMap(),coldPhase=null)}
         values.forEach{store.append(KwpReadingExport.event(event("kwp_reading").put("detail",reason),it,null),owner)}
     }
     override fun setKwpPollingMode(mode: KwpPollingMode) {
         if(!state.value.busy && !state.value.polling)state.update{it.copy(kwpPollingMode=mode)}
     }
+    private val coldComparisonPids=setOf(StartPid.RPM,StartPid.RAIL_GAUGE,StartPid.RAIL_ABSOLUTE)
+    @Volatile private var compareColdStart=false
+
+    override fun startColdStart(compareMode01: Boolean) {
+        val s=state.value
+        if(!s.connected || s.busy || s.polling || !s.legacyProfile || s.dataSource=="recording")return
+        compareColdStart=compareMode01 && s.mode01Comparable
+        state.update{it.copy(coldStart=true,coldRates=emptyMap(),coldMode01=emptyMap(),coldPhase=null,
+            rpmMinStep=null,rpmNonMultipleOf32=false)}
+        startKwpPolling()
+    }
+
     private fun startKwpPolling() = perform("Подготовка K-line-опроса…") {
         val owner=generation
-        val result=runLegacyProbe()
+        val result=if(state.value.coldStart)prepareColdStart(owner) else runLegacyProbe()
         beginKwpPolling(result,owner)
     }
+
+    private suspend fun prepareColdStart(owner: Long): KwpProbeReport {
+        val bound=engine ?: return KwpProbeReport(false,"Адаптер отключён",emptyList())
+        val s=state.value
+        store.start(s.transport,owner,s.dataSource)
+        maintainStorage()
+        state.update{it.copy(recording=store.active,sessions=store.list(),markers=emptyList())}
+        legacyStop.set(false)
+        var initialized: KwpProbeReport?=null
+        fun allowed() = owner==generation && state.value.connected && readingAllowed() && !legacyStop.get()
+        val access=KwpSessionAccess(query={query(it,owner,bound)},reinitialize={
+            state.update{it.copy(mode01Comparable=false)}
+            runLegacyProbe(newSession=false,owner=owner).also{initialized=it}.complete
+        })
+        val ready=access.ensure(::allowed)
+        initialized?.let{return it}
+        if(!ready)return KwpProbeReport(false,"K-line не готов к записи",emptyList())
+        val reader=LegacyKwpProbe(query={query(it,owner,bound)},onBlock={acceptKwpBlock(it,owner)})
+        val report=reader.readCycle{!allowed()}
+        if(KwpPollRecovery.recognized(report) || !allowed())return report
+        state.update{it.copy(mode01Comparable=false)}
+        return runLegacyProbe(newSession=false,owner=owner)
+    }
+
     private fun beginKwpPolling(result: KwpProbeReport,owner: Long): Boolean {
         if(owner!=generation || !state.value.connected || poll?.isActive==true || !result.complete || !readingAllowed() || legacyStop.get() || state.value.kwpReadings.any{it.status=="UNRECOGNIZED_LAYOUT"})return false
-        val mode=state.value.kwpPollingMode
+        val s=state.value
+        val cold=s.coldStart
+        val mode=if(cold) {
+            if(result.singleResponseEligible)KwpPollingMode.FAST else KwpPollingMode.COMPATIBLE
+        } else s.kwpPollingMode
+        val supported=if(cold && compareColdStart && s.mode01Comparable)verifiedMode01(s) else emptySet()
         if(mode.singleResponse && !result.singleResponseEligible) {
             state.update{it.copy(error="Ускорение ELM требует одного полного ответа на блок. Выберите совместимый режим",status="Быстрый опрос не начат")}
             return false
         }
-        state.update{it.copy(polling=true,kwpCycleMs=null,status="K-line: предварительные показания, режим ${mode.name}")}
+        state.update{it.copy(polling=true,kwpCycleMs=null,status=if(cold)"Запись запуска двигателя"else"K-line: предварительные показания, режим ${mode.name}")}
+        if(cold)store.append(event("cold_start_begin").put("mode01_comparison",supported.any{it in coldComparisonPids})
+            .put("phase_confidence","HEURISTIC"),owner)
         store.append(event("kwp_poll_start").put("decoder_id",LegacyKwpDecoder.ID).put("cycle_delay_ms",mode.cycleDelayMs).put("polling_mode",mode.name).put("single_response_hint",mode.singleResponse),owner)
         poll=sessionScope.launch(Dispatchers.IO) {
             var reason="Пауза после ответа"
             var previousCycleNanos=System.nanoTime()
             try {
-                val reader=LegacyKwpProbe(query={query(it,owner)},onBlock={acceptKwpBlock(it,owner)})
+                var tracker=if(cold)ColdStartTracker() else null
+                val resolution=RpmResolution()
+                var optional=ColdStartPidSchedule(supported)
+                val reader=LegacyKwpProbe(query={query(it,owner)},onBlock={acceptKwpBlock(it,owner,tracker)})
                 while(isActive && readingAllowed() && !legacyStop.get() && state.value.polling && owner==generation) {
                     var cycle=reader.readCycle(mode){!readingAllowed() || legacyStop.get() || !state.value.polling || owner!=generation}
                     if(!readingAllowed() || legacyStop.get() || !state.value.polling || owner!=generation)break
@@ -548,6 +678,11 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
                         val last=cycle.blocks.lastOrNull()
                         reason=if(cycle.complete)"Опрос остановлен: разметка B0/B1 изменилась. Сырые данные сохранены"else"Опрос остановлен: ${last?.reply?.command?.wire ?: "B0/B1"}: ${last?.status ?: "INCOMPLETE"}. ${last?.reply?.body?.take(160).orEmpty()}. Сырые данные сохранены"
                         invalidateKwp(reason,owner)
+                        if(cold) {
+                            tracker=ColdStartTracker()
+                            optional=ColdStartPidSchedule(emptySet())
+                            state.update{it.copy(mode01Comparable=false)}
+                        }
                         if(KwpPollRecovery.eligible(cycle) && state.value.autoReconnect && state.value.dataSource!="recording") {
                             marker("ecu_no_data",reason)
                             state.update{it.copy(ecuRecovering=true,busy=true,error=null,kwpDtcRead=null,dtcWatchStatus="Пауза: ECU не отвечает")}
@@ -577,18 +712,83 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
                         dtcFollowup=null
                         if(followup.epoch==owner && System.nanoTime()<=followup.deadline)marker("dtc_followup","Первый полный цикл телеметрии после DTC",followup.marker)
                     }
-                    if(owner==generation && state.value.polling && readingAllowed() && !legacyStop.get() && state.value.dataSource!="recording" && dtcWatch.due(state.value.dtcWatchSeconds))readWatchedDtc(owner)
+                    if(owner!=generation || !state.value.polling || !readingAllowed() || legacyStop.get())break
+                    val activeTracker=tracker
+                    if(activeTracker!=null) {
+                        val b1=cycle.blocks.last()
+                        val rpm=state.value.kwpReadings.firstOrNull{it.metric.id=="rpm"}
+                        val rpmValue=rpm?.value
+                        val sampledAt=rpm?.timing?.receivedNanos
+                        if(rpm!=null && rpmValue!=null && sampledAt!=null) {
+                            val phase=activeTracker.phase(rpmValue,sampledAt)
+                            if(phase!=state.value.coldPhase) {
+                                state.update{it.copy(coldPhase=phase)}
+                                store.append(event("cold_start_phase").put("phase",phase.name)
+                                    .put("phase_confidence","HEURISTIC").put("command_id",b1.reply.commandId)
+                                    .put("timestamp",rpm.updated).put("value",rpmValue).put("unit",rpm.metric.unit)
+                                    .exchangeTime(rpm.timing),owner)
+                            }
+                        } else if(state.value.coldPhase!=null) {
+                            tracker=ColdStartTracker()
+                            state.update{it.copy(coldPhase=null,coldRates=emptyMap())}
+                        }
+                        optional.next()?.let { pid ->
+                            delay(20)
+                            if(owner!=generation || !state.value.polling || !readingAllowed() || legacyStop.get())return@let
+                            val request=StartPidRequest(pid.id)
+                            val sample=StartPidDiscovery.interpret(request,query(request,owner),5,"10")
+                            val rate=activeTracker.sampleRate(pid.metricId,sample.reply?.timing?.receivedNanos,sample.value!=null)
+                            if(sample.evidence!=PidEvidence.SUPPORTED)optional.stopPolling(pid)
+                            if(sample.evidence==PidEvidence.SESSION_INCOMPATIBLE) {
+                                optional=ColdStartPidSchedule(emptySet())
+                                state.update{it.copy(mode01Comparable=false,coldMode01=emptyMap(),
+                                    coldRates=it.coldRates-coldComparisonPids.map{p->p.metricId}.toSet(),
+                                    mode01Status="Mode 01 недоступен. Продолжается OEM-опрос.")}
+                            }
+                            acceptColdMode01(pid,sample,rpm,b1,resolution,rate,owner)
+                            if(sample.transportOutOfSync)throw IOException("Mode 01: тайм-аут без завершения ответа ELM")
+                        }
+                    } else if(state.value.dataSource!="recording" && dtcWatch.due(state.value.dtcWatchSeconds))readWatchedDtc(owner)
                 }
             } catch(e:CancellationException){throw e}
             catch(e:Exception){reason=e.message ?: "Ошибка K-line-опроса";if(owner==generation){invalidateKwp(reason,owner);lost(owner,reason)}}
-            finally { if(owner==generation){state.update{it.copy(polling=false)};store.append(event("kwp_poll_end").put("detail",reason),owner)} }
+            finally { if(owner==generation){
+                state.update{it.copy(polling=false)}
+                if(cold)store.append(event("cold_start_end").put("detail",reason),owner)
+                store.append(event("kwp_poll_end").put("detail",reason),owner)
+            } }
         }
         return true
     }
+    private fun acceptColdMode01(pid: StartPid, sample: StartPidResult, rpm: KwpReading?, b1: KwpBlock,
+        resolution: RpmResolution, rate: Double?, owner: Long) {
+        if(owner!=generation)return
+        val received=sample.reply?.timing?.receivedNanos
+        val row=event("cold_start_pid").mode01(sample).put("sample_hz",rate ?: JSONObject.NULL)
+        sample.reply?.timing?.receivedAt?.let{row.put("timestamp",it)}
+        if(pid==StartPid.RPM) {
+            sample.value?.let(resolution::observe)
+            val delta=rpm?.timing?.receivedNanos?.let{first->received?.let{(it-first)/1_000_000.0}}
+            row.put("oem_command_id",b1.reply.commandId).put("oem_raw_hex",rpm?.rawHex ?: JSONObject.NULL)
+                .put("oem_rpm",rpm?.value ?: JSONObject.NULL).put("observation_delta_ms",delta ?: JSONObject.NULL)
+                .put("comparison_status",if(delta!=null && rpm.value!=null && sample.value!=null)"SEQUENTIAL"else"INCOMPLETE")
+                .put("rpm_min_step",resolution.minStep ?: JSONObject.NULL)
+                .put("rpm_non_multiple_of_32",resolution.nonMultipleOf32)
+                .put("phase",state.value.coldPhase?.name ?: JSONObject.NULL)
+        }
+        store.append(row,owner)
+        state.update { s ->
+            val rates=s.coldRates-pid.metricId
+            s.copy(coldMode01=s.coldMode01+(pid to sample),coldRates=if(rate==null)rates else rates+(pid.metricId to rate),
+                rpmMinStep=resolution.minStep,rpmNonMultipleOf32=resolution.nonMultipleOf32)
+        }
+    }
+
     override fun stopLegacy() { if(state.value.legacyRunning){legacyStop.set(true);state.update{it.copy(status="Остановка K-line после текущего ответа…")}} }
     override fun restoreStandard() = perform("Возврат стандартного OBD-профиля…") {
         store.start(state.value.transport,generation,state.value.dataSource);maintainStorage()
         state.update { it.copy(recording=store.active,sessions=store.list()) }
+        state.update{it.copy(coldStart=false,coldRates=emptyMap(),coldMode01=emptyMap(),coldPhase=null)}
         configureStandard(generation);recoveryProfile(false)
     }
     private fun standardAction(title: String, block: suspend () -> Unit) {
@@ -644,6 +844,7 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
         }).ensure { owner==generation && appInForeground && state.value.connected && !legacyStop.get() }
     }
     override fun scanDtc() {
+        if(state.value.coldStart && state.value.polling)return
         if(state.value.legacyProfile)perform("Чтение ошибок двигателя K-line…",resumePolling=true) {
             val owner=generation
             state.update{it.copy(dtcClearStatus=null)}
@@ -684,6 +885,7 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
         }
     }
     override fun clearKwpDtc(confirmed: Boolean) {
+        if(state.value.coldStart && state.value.polling)return
         if(!confirmed || !state.value.legacyProfile || state.value.dataSource=="recording" || state.value.kwpDtcRead?.valid!=true || state.value.dtcs.isEmpty())return
         perform("Подготовка стирания DTC двигателя…",resumePolling=true) {
             val owner=generation
@@ -778,7 +980,13 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
     }
     override fun togglePolling() {
         if(state.value.polling){pausePolling();return}
-        if(state.value.legacyProfile){startKwpPolling();return}
+        if(state.value.legacyProfile){
+            if(state.value.busy || !state.value.connected)return
+            compareColdStart=false
+            state.update{it.copy(coldStart=false,coldRates=emptyMap(),coldMode01=emptyMap(),coldPhase=null)}
+            startKwpPolling()
+            return
+        }
         if(!state.value.connected || state.value.busy || state.value.support.isEmpty()) return
         state.update { it.copy(polling=true,error=null,status="Опрос только поддерживаемых PID") }
         val token=generation
@@ -835,7 +1043,8 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
         invalidateKwp("Отключено",generation)
         engine?.close();engine=null;transport?.close();transport=null
         runCatching { store.finish() }.onFailure { diagnostic("Ошибка завершения записи: ${it.message}") }
-        state.update { it.copy(backgroundPermissionsPending=false,reconnecting=false,ecuRecovering=false,reconnectAttempt=0,connected=false,busy=false,commandInFlight=false,polling=false,inventoryRunning=false,legacyRunning=false,ecuStatus="Отключено",channels=emptyList(),recording=null,status="Отключено",readings=it.readings.map { r->r.copy(status="Устарело: отключено") },sessions=store.list()) }
+        state.update { it.copy(backgroundPermissionsPending=false,reconnecting=false,ecuRecovering=false,reconnectAttempt=0,coldStart=false,mode01Comparable=false,
+            coldRates=emptyMap(),coldMode01=emptyMap(),coldPhase=null,connected=false,busy=false,commandInFlight=false,polling=false,inventoryRunning=false,legacyRunning=false,ecuStatus="Отключено",channels=emptyList(),recording=null,status="Отключено",readings=it.readings.map { r->r.copy(status="Устарело: отключено") },sessions=store.list()) }
         maintainStorage()
     }
     internal fun close(){discovery.stop();disconnect();sessionScope.cancel()}

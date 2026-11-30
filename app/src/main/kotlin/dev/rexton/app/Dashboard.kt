@@ -63,6 +63,7 @@ private fun kwpValueStatus(status: String)=when(status) {
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     s.kwpReadings.firstOrNull{it.metric.id==selected}?.let { r -> ReadingDialog(r.metric.title,kwpTileValue(r,s.connected,s.dataSource=="recording"),r.metric.unit,kwpValueStatus(r.status),r.ecu,r.updated,{selected=null}) {
         Text("${r.metric.request.wire} · ${r.metric.formula}",fontFamily=FontFamily.Monospace)
+        if(r.metric.id=="rail_pressure")Text(LegacyKwpDecoder.RAIL_NOTE)
         r.rawByte?.let{Text("Raw %02X · смещение %d".format(it,r.metric.byteIndex),fontFamily=FontFamily.Monospace)}
         r.rawHex?.let{Text("Кадр: $it",style=MaterialTheme.typography.bodySmall,fontFamily=FontFamily.Monospace)}
         Text("Источники и формула сохраняются в CSV/JSON.",style=MaterialTheme.typography.bodySmall)
@@ -79,9 +80,13 @@ private fun kwpValueStatus(status: String)=when(status) {
             val timestamp=s.kwpReadings.maxOfOrNull{it.updated}
             Text(if(s.polling)s.kwpCycleMs?.let{String.format(Locale.US,"%.2f Гц · %.0f мс",1000.0/it,it)} ?: "Ожидание цикла…"else timestamp?.let{"Последний снимок · ${displayTime(it)}"} ?: "Ожидание данных",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
             if(!s.connected && s.dataSource!="recording")TextButton(onClick=onConnection){Text("Открыть соединение")}
+            if(s.dataSource!="recording")ColdStartControls(s,m)
         } }
         items(s.kwpReadings,key={it.metric.id}) { r -> MetricTile(shortTitle(r.metric.id,r.metric.title),kwpTileValue(r,s.connected,s.dataSource=="recording"),r.metric.unit,if(r.status=="CANDIDATE_VALUE" && (s.connected || s.dataSource=="recording"))null else if(!s.connected && s.dataSource!="recording")"Нет связи"else kwpValueStatus(r.status)){selected=r.metric.id} }
         item(span={GridItemSpan(maxLineSpan)}) { TimelineControls(s,m) }
+        if(s.dataSource!="recording")item(span={GridItemSpan(maxLineSpan)}) {
+            TechnicalDetails("start-pids","Стандартные параметры Mode 01") { StartPidControls(s,m) }
+        }
         item(span={GridItemSpan(maxLineSpan)}) { KwpFieldsPanel(s) }
         item(span={GridItemSpan(maxLineSpan)}) { EcuComparisonPanel(s) }
         item(span={GridItemSpan(maxLineSpan)}) { TechnicalDetails("dashboard-settings","Настройки опроса") {
