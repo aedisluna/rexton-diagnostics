@@ -2,6 +2,7 @@ package dev.rexton.app
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -9,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 private data class MainDestination(val page:Int,val label:String,val icon:Int)
 private val destinations=listOf(
@@ -24,8 +26,11 @@ private val destinations=listOf(
         destinations.forEach { d -> NavigationRailItem(selected=selected==d.page,onClick={onSelect(d.page)},
             icon={Icon(painterResource(d.icon),contentDescription=null)},label={Text(d.label)}) }
     } else NavigationBar {
+        val labelFontSize=MaterialTheme.typography.labelMedium.fontSize
+        val labelSize=remember(labelFontSize){TextAutoSize.StepBased(minFontSize=9.sp,maxFontSize=labelFontSize)}
         destinations.forEach { d -> NavigationBarItem(selected=selected==d.page,onClick={onSelect(d.page)},
-            icon={Icon(painterResource(d.icon),contentDescription=null)},label={Text(d.label,maxLines=1)}) }
+            icon={Icon(painterResource(d.icon),contentDescription=null)},
+            label={Text(d.label,maxLines=1,softWrap=false,overflow=TextOverflow.Ellipsis,autoSize=labelSize)}) }
     }
 }
 

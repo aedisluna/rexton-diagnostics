@@ -11,10 +11,8 @@ class KwpSessionAccess(
         if(!allowed())return false
         val reply=query(LegacyKwpCommand.TESTER_PRESENT)
         if(!allowed())return false
-        val parsed=if(reply.command==LegacyKwpCommand.TESTER_PRESENT && reply.status==ReplyStatus.OK)ObdParser.parse(reply.body,5)else ParseResult(emptyList(),emptyList())
-        val alive=parsed.issues.isEmpty() && parsed.messages.isNotEmpty() && parsed.messages.all {
-            KwpResponses.fromTarget(it) && it.payload.firstOrNull()==0x7E
-        }
-        return if(alive)true else reinitialize() && allowed()
+        val alive = reply.command == LegacyKwpCommand.TESTER_PRESENT &&
+            KwpResponses.matchesPositive(reply, listOf(0x7E))
+        return alive || (reinitialize() && allowed())
     }
 }

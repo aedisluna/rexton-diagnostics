@@ -4,7 +4,6 @@ import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
@@ -74,8 +73,8 @@ private val sessionIdsSaver=listSaver<List<String>,String>(save={it},restore={it
     }
     fun enableBackground() {
         val needed=mutableListOf<String>()
-        if(Build.VERSION.SDK_INT>=31 && context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)!=PackageManager.PERMISSION_GRANTED)needed+=Manifest.permission.BLUETOOTH_CONNECT
-        if(Build.VERSION.SDK_INT>=33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)needed+=Manifest.permission.POST_NOTIFICATIONS
+        if(context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)!=PackageManager.PERMISSION_GRANTED)needed+=Manifest.permission.BLUETOOTH_CONNECT
+        if(context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)needed+=Manifest.permission.POST_NOTIFICATIONS
         if(needed.isEmpty())model.setBackgroundRecording(true)
         else { backgroundPermissionOwner=state.connectionId;backgroundPermissions.launch(needed.toTypedArray()) }
     }
@@ -113,7 +112,7 @@ private val sessionIdsSaver=listSaver<List<String>,String>(save={it},restore={it
                             Box(Modifier.widthIn(max=720.dp).fillMaxSize()) {
                                 when(page) {
                                     0 -> ConnectionScreen(state,devices,model,
-                                        onPermissions={permissions.launch(if(Build.VERSION.SDK_INT>=31)arrayOf(Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT)else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION))},
+                                        onPermissions={permissions.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT))},
                                         onEnable={runCatching{enableBluetooth.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))}.onFailure{model.exportResult("Предоставьте разрешение Bluetooth перед включением: ${it.message}")}},
                                         onSettings={runCatching{context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))}.onFailure{model.exportResult("Настройки Bluetooth недоступны: ${it.message}")}},
                                         onBackground={if(state.backgroundRequested)model.setBackgroundRecording(false)else enableBackground()})
@@ -148,9 +147,16 @@ private val sessionIdsSaver=listSaver<List<String>,String>(save={it},restore={it
     var scenario by rememberSaveable { mutableStateOf(ElmSimulator.Scenario.LEGACY_KWP) }
     val canConnect=!s.busy && !s.connected
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        Heading("Соединение",when {s.reconnecting->"Восстановление Bluetooth…";s.connected->if(s.legacyProfile)"K-line · ${s.ecuStatus}"else"Адаптер отвечает";else->"Подключите Vgate, чтобы начать запись"})
-        if(s.connected || s.busy || s.channels.isNotEmpty())OutlinedButton(onClick={m.disconnect()}){Text("Отключить / отменить")}
-        if(!s.connected && !s.busy && s.channels.isEmpty())Text("После подключения опрос и запись включатся автоматически.",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        val connectionSummary = when {
+            s.reconnecting -> "Восстановление Bluetooth…"
+            s.connected -> if(s.legacyProfile) "K-line · ${s.ecuStatus}" else "Адаптер отвечает"
+            s.channels.isNotEmpty() || s.busy -> null
+            else -> "Опрос и запись начнутся после подключения адаптера."
+        }
+        Heading("Соединение",connectionSummary)
+        if(s.connected || s.reconnecting || s.busy || s.channels.isNotEmpty())OutlinedButton(onClick={m.disconnect()}){
+            Text(if(s.connected && !s.reconnecting) "Отключить" else "Отменить подключение")
+        }
         if(s.channels.isNotEmpty()) {
             Text("Выберите канал обмена",style=MaterialTheme.typography.titleMedium)
             s.channels.forEach{ch->OutlinedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)) {
@@ -165,7 +171,7 @@ private val sessionIdsSaver=listSaver<List<String>,String>(save={it},restore={it
             }
             devices.forEach{DeviceCard(it,canConnect,m,true)}
             TechnicalDetails("bluetooth-help","Разрешения Bluetooth") {
-                Text("Для поиска нужны «Устройства поблизости». На Android 8–11 — геолокация и включённая служба геолокации.")
+                Text("Для поиска адаптера требуется разрешение «Устройства поблизости».")
             }
             TechnicalDetails("classic-spp","Classic SPP") {
                 Text("Отдельный транспорт для сопряжённых устройств. Сервис проверяется через SDP.",style=MaterialTheme.typography.bodySmall)
@@ -223,7 +229,10 @@ private val sessionIdsSaver=listSaver<List<String>,String>(save={it},restore={it
             Heading("Ошибки двигателя")
             ActionGroup {
                 Button(onClick={m.scanDtc()},enabled=s.connected&&!s.busy&&!recordingStart&&s.dataSource!="recording"){Text("Обновить DTC")}
-                if(s.legacyProfile)OutlinedButton(onClick={confirmClear=true},colors=ButtonDefaults.outlinedButtonColors(contentColor=MaterialTheme.colorScheme.error),enabled=s.connected&&!s.busy&&!recordingStart&&s.dataSource!="recording"&&s.kwpDtcRead?.valid==true&&s.dtcs.isNotEmpty()){Text("Стереть…")}
+                if(s.connected && !s.reconnecting && s.legacyProfile && s.dtcs.isNotEmpty() && s.dataSource!="recording") {
+                    OutlinedButton(onClick={confirmClear=true},colors=ButtonDefaults.outlinedButtonColors(contentColor=MaterialTheme.colorScheme.error),
+                        enabled=!s.busy && !recordingStart && s.kwpDtcRead?.valid==true){Text("Стереть…")}
+                }
             }
             if(recordingStart)Hint("Чтение DTC доступно после паузы записи запуска.")
             if(!s.connected)TextButton(onClick=onConnection){Text("Открыть соединение")}
@@ -378,6 +387,11 @@ private fun sessionSize(bytes: Long): String=when {
                     }
                     if(!selectionActive && s.sessions.isNotEmpty())TextButton(onClick={selecting=true}){Text("Выбрать")}
                 }
+                if(s.recording!=null && !selectionActive) {
+                    OutlinedButton(onClick={m.toggleRecording()},enabled=!recordingLocked){Text("Завершить запись")}
+                    if(s.legacyProfile && s.polling)Text("Чтобы завершить запись, сначала поставьте опрос на паузу.",
+                        style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 if(s.storageError!=null)Text(s.storageError,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
                 if(s.archiving)LinearProgressIndicator(Modifier.fillMaxWidth())
                 if(s.sessions.isEmpty())Hint("Здесь появятся записи после подключения к адаптеру.")
@@ -403,10 +417,9 @@ private fun sessionSize(bytes: Long): String=when {
                     Text("Закрытые записи сжимаются автоматически без потери данных.",style=MaterialTheme.typography.bodySmall)
                     s.storageStatus?.let{Text(it,style=MaterialTheme.typography.bodySmall)}
                     ActionGroup {
-                        OutlinedButton(onClick={m.toggleRecording()},enabled=(s.recording!=null||s.connected)&&!recordingLocked){Text(if(s.recording!=null)"Завершить запись"else"Начать запись")}
+                        if(s.recording==null && s.connected)OutlinedButton(onClick={m.toggleRecording()},enabled=!recordingLocked){Text("Начать запись")}
                         TextButton(onClick={m.refreshSessions()}){Text("Обновить список")}
                     }
-                    if(recordingLocked)Text("Для завершения записи сначала остановите опрос.",style=MaterialTheme.typography.bodySmall)
                     Text("Фоновая служба управляется в разделе «Связь». Чёрный экран — кнопка в шапке.",style=MaterialTheme.typography.bodySmall)
                 }
             }

@@ -3,7 +3,6 @@ package dev.rexton.transport
 
 import android.bluetooth.*
 import android.content.Context
-import android.os.Build
 import dev.rexton.core.ElmTransport
 import java.io.IOException
 import java.util.UUID
@@ -57,7 +56,6 @@ class BleTransport(private val context: Context, address: String, private val di
         override fun onCharacteristicWrite(g: BluetoothGatt, characteristic: BluetoothGattCharacteristic, status: Int) = finish("write", status)
         override fun onMtuChanged(g: BluetoothGatt, value: Int, status: Int) { if (status == BluetoothGatt.GATT_SUCCESS) mtu = value; diagnostic("MTU=$value status=$status") }
         override fun onCharacteristicChanged(g: BluetoothGatt, characteristic: BluetoothGattCharacteristic, value: ByteArray) = receive(value)
-        override fun onCharacteristicChanged(g: BluetoothGatt, characteristic: BluetoothGattCharacteristic) { if (Build.VERSION.SDK_INT < 33) receive(characteristic.value ?: byteArrayOf()) }
     }
     private suspend fun operation(key: String, start: () -> Boolean) = operationMutex.withLock {
         check(!closed.get()) { "BLE закрыт" }
@@ -98,8 +96,7 @@ class BleTransport(private val context: Context, address: String, private val di
         check(g.setCharacteristicNotification(input, true)) { "Не удалось включить уведомления GATT" }
         val value = if (input.properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY != 0) BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE else BluetoothGattDescriptor.ENABLE_INDICATION_VALUE
         operation("cccd") {
-            if (Build.VERSION.SDK_INT >= 33) g.writeDescriptor(cccd, value) == BluetoothStatusCodes.SUCCESS
-            else { cccd.value = value; g.writeDescriptor(cccd) }
+            g.writeDescriptor(cccd, value) == BluetoothStatusCodes.SUCCESS
         }
         tx = output
         writeType = if (channel.writeWithoutResponse) BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE else BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
@@ -110,8 +107,7 @@ class BleTransport(private val context: Context, address: String, private val di
         for (chunk in bytes.toList().chunked((mtu - 3).coerceAtLeast(20))) {
             val value = chunk.toByteArray()
             operation("write") {
-                if (Build.VERSION.SDK_INT >= 33) g.writeCharacteristic(output, value, writeType) == BluetoothStatusCodes.SUCCESS
-                else { output.writeType = writeType; output.value = value; g.writeCharacteristic(output) }
+                g.writeCharacteristic(output, value, writeType) == BluetoothStatusCodes.SUCCESS
             }
         }
     }

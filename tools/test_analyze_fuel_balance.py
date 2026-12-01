@@ -36,8 +36,11 @@ class FuelBalanceTest(unittest.TestCase):
         valid=event(bytes(45));bad=dict(valid,raw_hex=valid["raw_hex"][:-2]+"00")
         wrong=dict(valid,raw_hex=valid["raw_hex"].replace("F110","F111",1))
         ambiguous=dict(valid,raw_hex=valid["raw_hex"]+"\n"+event(bytes([1]*45))["raw_hex"])
-        report=analyze([("a",start())]+[("a",r) for r in [bad,wrong,ambiguous,event(bytes(45),"NO_DATA"),valid]])["sessions"][0]
-        self.assertEqual(1,report["accepted_b1"]);self.assertEqual(4,sum(report["rejected"].values()))
+        repeated = dict(valid, raw_hex=valid["raw_hex"] + "\n\n" + valid["raw_hex"])
+        rows = [bad, wrong, ambiguous, event(bytes(45), "NO_DATA"), valid, repeated]
+        report = analyze([("a", start())] + [("a", row) for row in rows])["sessions"][0]
+        self.assertEqual(2, report["accepted_b1"])
+        self.assertEqual(4, sum(report["rejected"].values()))
     def test_missing_frames_do_not_become_agreement(self):
         data=bytearray(45);data[2]=255
         result=analyze([("a",start()),("a",event(data))])["sessions"][0]

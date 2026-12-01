@@ -12,7 +12,6 @@ import java.util.zip.ZipOutputStream
 import java.time.Instant
 import java.util.UUID
 import org.json.JSONObject
-import org.json.JSONArray
 
 data class SavedSession(val id: String,val bytes: Long,val compressed: Boolean = false)
 data class ArchiveResult(val compressed: Int,val bytesSaved: Long,val errors: List<String>)
@@ -68,26 +67,10 @@ class SessionStore(private val directory: File,private val vehicleProfile:()->Ve
         }
         try { return block(sources) } finally { synchronized(lock){exporters--} }
     }
-    fun export(id: String,json: Boolean,output: OutputStream) = withSnapshots(listOf(id)){export(it.single(),json,output)}
-    private fun export(source: ExportSnapshot,json: Boolean,output: OutputStream) {
-        val columns = listOf("timestamp","monotonic_nanos","session_id","type","data_source","command_id","command","direction","status","raw_layer","raw_hex","obd_payload_hex","frames","raw_text","pid","advertised","value","unit","protocol","profile","ecu","category","code","description","manual","manual_page","source_url","attempted_pids","advertised_pids","support_discovery_complete","sample_rows","detail","metric_id","decoder_id","validation","raw_value","byte_offset","byte_offset_origin","formula","elm_command","cycle_ms","cycle_hz","cycle_delay_ms","polling_mode","single_response_hint","command_ids","app_version","app_version_code","dtc_status_byte","pre_clear_codes","post_clear_codes","count","connection_epoch","marker_id","marker_kind","related_marker_id","telemetry","candidate_fields","known_dtcs","dtc_snapshot_status","related_command_ids","previous_valid_read_timestamp","detected_at","changed","baseline","engine_code","engine_source","ecu_identification_status","ecu_variant_confirmed","vehicle_profile","measurement_source","confidence","pressure_role","request_sent_at","request_sent_monotonic_ns","response_received_at","response_received_monotonic_ns","request_duration_ms","sample_hz","phase","phase_confidence","comparison_status","oem_command_id","oem_raw_hex","oem_rpm","observation_delta_ms","rpm_min_step","rpm_non_multiple_of_32","bitmap_supported_pids","mode01_comparison")
+    fun export(id: String, json: Boolean, output: OutputStream) = withSnapshots(listOf(id)) { sources ->
+        val source = sources.single()
         output.bufferedWriter(Charsets.UTF_8).use { writer ->
-            if (json) writer.write("{\"schema_version\":1,\"events\":[\n")
-            else { writer.write("\uFEFF"); writer.write(columns.joinToString(",")); writer.newLine() }
-            var first = true
-            eachEvent(source) { event ->
-                removeSourceRefs(event)
-                if (json) { if (!first) writer.write(",\n"); writer.write(event.toString()); first = false }
-                else { writer.write(columns.joinToString(",") { key -> csv(event.opt(key)) }); writer.newLine() }
-            }
-            if (json) writer.write("\n]}\n")
-        }
-    }
-    // Events are freshly parsed for export; original JSONL/GZIP and raw strings stay untouched.
-    private fun removeSourceRefs(value:Any?) {
-        when(value) {
-            is JSONObject -> { value.remove("source_refs");value.keys().forEach{removeSourceRefs(value.opt(it))} }
-            is JSONArray -> repeat(value.length()){removeSourceRefs(value.opt(it))}
+            SessionExport.write(writer, json) { consume -> eachEvent(source, consume) }
         }
     }
     private fun eachEvent(source:ExportSnapshot,consume:(JSONObject)->Unit) {
@@ -106,24 +89,20 @@ class SessionStore(private val directory: File,private val vehicleProfile:()->Ve
         SessionHistory.read(end,focus){consume->eachEvent(sources.single()){event->check();consume(event)}}
     }
     fun exportZip(id: String,json: Boolean,output: OutputStream) = exportZip(listOf(id),json,output)
-    fun exportZip(ids: List<String>,json: Boolean,output: OutputStream) {
+    fun exportZip(ids: List<String>, json: Boolean, output: OutputStream) {
         // Validate every input and fix all lengths before writing the first entry.
         withSnapshots(ids) { sources ->
-        ZipOutputStream(output.buffered(64*1024)).use { zip ->
-            zip.setLevel(6)
-            // The formatter closes its writer, but the archive must stay open between entries.
-            val entry=object:OutputStream() {
-                override fun write(b: Int)=zip.write(b)
-                override fun write(b: ByteArray,off: Int,len: Int)=zip.write(b,off,len)
-                override fun flush()=zip.flush()
-                override fun close()=flush()
+            ZipOutputStream(output.buffered(64 * 1024)).use { zip ->
+                zip.setLevel(6)
+                val extension = if (json) "json" else "csv"
+                val writer = zip.bufferedWriter(Charsets.UTF_8)
+                for (source in sources) {
+                    zip.putNextEntry(ZipEntry("rexton-${source.id}.$extension"))
+                    SessionExport.write(writer, json) { consume -> eachEvent(source, consume) }
+                    writer.flush()
+                    zip.closeEntry()
+                }
             }
-            sources.forEach { source ->
-                zip.putNextEntry(ZipEntry("rexton-${source.id}.${if(json)"json"else"csv"}"))
-                export(source,json,entry)
-                zip.closeEntry()
-            }
-        }
         }
     }
     private fun digest(input: InputStream): Pair<Long,String> = input.use {
@@ -164,13 +143,5 @@ class SessionStore(private val directory: File,private val vehicleProfile:()->Ve
             finally { temporary?.let{if(it.exists())it.delete()} }
         }
         ArchiveResult(count,saved,errors)
-    }
-    companion object {
-        fun csv(value: Any?): String {
-            if (value == null || value == JSONObject.NULL) return ""
-            var text = value.toString()
-            if (value !is Number && text.trimStart().firstOrNull() in listOf('=','+','-','@')) text = "'" + text
-            return "\"" + text.replace("\"", "\"\"") + "\""
-        }
     }
 }

@@ -6,9 +6,9 @@ import hashlib
 import json
 from pathlib import Path
 import re
-from analyze_kwp_fields import frame
-from analyze_fuel_balance import residual_tenths
-from session_events import events
+
+from rexton_data.kwp import residual_tenths, unique_reply
+from rexton_data.sessions import events
 
 LIMIT = 100
 
@@ -71,10 +71,10 @@ def analyze(source):
                 s["prev"] = None
                 s["counts"]["unconfirmed_blocks"] += 1
                 continue
-            parsed = [frame(line) for line in e.get("raw_hex", "").splitlines() if line.strip()]
-            if not parsed or len(set(parsed)) != 1:
+            parsed = unique_reply(e.get("raw_hex", ""))
+            if parsed is None:
                 raise ValueError("ambiguous_frames")
-            block, data = parsed[0]
+            block, data = parsed
             if "21" + block != command[:4] or len(data) != (28 if block == "B0" else 45):
                 raise ValueError("request_or_layout_mismatch")
             if block == "B0":
@@ -93,9 +93,10 @@ def analyze(source):
                 outlier = abs(residual) > 5
                 s["counts"]["fuel_samples"] += 1
                 s["counts"]["same_frame_outside_rounding_hypothesis"] += int(outlier)
-                if adjacent and residual_tenths(previous[2]) is not None:
+                previous_residual = residual_tenths(previous[2]) if adjacent else None
+                if previous_residual is not None:
                     old = previous[2]
-                    if abs(residual_tenths(old)) > 5:
+                    if abs(previous_residual) > 5:
                         s["counts"]["outliers_with_adjacent_next_frame"] += 1
                         s["counts"]["outliers_followed_by_agreement"] += int(not outlier)
                     if outlier:

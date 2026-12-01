@@ -20,9 +20,19 @@ class SessionStoreTest {
   val events=JSONObject(out.toString("UTF-8")).getJSONArray("events");assertEquals("incomplete_record",events.getJSONObject(2).getString("type"))
  }
  @Test fun csvEscapesFormulaAndExportCannotEscapeDirectory(){
-  assertEquals("\"'=HYPERLINK(x)\"",SessionStore.csv("=HYPERLINK(x)"))
-  assertEquals("\"-12\"",SessionStore.csv(-12))
-  val store=SessionStore(Files.createTempDirectory("rexton-session").toFile());assertThrows(IllegalArgumentException::class.java){store.export("../outside",true,ByteArrayOutputStream())}
+  val store = SessionStore(Files.createTempDirectory("rexton-session").toFile())
+  val id = store.start("sim")
+  store.append(JSONObject().put("type", "reading").put("detail", "=HYPERLINK(x)").put("value", -12))
+  store.finish()
+
+  val csv = ByteArrayOutputStream()
+  store.export(id, false, csv)
+  val text = csv.toString("UTF-8")
+  assertTrue(text.contains("\"'=HYPERLINK(x)\""))
+  assertTrue(text.contains("\"-12\""))
+  assertThrows(IllegalArgumentException::class.java) {
+   store.export("../outside", true, ByteArrayOutputStream())
+  }
  }
 
  @Test fun oldConnectionCannotWriteIntoNewSession(){

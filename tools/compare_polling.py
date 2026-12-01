@@ -7,8 +7,9 @@ import json
 from pathlib import Path
 import re
 import statistics
-from build_vehicle_replays import documents, events_from
-from analyze_kwp_fields import frame
+
+from rexton_data.kwp import frame
+from rexton_data.sessions import documents, events_from
 
 
 def car_scanner_sessions(data):

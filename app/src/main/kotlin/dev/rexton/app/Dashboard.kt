@@ -11,11 +11,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.rexton.core.*
-import java.util.Locale
 
 @Composable internal fun Dashboard(s: DiagnosticState,m: DiagnosticsViewModel,onConnection:()->Unit) {
     if(s.legacyProfile){KwpDashboard(s,m,onConnection);return}
@@ -42,8 +40,9 @@ import java.util.Locale
 @Composable private fun dashboardColumns()=GridCells.Adaptive(if(LocalDensity.current.fontScale>1.2f)220.dp else 160.dp)
 
 @Composable private fun MetricTile(title: String,value: Double?,unit: String,notice: String?,onDetails:()->Unit) {
-    Card(onClick=onDetails,modifier=Modifier.fillMaxWidth().heightIn(min=88.dp)) {
-        Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+    Card(onClick=onDetails,modifier=Modifier.fillMaxWidth().heightIn(min=88.dp),
+        colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceContainerHigh)) {
+        Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
             Text(title,Modifier.heightIn(min=20.dp),style=MaterialTheme.typography.labelLarge,maxLines=2,overflow=TextOverflow.Ellipsis)
             ValueAndUnit(value,unit)
             notice?.let{Text(it,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.tertiary)}
@@ -52,7 +51,8 @@ import java.util.Locale
 }
 
 private fun shortTitle(id: String, fallback: String)=when(id) {
-    "rpm"->"Обороты";"coolant"->"Темп. ОЖ";"intake_air"->"Темп. впуска";"fuel"->"Темп. топлива";"calculated_torque"->"Момент ECU · расч.";else->fallback
+    "rpm"->"Обороты";"coolant"->"Темп. ОЖ";"intake_air"->"Темп. впуска";"fuel"->"Темп. топлива"
+    "rail_pressure"->"Давление рампы";"calculated_torque"->"Момент ECU";else->fallback
 }
 private fun kwpValueStatus(status: String)=when(status) {
     "CANDIDATE_VALUE"->"Предварительно";"UNRECOGNIZED_LAYOUT"->"Другая разметка блока";"UNVERIFIED_RAW_FF"->"Raw FF: значение не подтверждено"
@@ -60,29 +60,46 @@ private fun kwpValueStatus(status: String)=when(status) {
 }
 
 @Composable private fun KwpDashboard(s: DiagnosticState,m: DiagnosticsViewModel,onConnection:()->Unit) {
+    val playback = s.dataSource == "recording"
+    val liveReadings = s.connected && !s.reconnecting && !s.ecuRecovering
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
-    s.kwpReadings.firstOrNull{it.metric.id==selected}?.let { r -> ReadingDialog(r.metric.title,kwpTileValue(r,s.connected,s.dataSource=="recording"),r.metric.unit,kwpValueStatus(r.status),r.ecu,r.updated,{selected=null}) {
-        Text("${r.metric.request.wire} · ${r.metric.formula}",fontFamily=FontFamily.Monospace)
-        if(r.metric.id=="rail_pressure")Text(LegacyKwpDecoder.RAIL_NOTE)
-        r.rawByte?.let{Text("Raw %02X · смещение %d".format(it,r.metric.byteIndex),fontFamily=FontFamily.Monospace)}
-        r.rawHex?.let{Text("Кадр: $it",style=MaterialTheme.typography.bodySmall,fontFamily=FontFamily.Monospace)}
-        Text("Источники и формула сохраняются в CSV/JSON.",style=MaterialTheme.typography.bodySmall)
-    } }
+    s.kwpReadings.firstOrNull{it.metric.id==selected}?.let { reading ->
+        val status = if (liveReadings || playback) kwpValueStatus(reading.status) else kwpDashboardSummary(s).status
+        val timestamp = reading.updated.takeIf {
+            (liveReadings || playback) && reading.status != "AWAITING_DATA" && reading.status != "STALE_OR_INTERRUPTED"
+        }
+        ReadingDialog(reading.metric.title,kwpTileValue(reading,liveReadings,playback),reading.metric.unit,status,reading.ecu,timestamp,{selected=null}) {
+            Text("${reading.metric.request.wire} · ${reading.metric.formula}",fontFamily=FontFamily.Monospace)
+            if(reading.metric.id=="rail_pressure")Text(LegacyKwpDecoder.RAIL_NOTE)
+            reading.rawByte?.let{Text("Raw %02X · смещение %d".format(it,reading.metric.byteIndex),fontFamily=FontFamily.Monospace)}
+            reading.rawHex?.let{Text("Кадр: $it",style=MaterialTheme.typography.bodySmall,fontFamily=FontFamily.Monospace)}
+            Text("Формула и исходный кадр сохраняются в CSV и JSON.",style=MaterialTheme.typography.bodySmall)
+        }
+    }
     LazyVerticalGrid(columns=dashboardColumns(),modifier=Modifier.fillMaxSize(),contentPadding=PaddingValues(12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         item(span={GridItemSpan(maxLineSpan)}) { Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
-            Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+            val summary = kwpDashboardSummary(s)
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Показания · предварительно",style=MaterialTheme.typography.titleSmall)
-                    Text(if(s.dataSource=="recording")"Запись поездки"else if(s.polling)"Опрос идёт"+(if(s.recording!=null)" · запись включена"else"")else"Опрос на паузе",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(summary.status,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if(s.dataSource!="recording")FilledTonalButton(onClick={m.togglePolling()},enabled=s.connected&&(!s.busy || s.ecuRecovering)){Text(if(s.polling)"Пауза"else"Начать")}
+                if(!playback && s.connected && !s.reconnecting)FilledTonalButton(onClick={m.togglePolling()},enabled=!s.busy || s.ecuRecovering){Text(if(s.polling)"Пауза"else"Начать")}
             }
-            val timestamp=s.kwpReadings.maxOfOrNull{it.updated}
-            Text(if(s.polling)s.kwpCycleMs?.let{String.format(Locale.US,"%.2f Гц · %.0f мс",1000.0/it,it)} ?: "Ожидание цикла…"else timestamp?.let{"Последний снимок · ${displayTime(it)}"} ?: "Ожидание данных",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
-            if(!s.connected && s.dataSource!="recording")TextButton(onClick=onConnection){Text("Открыть соединение")}
-            if(s.dataSource!="recording")ColdStartControls(s,m)
+            summary.detail?.let{Text(it,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+            if(!s.connected && !playback)TextButton(onClick=onConnection){Text("Открыть соединение")}
+            if(!playback)ColdStartControls(s,m)
         } }
-        items(s.kwpReadings,key={it.metric.id}) { r -> MetricTile(shortTitle(r.metric.id,r.metric.title),kwpTileValue(r,s.connected,s.dataSource=="recording"),r.metric.unit,if(r.status=="CANDIDATE_VALUE" && (s.connected || s.dataSource=="recording"))null else if(!s.connected && s.dataSource!="recording")"Нет связи"else kwpValueStatus(r.status)){selected=r.metric.id} }
+        items(s.kwpReadings,key={it.metric.id}) { r ->
+            val notice = when {
+                !liveReadings && !playback -> null
+                r.status != "CANDIDATE_VALUE" -> kwpValueStatus(r.status)
+                r.metric.id == "rail_pressure" -> "Не подтверждено"
+                r.metric.id == "calculated_torque" -> "Расчётное"
+                else -> null
+            }
+            MetricTile(shortTitle(r.metric.id,r.metric.title),kwpTileValue(r,liveReadings,playback),r.metric.unit,notice){selected=r.metric.id}
+        }
         item(span={GridItemSpan(maxLineSpan)}) { TimelineControls(s,m) }
         if(s.dataSource!="recording")item(span={GridItemSpan(maxLineSpan)}) {
             TechnicalDetails("start-pids","Стандартные параметры Mode 01") { StartPidControls(s,m) }
@@ -99,9 +116,14 @@ private fun kwpValueStatus(status: String)=when(status) {
     }
 }
 
-@Composable private fun ReadingDialog(title: String,value: Double?,unit: String,status: String,ecu: String?,updated: String,onDismiss:()->Unit,details: @Composable ()->Unit) {
+@Composable private fun ReadingDialog(title: String,value: Double?,unit: String,status: String,ecu: String?,updated: String?,onDismiss:()->Unit,details: @Composable ()->Unit) {
     AlertDialog(onDismissRequest=onDismiss,title={Text(title)},text={SelectionContainer { Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        ValueAndUnit(value,unit);Text(status);Text("ECU ${ecu ?: "не установлен"} · ${displayTime(updated)}");Text(updated,style=MaterialTheme.typography.bodySmall);details()
+        ValueAndUnit(value,unit)
+        Text(status)
+        val source = ecu?.let { "ECU $it" } ?: "Адрес ECU неизвестен"
+        Text(source + (updated?.let { " · ${displayTime(it)}" } ?: ""))
+        updated?.let{Text(it,style=MaterialTheme.typography.bodySmall)}
+        details()
     } }},confirmButton={TextButton(onClick=onDismiss){Text("Закрыть")}})
 }
 

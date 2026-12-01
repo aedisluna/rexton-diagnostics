@@ -1,4 +1,4 @@
-"""Bounded streaming reader for Rexton line-oriented JSON/JSONL, gzip and multi-session ZIP exports."""
+"""Read recorded Rexton sessions from JSON, JSONL, gzip and ZIP files."""
 import gzip
 import json
 import re
@@ -7,6 +7,42 @@ from pathlib import Path
 
 MAX_LINE = 4 * 1024 * 1024
 HEADER = re.compile(r'^\{\s*"schema_version"\s*:\s*1\s*,\s*"events"\s*:\s*\[\s*$')
+
+
+def documents(path):
+    """Yield each raw document for whole-session analysis or replay conversion."""
+    if path.suffix.lower() == ".zip":
+        with zipfile.ZipFile(path) as archive:
+            for entry in sorted(archive.infolist(), key=lambda item: item.filename):
+                if entry.filename.lower().endswith((".json", ".jsonl")):
+                    if entry.file_size > 32 * 1024 * 1024:
+                        raise ValueError("Session exceeds 32 MiB")
+                    yield archive.read(entry)
+    elif path.name.lower().endswith(".jsonl.gz"):
+        with gzip.open(path, "rb") as stream:
+            data = stream.read(32 * 1024 * 1024 + 1)
+        if len(data) > 32 * 1024 * 1024:
+            raise ValueError("Session exceeds 32 MiB")
+        yield data
+    else:
+        yield path.read_bytes()
+
+
+def events_from(data):
+    """Decode one complete JSON or JSONL document into a nonempty event list."""
+    text = data.decode("utf-8-sig")
+    try:
+        document = json.loads(text)
+    except json.JSONDecodeError:
+        events = [json.loads(line) for line in text.splitlines() if line.strip()]
+    else:
+        if not isinstance(document, dict) or document.get("schema_version") != 1:
+            raise ValueError("Expected a schema_version=1 JSON export")
+        events = document.get("events")
+    if not isinstance(events, list) or not events or not all(isinstance(e, dict) for e in events):
+        raise ValueError("Expected nonempty session events")
+    return events
+
 
 def _events(stream):
     wrapped = False

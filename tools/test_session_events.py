@@ -5,7 +5,7 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
-from session_events import _events, events
+from rexton_data.sessions import _events, events
 from summarize_timeline import summarize
 
 class SessionEventsTest(unittest.TestCase):

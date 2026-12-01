@@ -47,8 +47,7 @@ class LegacyKwpProbe(private val query: suspend (ElmRequest) -> ElmReply, privat
             delay(20)
             if(stop())return finish("Остановлено до следующей команды")
             val r = query(cmd)
-            val p = ObdParser.parse(r.body, 5)
-            if (r.status != ReplyStatus.OK || p.issues.isNotEmpty() || p.messages.isEmpty() || p.messages.any { !KwpResponses.fromTarget(it) || it.payload.take(marker.size) != marker }) {
+            if (!KwpResponses.matchesPositive(r, marker)) {
                 return finish("K-line: нет подтверждения ${cmd.wire}; ${r.body}. Данные ECU не получены")
             }
         }
@@ -75,6 +74,13 @@ class LegacyKwpProbe(private val query: suspend (ElmRequest) -> ElmReply, privat
 
 /** One validator is shared by one-shot reads, polling, and numeric decoding. */
 object KwpResponses {
+    internal fun matchesPositive(reply: ElmReply, prefix: List<Int>): Boolean {
+        if (reply.status != ReplyStatus.OK) return false
+        val parsed = ObdParser.parse(reply.body, 5)
+        return parsed.issues.isEmpty() && parsed.messages.isNotEmpty() &&
+            parsed.messages.all { fromTarget(it) && it.payload.take(prefix.size) == prefix }
+    }
+
     fun baseCommand(request: ElmRequest): LegacyKwpCommand? = when(request) {
         LegacyKwpCommand.BLOCK_B0,LegacyKwpCommand.BLOCK_B0_ONE_REPLY->LegacyKwpCommand.BLOCK_B0
         LegacyKwpCommand.BLOCK_B1,LegacyKwpCommand.BLOCK_B1_ONE_REPLY->LegacyKwpCommand.BLOCK_B1

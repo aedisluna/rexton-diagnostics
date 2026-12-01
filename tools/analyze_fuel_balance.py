@@ -4,18 +4,9 @@ from collections import Counter
 import hashlib
 import json
 from pathlib import Path
-from analyze_kwp_fields import frame
-from session_events import events
 
-OFFSETS = (2, 19, 20)
-
-def residual_tenths(data):
-    """Candidate total - pilot - main, in 0.1 mg/strk; no sentinel or physical-role proof."""
-    if len(data) != 45:
-        raise ValueError("unrecognized_layout")
-    if any(data[i] == 255 for i in OFFSETS):
-        return None
-    return data[2] * 5 - data[19] - data[20] * 5
+from rexton_data.kwp import residual_tenths, unique_reply
+from rexton_data.sessions import events
 
 
 def analyze(source):
@@ -30,10 +21,10 @@ def analyze(source):
             s["rejected"]["unconfirmed_block"] += 1
             continue
         try:
-            parsed = [frame(raw) for raw in event.get("raw_hex", "").splitlines() if raw.strip()]
-            if not parsed or len(set(parsed)) != 1:
+            parsed = unique_reply(event.get("raw_hex", ""))
+            if parsed is None:
                 raise ValueError("ambiguous_or_missing_frames")
-            block, data = parsed[0]
+            block, data = parsed
             if block != "B1":
                 raise ValueError("response_request_mismatch")
             residual = residual_tenths(data)

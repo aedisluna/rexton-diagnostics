@@ -17,4 +17,26 @@ class DashboardValuesTest {
         assertEquals(800.0,kwpTileValue(r,false,recordingPlayback=true)!!,0.0)
         assertNull(kwpTileValue(r.copy(status="STALE_OR_INTERRUPTED"),false,recordingPlayback=true))
     }
+
+    @Test fun connectionLossAndRecoveryDoNotLookLikeManualPause() {
+        val stale = reading(null,"STALE_OR_INTERRUPTED")
+        val offline = DiagnosticState(legacyProfile=true,kwpReadings=listOf(stale))
+        assertEquals(KwpDashboardSummary("Нет соединения"),kwpDashboardSummary(offline))
+        assertEquals(KwpDashboardSummary("Восстановление связи…"),kwpDashboardSummary(offline.copy(reconnecting=true)))
+        assertEquals(KwpDashboardSummary("Восстановление ответа ECU…"),
+            kwpDashboardSummary(offline.copy(connected=true,polling=true,ecuRecovering=true,kwpCycleMs=400.0)))
+        assertEquals(KwpDashboardSummary("Опрос остановлен"),kwpDashboardSummary(offline.copy(connected=true)))
+    }
+
+    @Test fun lastDisplayedTimeComesFromAReadingRatherThanAFailedAttempt() {
+        val sample = reading(0.0,"CANDIDATE_VALUE")
+        val failure = reading(null,"NO_DATA").copy(updated="2026-11-20T00:01:00Z")
+        val state = DiagnosticState(connected=true,legacyProfile=true,kwpReadings=listOf(sample,failure))
+        val detail = "Последнее показание · ${displayTime(sample.updated)}"
+        assertEquals(detail,kwpDashboardSummary(state).detail)
+        assertEquals(KwpDashboardSummary("Запись поездки",detail),
+            kwpDashboardSummary(state.copy(connected=false,dataSource="recording")))
+        assertEquals(KwpDashboardSummary("Опрос на паузе",detail),
+            kwpDashboardSummary(state.copy(kwpReadings=listOf(sample))))
+    }
 }

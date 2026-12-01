@@ -11,13 +11,13 @@ import kotlinx.coroutines.delay
 internal fun ColdStartControls(s: DiagnosticState,m: DiagnosticsActions) {
     var compare by rememberSaveable(s.connectionId) { mutableStateOf(false) }
     val active=s.coldStart && s.polling
-    if(!active) {
-        Button(onClick={m.startColdStart(compare)},enabled=s.connected && !s.busy && !s.polling) {
+    if(!s.polling && s.connected && !s.busy && !s.reconnecting) {
+        Button(onClick={m.startColdStart(compare)}) {
             Text("Записать холодный запуск")
         }
-        if(s.mode01Comparable && !s.polling) {
+        if(s.mode01Comparable) {
             ActionGroup {
-                FilterChip(compare,{compare=!compare},{Text("Сравнивать с Mode 01")},enabled=!s.busy)
+                FilterChip(compare,{compare=!compare},{Text("Сравнивать с Mode 01")})
             }
             if(compare)Text("Дополнительные чтения увеличивают интервал OEM-опроса.",style=MaterialTheme.typography.bodySmall)
         }

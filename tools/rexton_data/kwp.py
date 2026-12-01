@@ -1,0 +1,44 @@
+"""Decode and validate recorded KWP B0/B1 replies."""
+import re
+
+_FUEL_OFFSETS = (2, 19, 20)
+
+
+def frame(raw_hex):
+    """Require a complete physical KWP frame, source 10, destination F1, checksum."""
+    compact = re.sub(r"\s+", "", raw_hex).upper()
+    if not re.fullmatch(r"(?:[0-9A-F]{2})+", compact):
+        raise ValueError("invalid_hex")
+    raw = bytes.fromhex(compact)
+    if len(raw) < 7 or raw[0] & 0xC0 != 0x80 or raw[1:3] != bytes([0xF1, 0x10]):
+        raise ValueError("unverified_header_or_address")
+    size = raw[0] & 0x3F
+    header = 3
+    if size == 0:
+        size = raw[3]
+        header = 4
+    if len(raw) != header + size + 1:
+        raise ValueError("length_mismatch")
+    if sum(raw[:-1]) & 255 != raw[-1]:
+        raise ValueError("checksum_mismatch")
+    payload = raw[header:-1]
+    if len(payload) < 3 or payload[:2] not in (b"\x61\xb0", b"\x61\xb1"):
+        raise ValueError("unexpected_service_or_empty_data")
+    return f"{payload[1]:02X}", payload[2:]
+
+
+def unique_reply(raw_hex):
+    """Return one verified block, or None for absent or conflicting replies."""
+    replies = {frame(line) for line in raw_hex.splitlines() if line.strip()}
+    if len(replies) == 1:
+        return replies.pop()
+    return None
+
+
+def residual_tenths(data):
+    """Candidate total - pilot - main, in 0.1 mg/strk; no sentinel or physical-role proof."""
+    if len(data) != 45:
+        raise ValueError("unrecognized_layout")
+    if any(data[i] == 255 for i in _FUEL_OFFSETS):
+        return None
+    return data[2] * 5 - data[19] - data[20] * 5

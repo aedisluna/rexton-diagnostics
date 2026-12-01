@@ -16,10 +16,12 @@ def main():
  u.adb("install","-r",str(Path(args.apk).resolve()),timeout=90)
  for perm in ["android.permission.BLUETOOTH_CONNECT","android.permission.POST_NOTIFICATIONS"]:u.adb("shell","pm","grant","dev.rexton.diagnostics",perm)
  u.adb("shell","input","keyevent","KEYCODE_WAKEUP");u.adb("shell","wm","dismiss-keyguard");u.adb("shell","am","start","-n","dev.rexton.diagnostics/dev.rexton.app.MainActivity");time.sleep(.6)
- u.tab("Соединение");u.find_scroll("Запустить симулятор");u.tap("K-line: ненулевые обороты и скорость, очистка DTC" if args.scenario=="moving" else "K-line: стандартный OBD недоступен, фирменные блоки отвечают")
+ u.tab("Связь");u.find_scroll("Без автомобиля");u.tap("Без автомобиля")
+ scenario="K-line: ненулевые обороты и скорость, очистка DTC" if args.scenario=="moving" else "K-line: стандартный OBD недоступен, фирменные блоки отвечают"
+ u.find_scroll(scenario);u.tap(scenario);u.find_scroll("Запустить симулятор")
  before=set(u.adb("shell","run-as","dev.rexton.diagnostics","ls","files/sessions").decode().splitlines());u.tap("Запустить симулятор");time.sleep(2)
- u.tab("DTC");u.tap("Прочитать DTC");time.sleep(2);u.capture(args.label+"-read")
- u.tap("Стереть DTC двигателя…");u.capture(args.label+"-confirm");u.tap("Стереть");time.sleep(3);u.capture(args.label+"-result")
+ u.tab("Ошибки");u.tap("Обновить DTC");time.sleep(2);u.capture(args.label+"-read")
+ u.tap("Стереть…");u.capture(args.label+"-confirm");u.tap("Стереть");time.sleep(3);u.capture(args.label+"-result")
  files=set(u.adb("shell","run-as","dev.rexton.diagnostics","ls","files/sessions").decode().splitlines())-before
  by_file={f:[json.loads(l) for l in u.adb("exec-out","run-as","dev.rexton.diagnostics","cat","files/sessions/"+f).decode().splitlines() if l.strip()] for f in files}
  events=sorted([e for ev in by_file.values() for e in ev],key=lambda e:e.get("timestamp",""));tx=[e.get("raw_text","").strip() for e in events if e.get("type")=="wire" and e.get("direction")=="TX"];clear=[e for e in events if e.get("type")=="dtc_clear_result"]
@@ -32,8 +34,8 @@ def main():
   sid=next(iter(files))
   def current_events():return [json.loads(l) for l in u.adb("exec-out","run-as","dev.rexton.diagnostics","cat","files/sessions/"+sid).decode().splitlines() if l.strip()]
   old=current_events();old_cycles=sum(e.get("type")=="kwp_poll_cycle" for e in old);old_starts=sum(e.get("type")=="kwp_poll_start" for e in old)
-  u.tab("DTC");u.tap("Прочитать DTC");time.sleep(1);u.tab("Панель");u.capture(args.label+"-paused-read")
-  latest=current_events();checks["manual_pause_preserved"]=any(t=="Начать опрос" for t,b in u.texts()) and sum(e.get("type")=="kwp_poll_cycle" for e in latest)==old_cycles and sum(e.get("type")=="kwp_poll_start" for e in latest)==old_starts
+  u.tab("Ошибки");u.tap("Обновить DTC");time.sleep(1);u.tab("Панель");u.capture(args.label+"-paused-read")
+  latest=current_events();checks["manual_pause_preserved"]=any(t=="Опрос на паузе" for t,b in u.texts()) and sum(e.get("type")=="kwp_poll_cycle" for e in latest)==old_cycles and sum(e.get("type")=="kwp_poll_start" for e in latest)==old_starts
   checks["paused_read_same_file"]=(set(u.adb("shell","run-as","dev.rexton.diagnostics","ls","files/sessions").decode().splitlines())-before)==files
   result["manual_pause_checked"]=True
  result["checks"]=checks;(u.OUT/(args.label+"-evidence.json")).write_text(json.dumps(result,indent=2),encoding="utf-8");print(json.dumps(result),flush=True)

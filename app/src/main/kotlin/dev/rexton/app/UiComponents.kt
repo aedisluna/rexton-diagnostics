@@ -96,8 +96,9 @@ private val DayColors=lightColorScheme(
 }
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun ValueAndUnit(value: Double?, unit: String) {
+    val color = if (value?.isFinite() == true) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
     FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(0.dp),itemVerticalAlignment=Alignment.Bottom) {
-        Text(displayValue(value),style=MaterialTheme.typography.headlineMedium,fontFamily=FontFamily.Monospace,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Medium)
+        Text(displayValue(value),style=MaterialTheme.typography.headlineMedium,fontFamily=FontFamily.Monospace,color=color,fontWeight=FontWeight.Medium)
         Text(unit,Modifier.padding(bottom=4.dp),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

@@ -3,7 +3,7 @@ import argparse
 import csv
 import json
 from pathlib import Path
-from session_events import events
+from rexton_data.sessions import events
 
 COLUMNS = ["document", "timestamp", "connection_epoch", "marker_id", "marker_kind", "related_marker_id", "detail", "dtc_snapshot_status", "known_dtcs", "telemetry", "candidate_fields", "related_command_ids"]
 

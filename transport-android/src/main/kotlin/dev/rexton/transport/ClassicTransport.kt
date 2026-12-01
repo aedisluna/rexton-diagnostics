@@ -3,7 +3,6 @@ package dev.rexton.transport
 
 import android.bluetooth.*
 import android.content.*
-import android.os.Build
 import android.os.ParcelUuid
 import dev.rexton.core.ElmTransport
 import java.io.IOException
@@ -61,7 +60,7 @@ class ClassicTransport(private val context: Context, address: String, private va
             }
         }
         val filter = IntentFilter(BluetoothDevice.ACTION_UUID)
-        if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED) else context.registerReceiver(receiver, filter)
+        context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
         return try {
             if (!device.fetchUuidsWithSdp()) device.uuids?.map { it.uuid }.orEmpty()
             else withTimeoutOrNull(10000) { result.await() } ?: device.uuids?.map { it.uuid }.orEmpty()

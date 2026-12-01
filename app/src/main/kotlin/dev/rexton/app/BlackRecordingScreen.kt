@@ -1,6 +1,5 @@
 package dev.rexton.app
 
-import android.os.Build
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -48,17 +47,17 @@ import kotlinx.coroutines.delay
         val oldBehavior=controller.systemBarsBehavior
         val lightStatus=controller.isAppearanceLightStatusBars
         val lightNavigation=controller.isAppearanceLightNavigationBars
-        val contrast=if(Build.VERSION.SDK_INT>=29)window.isNavigationBarContrastEnforced else true
+        val contrast=window.isNavigationBarContrastEnforced
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         window.attributes=window.attributes.apply{screenBrightness=0f}
-        if(Build.VERSION.SDK_INT>=29)window.isNavigationBarContrastEnforced=false
+        window.isNavigationBarContrastEnforced=false
         controller.isAppearanceLightStatusBars=false;controller.isAppearanceLightNavigationBars=false
         controller.systemBarsBehavior=WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         controller.hide(WindowInsetsCompat.Type.systemBars())
         onDispose {
             window.attributes=window.attributes.apply{screenBrightness=brightness}
             if(!wasKeptOn)window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            if(Build.VERSION.SDK_INT>=29)window.isNavigationBarContrastEnforced=contrast
+            window.isNavigationBarContrastEnforced=contrast
             controller.systemBarsBehavior=oldBehavior
             controller.isAppearanceLightStatusBars=lightStatus;controller.isAppearanceLightNavigationBars=lightNavigation
             controller.show(WindowInsetsCompat.Type.systemBars())

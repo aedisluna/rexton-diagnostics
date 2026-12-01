@@ -29,17 +29,16 @@ class RecordingService : Service() {
         try {
             val manager=getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(NotificationChannel(CHANNEL,"Диагностическая запись",NotificationManager.IMPORTANCE_LOW).apply{description="Статус фоновой записи и управление соединением"})
-            if(Build.VERSION.SDK_INT>=34 && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)!=PackageManager.PERMISSION_GRANTED)throw SecurityException("Требуется разрешение «Устройства поблизости»")
+            if(checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)!=PackageManager.PERMISSION_GRANTED)throw SecurityException("Требуется разрешение «Устройства поблизости»")
             val notification=notification(session.ui.value)
-            if(Build.VERSION.SDK_INT>=29)startForeground(NOTIFICATION,notification,ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
-            else startForeground(NOTIFICATION,notification)
+            startForeground(NOTIFICATION,notification,ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
             if(!session.backgroundServiceStarted(epoch)){stopSelf();return START_NOT_STICKY}
             observer?.cancel()
             observer=scope.launch {
                 session.ui.map{Triple(it.backgroundRequested,RecordingPolicy.notificationText(it),RecordingPolicy.needsWakeLock(it))}.distinctUntilChanged().collect { (requested,_,_) ->
                     if(!requested || epoch!=session.backgroundRequestId)stopSelf()
                     else {
-                        if(Build.VERSION.SDK_INT<33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)manager.notify(NOTIFICATION,notification(session.ui.value))
+                        if(checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)manager.notify(NOTIFICATION,notification(session.ui.value))
                         updateWakeLock()
                     }
                 }
