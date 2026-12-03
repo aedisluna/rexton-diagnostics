@@ -47,7 +47,10 @@ import kotlinx.coroutines.launch
                     Text("Графики",Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
                     TextButton(onClick={reload++},enabled=!loading){Text("Обновить")}
                 }
-                if(loading)LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (loading) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Text("Читаем журнал…", style = MaterialTheme.typography.bodySmall)
+                }
                 error?.let{Text(it,color=MaterialTheme.colorScheme.error)}
                 history?.let { h ->
                     Text(when(h.dataSource){"synthetic"->"Симулятор · не автомобиль";"recording"->"Воспроизведение · прошлые данные";"vehicle"->"Запись автомобиля · предварительно";else->"Источник данных не установлен"},style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.tertiary)
@@ -57,9 +60,11 @@ import kotlinx.coroutines.launch
                             TextButton(onClick={end=h.end;focus=null;selectedKey=null},enabled=!loading){Text("Окно 5 минут")}
                         } else {
                             if(h.start>h.first)TextButton(onClick={end=h.start},enabled=!loading){Text("Раньше")}
-                            if(h.end<h.last) {
+                            if (h.end < h.last) {
                                 TextButton(onClick={end=minOf(h.last,h.end+SessionHistory.WINDOW_MS)},enabled=!loading){Text("Позже")}
-                                TextButton(onClick={end=null;reload++},enabled=!loading){Text("К концу")}
+                            }
+                            if (h.end != h.defaultEnd) {
+                                TextButton(onClick={end=null;reload++},enabled=!loading){Text("К последним данным")}
                             }
                         }
                     }

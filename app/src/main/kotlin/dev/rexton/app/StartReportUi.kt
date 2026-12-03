@@ -91,7 +91,10 @@ internal fun StartReportDialog(id: String, model: DiagnosticsViewModel, isCurren
                     Text("Попытки запуска", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                 }
                 loadError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                if ((report == null && loadError == null) || saving) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if ((report == null && loadError == null) || saving) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Text(if (saving) "Сохраняем отчёт…" else "Читаем журнал…", style = MaterialTheme.typography.bodySmall)
+                }
                 report?.let { result ->
                     val source = when (result.dataSource) {
                         "vehicle" -> "Автомобиль"

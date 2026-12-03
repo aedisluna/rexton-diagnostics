@@ -38,18 +38,32 @@ data class HistoryEvent(val time:Long,val title:String,val epoch:Long=0,val kind
 }
 data class HistoryTailPoint(val time:Long,val epoch:Long,val be:List<Int>?,val le:List<Int>?,val commandId:Long?)
 data class SessionHistory(val dataSource:String,val first:Long,val last:Long,val start:Long,val end:Long,
-    val series:List<HistorySeries>,val events:List<HistoryEvent>,val limited:Boolean,val tail:List<HistoryTailPoint> = emptyList(),val timeOrderUncertain:Boolean=false) {
+    val series:List<HistorySeries>,val events:List<HistoryEvent>,val limited:Boolean,val tail:List<HistoryTailPoint> = emptyList(),
+    val timeOrderUncertain:Boolean=false,val defaultEnd:Long=last) {
     companion object {
         const val WINDOW_MS=300_000L
         const val POINT_LIMIT=5000
         const val EVENT_LIMIT=300
         fun read(requestedEnd:Long?,focus:Long?=null,source:((JSONObject)->Unit)->Unit):SessionHistory {
             fun time(e:JSONObject)=runCatching{Instant.parse(e.optString("timestamp")).toEpochMilli()}.getOrNull()
-            var first=Long.MAX_VALUE;var last=Long.MIN_VALUE;var dataSource="unknown"
-            source{e->if(e.optString("type")=="session_start")dataSource=e.optString("data_source","unknown");time(e)?.let{first=minOf(first,it);last=maxOf(last,it)}}
+            var first = Long.MAX_VALUE
+            var last = Long.MIN_VALUE
+            var lastPlotTime: Long? = null
+            var dataSource = "unknown"
+            source { event ->
+                val type = event.optString("type")
+                if (type == "session_start") dataSource = event.optString("data_source", "unknown")
+                val timestamp = time(event) ?: return@source
+                first = minOf(first, timestamp)
+                last = maxOf(last, timestamp)
+                if (timestamp > (lastPlotTime ?: Long.MIN_VALUE) && hasPlotData(event, type)) {
+                    lastPlotTime = timestamp
+                }
+            }
             require(first!=Long.MAX_VALUE){"В сессии нет записей с временем"}
+            val defaultEnd = lastPlotTime?.takeIf { it <= last - WINDOW_MS } ?: last
             val center=focus?.coerceIn(first,last)
-            val end=if(center==null)(requestedEnd ?: last).coerceIn(first,last)else minOf(last,center+15_000)
+            val end=if(center==null)(requestedEnd ?: defaultEnd).coerceIn(first,last)else minOf(last,center+15_000)
             val start=if(center==null)maxOf(first,end-WINDOW_MS)else maxOf(first,center-15_000)
             val values=linkedMapOf<String,MutableList<HistoryPoint>>()
             val labels=mutableMapOf<String,Pair<String,String>>()
@@ -102,8 +116,23 @@ data class SessionHistory(val dataSource:String,val first:Long,val last:Long,val
                 }
             }
             val order=listOf("rpm","standard_rpm","voltage","rail_pressure","fuelRailPressureActual","fuelRailPressureActualAbsolute","speed","injection_b1_2","injection_b1_20","pilot_b1_19","fuel_sum_residual_b1","pedal_b0_4","pressure_b0_3","pressure_b1_7")
-            return SessionHistory(dataSource,first,last,start,end,values.map{(id,points)->HistorySeries(id,labels.getValue(id).first,labels.getValue(id).second,points.sortedBy{it.time})}.sortedBy{order.indexOf(it.id).takeIf{n->n>=0} ?: order.size},events.sortedBy{it.time},limited,tail.sortedBy{it.time},timeOrderUncertain)
+            return SessionHistory(dataSource,first,last,start,end,values.map{(id,points)->HistorySeries(id,labels.getValue(id).first,labels.getValue(id).second,points.sortedBy{it.time})}.sortedBy{order.indexOf(it.id).takeIf{n->n>=0} ?: order.size},events.sortedBy{it.time},limited,tail.sortedBy{it.time},timeOrderUncertain,defaultEnd)
         }
+
+        private fun hasPlotData(event: JSONObject, type: String): Boolean {
+            val status = event.optString("status")
+            return when (type) {
+                "kwp_reading" -> status == "CANDIDATE_VALUE" && event.optDouble("value").isFinite() &&
+                    LegacyKwpDecoder.metrics.any { it.id == event.optString("metric_id") }
+                "cold_start_pid", "start_pid_discovery" -> status == PidEvidence.SUPPORTED.name &&
+                    event.optLong("command_id") > 0 && event.optDouble("value").isFinite() &&
+                    event.optString("pid").toIntOrNull(16)?.let(StartPid.byId::get) != null
+                "kwp_block" -> status == "RAW_RECEIVED" &&
+                    event.optString("command") in listOf("21B0", "21B01", "21B1", "21B11")
+                else -> false
+            }
+        }
+
         /** No interpolation across missing data, reconnections, or more than a second without a sample. */
         fun connected(a:HistoryPoint,b:HistoryPoint)=a.value!=null && b.value!=null && a.epoch==b.epoch && b.time-a.time in 0..1000
     }

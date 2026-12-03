@@ -15,6 +15,26 @@ class SessionHistoryTest {
         val previous=SessionHistory.read(last.start){consume->input.forEach(consume)}
         assertEquals(0,previous.start);assertEquals(800.0,previous.series.single().points.single().value!!,0.0)
     }
+    @Test fun initialWindowFindsTelemetryWhenTheRecordingClosesLater() {
+        val lastPoint = 720_000L
+        val closedAt = lastPoint + 44 * 60_000
+        val input = listOf(
+            reading(lastPoint - 600, 832.0), reading(lastPoint, 0.0),
+            reading(lastPoint + 600, null),
+            JSONObject().put("type", "session_end").put("timestamp", Instant.ofEpochMilli(closedAt))
+        )
+        fun load(end: Long? = null, focus: Long? = null) =
+            SessionHistory.read(end, focus) { consume -> input.forEach(consume) }
+
+        val initial = load()
+        assertEquals(lastPoint, initial.end)
+        assertEquals(closedAt, initial.last)
+        assertEquals(listOf(832.0, 0.0), initial.series.single().points.map { it.value })
+        assertEquals(closedAt, load(closedAt).end)
+        assertTrue(load(closedAt).series.isEmpty())
+        assertEquals(closedAt - 15_000, load(focus = closedAt).start)
+    }
+
     @Test fun gapsMissingPointsAndConnectionEpochsBreakLines() {
         val a=HistoryPoint(0,1.0,1)
         assertTrue(SessionHistory.connected(a,HistoryPoint(1000,2.0,1)))

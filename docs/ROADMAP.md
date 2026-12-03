@@ -1,6 +1,6 @@
 # Rexton Diagnostics — дорожная карта
 
-Обновлено 03.12.2026. Текущий кандидат для полевой приёмки — **0.9.0-rc.1**, Android 14+. Возможности и результаты приёмки описаны в [матрице](CAPABILITY_MATRIX.md), события на автомобиле — в [журнале испытаний](FIELD_TESTS.md), байты и формулы — в [разборе протокола](PROTOCOL_RESEARCH.md). Историю выпусков можно посмотреть в [README](../README.md) и [дорожной карте на теге v0.8.9](https://github.com/aedisluna/rexton-diagnostics/blob/v0.8.9/docs/ROADMAP.md).
+Обновлено 03.12.2026. Текущий кандидат для полевой приёмки — **0.9.0-rc.2**, Android 14+. Возможности и результаты приёмки описаны в [матрице](CAPABILITY_MATRIX.md), события на автомобиле — в [журнале испытаний](FIELD_TESTS.md), байты и формулы — в [разборе протокола](PROTOCOL_RESEARCH.md). Историю выпусков можно посмотреть в [README](../README.md) и [дорожной карте на теге v0.8.9](https://github.com/aedisluna/rexton-diagnostics/blob/v0.8.9/docs/ROADMAP.md).
 
 ## P0. Достоверность показаний
 
