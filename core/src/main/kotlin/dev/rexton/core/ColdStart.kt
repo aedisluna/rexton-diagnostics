@@ -1,5 +1,7 @@
 package dev.rexton.core
 
+internal const val ENGINE_RUNNING_RPM_THRESHOLD = 416.0
+
 enum class ColdStartPhase {
     ENGINE_STOPPED, CRANKING_STARTED, SUSTAINED_CRANKING, POSSIBLE_FIRST_FIRING, RUNNING, IDLE_STABILIZING, AFTER_START
 }
@@ -45,7 +47,7 @@ class ColdStartTracker {
             firing=false
             return ColdStartPhase.ENGINE_STOPPED
         }
-        if(rpm<416.0) {
+        if(rpm<ENGINE_RUNNING_RPM_THRESHOLD) {
             runningSince=null
             idleSince=null
             lastRunningRpm=null

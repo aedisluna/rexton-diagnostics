@@ -11,6 +11,7 @@ data class DiagnosticState(
     val vehicleProfile:VehicleProfile=VehicleProfile(),val profileSaving:Boolean=false,val profileStatus:String?=null,val profileError:String?=null,
     val ecuRecovering: Boolean = false,val dtcWatchSeconds: Int = 15,val dtcWatchStatus: String = "Ожидает опроса K-line",
     val reconnecting: Boolean = false,val reconnectAttempt: Int = 0,val autoReconnect: Boolean = true,
+    val autoPauseOnEngineStop: Boolean = false,val engineStopAutoPaused: Boolean = false,
     val archiving: Boolean = false,val storageStatus: String? = null,val storageError: String? = null,
     val markers: List<TimelineMarker> = emptyList(),
     val connectionId: Long = 0L, val backgroundPermissionsPending: Boolean = false,

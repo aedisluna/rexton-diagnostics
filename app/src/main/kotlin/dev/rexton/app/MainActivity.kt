@@ -181,6 +181,7 @@ private val sessionIdsSaver=listSaver<List<String>,String>(save={it},restore={it
         }
         TechnicalDetails("connection-settings","Настройки соединения и фона") {
             ToggleSetting("Автовосстановление",s.autoReconnect){m.setAutoReconnect(it)}
+            ToggleSetting("Пауза через 3 мин после остановки двигателя", s.autoPauseOnEngineStop, m::setAutoPauseOnEngineStop)
             Text(when{s.backgroundActive->"Фоновая запись включена";s.backgroundRequested->"Фоновая служба запускается…";else->"Фоновая запись выключена"})
             OutlinedButton(onClick=onBackground,enabled=s.backgroundRequested || (s.connected&&s.recording!=null&&s.dataSource!="recording")){Text(if(s.backgroundRequested)"Выключить фон"else"Включить фон")}
             Text("Без фоновой службы опрос при сворачивании приостанавливается.",style=MaterialTheme.typography.bodySmall)

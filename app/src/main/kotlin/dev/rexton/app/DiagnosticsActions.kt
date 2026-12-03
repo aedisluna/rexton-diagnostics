@@ -9,6 +9,7 @@ interface DiagnosticsActions {
     val discovery: DeviceDiscovery
     fun addMarker(kind: String,detail: String)
     fun setAutoReconnect(enabled: Boolean)
+    fun setAutoPauseOnEngineStop(enabled: Boolean)
     fun setDtcWatchSeconds(seconds: Int)
     fun simulateConnectionLoss()
     fun scan()

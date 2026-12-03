@@ -14,6 +14,21 @@ class TimelineEventsTest {
         val unavailable=TimelineEvents.create(JSONObject().put("timestamp","t"),missing,"user","")
         assertTrue(unavailable.getJSONArray("telemetry").getJSONObject(0).isNull("value"))
     }
+    @Test fun experimentMarkersRetainTheirOwnKindAndTimestamp() {
+        val markerTypes = listOf("warm_start_context", "rear_window_heating_on", "transfer_4l_requested")
+        for (kind in markerTypes) {
+            val title = experimentMarkerTitles.getValue(kind)
+            val snapshot = TimelineEvents.create(
+                JSONObject().put("timestamp", "2026-12-03T11:00:00Z"),
+                DiagnosticState(), kind, title
+            )
+            val marker = TimelineEvents.marker(snapshot)
+            assertEquals(kind, marker.kind)
+            assertEquals(title, marker.title)
+            assertEquals("2026-12-03T11:00:00Z", marker.timestamp)
+        }
+    }
+
     @Test fun resultLinksToStartAndSnapshotDoesNotChangeWithLaterState() {
         val state=DiagnosticState(dtcs=listOf(Dtc("P1148","10","kwp",1)))
         val start=TimelineEvents.create(JSONObject().put("timestamp","t"),state,"dtc_clear_start","before")

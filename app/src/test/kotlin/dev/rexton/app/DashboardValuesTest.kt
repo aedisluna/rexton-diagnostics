@@ -5,6 +5,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DashboardValuesTest {
+    @Test fun automaticPauseHasItsOwnStatusOnDashboardAndInNotification() {
+        val state = DiagnosticState(connected = true, legacyProfile = true, engineStopAutoPaused = true)
+        assertEquals("Автопауза после остановки двигателя", kwpDashboardSummary(state).status)
+        assertEquals("Автопауза после остановки двигателя", RecordingPolicy.notificationText(state))
+        val active = state.copy(polling = true, backgroundRequested = true, backgroundActive = true, recording = "drive")
+        assertTrue(RecordingPolicy.needsWakeLock(active))
+        assertFalse(RecordingPolicy.needsWakeLock(active.copy(polling = false)))
+    }
     private fun reading(value: Double?,status: String)=KwpReading(LegacyKwpDecoder.metrics.first(),"10",value,0,status,null,null,"2026-11-20T00:00:00Z")
     @Test fun realZeroIsVisibleButAbsentOrInvalidDataNeverBecomesZero() {
         assertEquals(0.0,kwpTileValue(reading(0.0,"CANDIDATE_VALUE"),true)!!,0.0)

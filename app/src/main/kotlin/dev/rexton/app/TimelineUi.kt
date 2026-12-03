@@ -18,14 +18,37 @@ import org.json.JSONObject
     var note by rememberSaveable{mutableStateOf("")}
     var loss by rememberSaveable{mutableStateOf(false)}
     var history by rememberSaveable{mutableStateOf(false)}
+    var experimentSession by rememberSaveable { mutableStateOf<String?>(null) }
+    val canAddMarker = s.recording != null && s.dataSource != "recording"
     var selected by rememberSaveable{mutableStateOf<String?>(null)}
     var graphSession by rememberSaveable{mutableStateOf<String?>(null)}
     var graphFocus by rememberSaveable{mutableStateOf<Long?>(null)}
     var graphEvent by rememberSaveable{mutableStateOf<String?>(null)}
     ActionGroup {
-        OutlinedButton(onClick={editing=true},enabled=s.recording!=null && s.dataSource!="recording"){Text("Метка события")}
+        OutlinedButton(onClick={editing=true},enabled=canAddMarker){Text("Метка события")}
+        TextButton(onClick = { experimentSession = s.recording }, enabled = canAddMarker) { Text("Эксперимент") }
         TextButton(onClick={history=true},enabled=s.markers.isNotEmpty()){Text("События (${s.markers.size})")}
     }
+    if (canAddMarker && experimentSession == s.recording) AlertDialog(
+        onDismissRequest = { experimentSession = null },
+        title = { Text("Метки эксперимента") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                experimentMarkerGroups.forEach { (group, markers) ->
+                    Text(group, style = MaterialTheme.typography.titleSmall)
+                    ActionGroup {
+                        markers.forEach { (kind, title) ->
+                            OutlinedButton(onClick = {
+                                m.addMarker(kind, title)
+                                experimentSession = null
+                            }) { Text(title) }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { experimentSession = null }) { Text("Закрыть") } }
+    )
     if(editing)AlertDialog(onDismissRequest={editing=false},title={Text("Метка события")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Text("Сохраним время и последние показания с их временем чтения. Команды в ECU не отправляются.")
         FilterChip(selected=loss,onClick={loss=!loss},label={Text("Потеря тяги")})

@@ -41,6 +41,50 @@ class KwpPollRecoveryTest {
             assertFalse(wire.any{it.direction=="TX" && it.bytes.toString(Charsets.US_ASCII).trim()=="14FF00"})
         } finally {engine.close()}
     }
+    @Test fun fieldLogExhaustsKwpRecoveryBeforeTheSeparateBleDisconnect() = runTest {
+        // Field archive 2026-12-02, 18:50:39–18:54:15 Moscow time.
+        val init = listOf(
+            "ATZ" to "ELM327 v2.3",
+            "ATE0" to "OK",
+            "ATL0" to "OK",
+            "ATH1" to "OK",
+            "ATS0" to "OK",
+            "ATSP5" to "OK",
+            "ATAL" to "OK",
+            "ATSH8110F1" to "OK",
+            "ATST32" to "OK",
+            "ATSW00" to "OK",
+            "ATIB10" to "OK",
+            "ATFI" to "BUS INIT: ERROR"
+        )
+        val exchanges = ArrayDeque(listOf("21B11" to "NO DATA", "3E" to "NO DATA") + init + init + init)
+        suspend fun query(request: ElmRequest): ElmReply {
+            val (command, response) = exchanges.removeFirst()
+            assertEquals(command, request.wire)
+            return ElmReply(request, response, ElmText.status(response), 1, 1)
+        }
+
+        val noData = KwpResponses.parse(query(LegacyKwpCommand.BLOCK_B1_ONE_REPLY))
+        assertTrue(KwpPollRecovery.eligible(KwpProbeReport(false, noData.status, listOf(noData))))
+        val attempts = mutableListOf<Int>()
+        val report = KwpPollRecovery().run(::query, KwpPollingMode.FAST, { true }, attempts::add, {})
+        assertNull(report)
+        assertEquals(listOf(1, 2, 3), attempts)
+        assertTrue(exchanges.isEmpty())
+
+        // The later Android disconnect is an input here; this does not emulate GATT.
+        val gattFailures = ArrayDeque(listOf(133, 147, 147))
+        val failedAttempts = mutableListOf<Int>()
+        val connected = ConnectionRecovery().run(
+            allowed = { true },
+            attempt = { throw IOException("GATT status=${gattFailures.removeFirst()}") },
+            failed = { attempt, _ -> failedAttempts += attempt }
+        )
+        assertFalse(connected)
+        assertEquals(listOf(1, 2, 3), failedAttempts)
+        assertTrue(gattFailures.isEmpty())
+    }
+
     @Test fun pauseDuringBackoffSendsNothing()=runTest {
         var allowed=true
         backgroundScope.launch { kotlinx.coroutines.delay(1);allowed=false }

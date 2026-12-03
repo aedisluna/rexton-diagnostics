@@ -22,6 +22,7 @@ internal fun kwpDashboardSummary(state: DiagnosticState): KwpDashboardSummary = 
     )
     state.busy || state.legacyRunning -> KwpDashboardSummary("Диагностика выполняется")
     kwpStatusNeedsAttention(state) -> KwpDashboardSummary("Опрос остановлен", lastKwpReading(state.kwpReadings))
+    state.engineStopAutoPaused -> KwpDashboardSummary("Автопауза после остановки двигателя", lastKwpReading(state.kwpReadings))
     else -> KwpDashboardSummary("Опрос на паузе", lastKwpReading(state.kwpReadings))
 }
 

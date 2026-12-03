@@ -1,4 +1,4 @@
-"""Decode and validate recorded KWP B0/B1 replies."""
+"""Decode and validate recorded KWP telemetry and DTC replies."""
 import re
 
 _FUEL_OFFSETS = (2, 19, 20)
@@ -42,3 +42,27 @@ def residual_tenths(data):
     if any(data[i] == 255 for i in _FUEL_OFFSETS):
         return None
     return data[2] * 5 - data[19] - data[20] * 5
+
+
+def dtc_codes(text):
+    replies = []
+    for line in text.splitlines():
+        raw = bytes.fromhex(re.sub(r"\s+", "", line))
+        if len(raw) < 6 or raw[0] & 192 != 128 or raw[1:3] != b"\xf1\x10":
+            raise ValueError("unverified_dtc_header")
+        size = raw[0] & 63
+        head = 3
+        if not size:
+            size, head = raw[3], 4
+        if len(raw) != head + size + 1 or sum(raw[:-1]) & 255 != raw[-1]:
+            raise ValueError("unverified_dtc_frame")
+        payload = raw[head:-1]
+        if payload == b"\x7f\x18\x78":
+            continue
+        if len(payload) < 2 or payload[0] != 0x58 or len(payload) != 2 + payload[1] * 3:
+            raise ValueError("unverified_dtc_count")
+        replies.append(payload)
+    if not replies or len(set(replies)) != 1:
+        raise ValueError("ambiguous_dtc_list")
+    p = replies[0]
+    return sorted((f'{"PCBU"[a >> 6]}{(a >> 4) & 3}{a & 15:X}{b:02X}', f"{status:02X}") for a, b, status in zip(p[2::3], p[3::3], p[4::3]))

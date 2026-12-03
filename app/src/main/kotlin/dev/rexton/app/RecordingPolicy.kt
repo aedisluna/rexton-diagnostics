@@ -11,6 +11,7 @@ internal object RecordingPolicy {
         s.busy || s.inventoryRunning || s.legacyRunning -> "Диагностическая операция; raw записывается"
         s.polling -> "Идёт опрос и запись сырых ответов"
         s.error!=null -> "Опрос остановлен. Откройте приложение для проверки"
+        s.engineStopAutoPaused -> "Автопауза после остановки двигателя"
         s.recording!=null -> "Опрос на паузе; запись сырых ответов включена"
         else -> "Запись выключена"
     }

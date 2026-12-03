@@ -39,6 +39,28 @@ class StartPidTest {
         assertEquals(PidEvidence.INVALID_RESPONSE,interpret(0x23,kwp(0x7F,0x21,0x12)).evidence)
     }
 
+    @Test fun mode01ServiceRejectionStopsDiscoveryAndLeavesOemReadable() = runTest {
+        val engine = ElmEngine(ElmSimulator(backgroundScope, ElmSimulator.Scenario.LEGACY_KWP), backgroundScope)
+        try {
+            val reader = LegacyKwpProbe(engine::execute)
+            assertTrue(reader.run().complete)
+            val requested = mutableListOf<String>()
+            val observed = mutableListOf<StartPidResult>()
+            val results = StartPidDiscovery.run("10", { 5 }, { request ->
+                requested += request.wire
+                reply(request, kwp(0x7F, 0x01, 0x11))
+            }, observed = observed::add)
+
+            assertEquals(listOf("0100"), requested)
+            assertEquals(PidEvidence.SESSION_INCOMPATIBLE, observed.first().evidence)
+            assertEquals(listOf(0x7F, 0x01, 0x11), observed.first().message!!.payload)
+            assertTrue(results.all { it.evidence == PidEvidence.SESSION_INCOMPATIBLE && it.reply == null })
+            assertTrue(KwpPollRecovery.recognized(reader.readCycle(KwpPollingMode.FAST)))
+        } finally {
+            engine.close()
+        }
+    }
+
     @Test fun shortWrongAndCorruptFramesCannotSupplyValues() {
         val good=kwp(0x41,0x23,4,0)
         for(raw in listOf(good.dropLast(2),good.dropLast(2)+"00",kwp(0x41,0x23,4),kwp(0x41,0x59,4,0),
