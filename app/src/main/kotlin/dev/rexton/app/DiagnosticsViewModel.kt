@@ -41,8 +41,14 @@ data class DiagnosticState(
 )
 class DiagnosticsViewModel(application: Application) : AndroidViewModel(application),
     DiagnosticsActions by (application as RextonApplication).diagnostics {
+    private val session get() = getApplication<RextonApplication>().diagnostics
+
+    internal suspend fun loadStartReport(id: String) = session.loadStartReport(id)
+    internal suspend fun saveStartReport(report: StartReport, destination: android.net.Uri) =
+        session.saveStartReport(report, destination)
+
     override fun onCleared() {
-        (getApplication<Application>() as RextonApplication).diagnostics.onUiOwnerCleared()
+        session.onUiOwnerCleared()
         super.onCleared()
     }
 }

@@ -1060,6 +1060,18 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
         val context=currentCoroutineContext()
         store.history(id,end,focus){context.ensureActive()}
     }
+    internal suspend fun loadStartReport(id: String): StartReport = withContext(Dispatchers.IO) {
+        val context = currentCoroutineContext()
+        store.startReport(id) { context.ensureActive() }
+    }
+
+    internal suspend fun saveStartReport(report: StartReport, destination: android.net.Uri) = withContext(Dispatchers.IO) {
+        val json = report.toJson().toString(2)
+        val output = application.contentResolver.openOutputStream(destination, "wt")
+            ?: error("Не удалось открыть файл отчёта")
+        output.bufferedWriter(Charsets.UTF_8).use { it.write(json); it.newLine() }
+    }
+
     override fun refreshSessions(){state.update { it.copy(sessions=store.list()) };maintainStorage()}
     override fun export(ids: List<String>,json: Boolean,destination: android.net.Uri,compressed: Boolean) {
         val selected=ids.toList()

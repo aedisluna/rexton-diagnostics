@@ -349,11 +349,13 @@ private fun sessionSize(bytes: Long): String=when {
 }
 @Composable private fun SessionScreen(s:DiagnosticState,m:DiagnosticsViewModel,selection:List<String>,onSelectionChange:(List<String>)->Unit,onExport:(List<String>,Boolean,Boolean)->Unit){
     var historyId by rememberSaveable{mutableStateOf<String?>(null)}
+    var startReportId by rememberSaveable{mutableStateOf<String?>(null)}
     var selecting by rememberSaveable{mutableStateOf(false)}
     var pendingExport by rememberSaveable(stateSaver=sessionIdsSaver){mutableStateOf(emptyList<String>())}
     var json by rememberSaveable{mutableStateOf(true)}
     var zipped by rememberSaveable{mutableStateOf(true)}
     historyId?.let{SessionHistoryDialog(it,m){historyId=null}}
+    startReportId?.let { StartReportDialog(it, m, isCurrent = s.recording == it) { startReportId = null } }
     val recordingLocked=s.busy || s.inventoryRunning || s.legacyRunning || (s.legacyProfile&&s.polling)
     val exportAllowed=!s.exporting && !s.busy && !s.inventoryRunning && !s.legacyRunning
     val selected=s.sessions.filter{it.id in selection}.map{it.id}
@@ -407,6 +409,9 @@ private fun sessionSize(bytes: Long): String=when {
                         }
                     }
                     if(!selectionActive)ActionGroup {
+                        if (s.recording != session.id || !s.polling && !recordingLocked) {
+                            TextButton(onClick = { startReportId = session.id }) { Text("Запуски") }
+                        }
                         TextButton(onClick={historyId=session.id}){Text("Графики")}
                         TextButton(onClick={pendingExport=listOf(session.id)},enabled=exportAllowed){Text("Экспорт")}
                     }

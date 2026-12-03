@@ -1,8 +1,8 @@
 # Rexton Diagnostics
 
-[Скачать обычный debug APK 0.8.10](https://github.com/aedisluna/rexton-diagnostics/releases/download/v0.8.10/RextonDiagnostics-0.8.10-debug.apk) · [Интерфейс и проверка](docs/UI_SIMPLIFICATION_0_8_2.md) · [Проверки DTC](verification/dtc-0.6.0.json) · [Порядок загрузки](docs/APK_PUBLISHING.md)
+[Скачать debug APK 0.9.0-rc.1](https://github.com/aedisluna/rexton-diagnostics/releases/download/v0.9.0-rc.1/RextonDiagnostics-0.9.0-rc.1-debug.apk) · [Интерфейс и проверка](docs/UI_SIMPLIFICATION_0_8_2.md) · [Проверки DTC](verification/dtc-0.6.0.json) · [Порядок загрузки](docs/APK_PUBLISHING.md)
 
-Тестовая Android-версия 0.8.10 для SsangYong Rexton 2008, дизель 2.7 D27DT, АКПП и ELM-совместимого Vgate iCar Pro 2S. По пользовательским логам подтверждены четыре успешных K-line-прохода B0/B1 через два BLE-канала; [полевая проверка](docs/FIELD_TEST_0_3_0.md). В 0.5.0 доступны восемь предварительных показаний B0/B1, быстрый опрос и фактическая частота на панели.
+Приложение для диагностики SsangYong Rexton 2008, дизель 2.7 D27DT, АКПП и ELM-совместимого Vgate iCar Pro 2S. По пользовательским логам подтверждены четыре успешных K-line-прохода B0/B1 через два BLE-канала; [полевая проверка](docs/FIELD_TEST_0_3_0.md). В 0.5.0 доступны восемь предварительных показаний B0/B1, быстрый опрос и фактическая частота на панели.
 
 Начиная с 0.8.9 требуется Android 14 (API 34) или новее.
 
@@ -16,6 +16,10 @@ Kotlin · Compose · Material 3 · MVVM · Coroutines/Flow. Модули: `core`
 - [Матрица возможностей и проверок](docs/CAPABILITY_MATRIX.md)
 - [Исследование протокола и декодеров](docs/PROTOCOL_RESEARCH.md)
 - [Дорожная карта](docs/ROADMAP.md) · [План автопаузы опроса](docs/ROADMAP.md#p1-управление-опросом-и-полевые-проверки)
+
+## Отчёт о запуске в кандидате 0.9
+
+Кандидат 0.9.0-rc.1 добавляет **Сессии → Запуски** с оценкой исхода, наблюдаемыми оборотами и напряжением, качеством отсчётов и снимками DTC. Отчёт открывает нужное окно графика и сохраняется отдельно в JSON. [Порядок полевой проверки](docs/COLD_START_DIAGNOSTICS.md#отчёт-о-запуске-на-android)
 
 ## Автопауза и офлайн-анализ
 

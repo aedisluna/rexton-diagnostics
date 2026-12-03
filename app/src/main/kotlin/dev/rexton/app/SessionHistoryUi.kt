@@ -20,7 +20,7 @@ import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-@Composable internal fun SessionHistoryDialog(id:String,m:DiagnosticsViewModel,initialFocus:Long?=null,initialEventKey:String?=null,onDismiss:()->Unit) {
+@Composable internal fun SessionHistoryDialog(id:String,m:DiagnosticsViewModel,initialFocus:Long?=null,initialEventKey:String?=null,focusLabel:String?=null,onDismiss:()->Unit) {
     var end by rememberSaveable(id){mutableStateOf<Long?>(null)}
     var focus by rememberSaveable(id){mutableStateOf(initialFocus)}
     var selectedKey by rememberSaveable(id){mutableStateOf(initialEventKey)}
@@ -72,20 +72,25 @@ import kotlinx.coroutines.launch
                         }}
                         val selected=h.events.firstOrNull{it.key==selectedKey}
                         if(focus!=null && selected!=null)item{EventComparisonPanel(h,selected)}
-                        if(focus!=null && selected==null)item{Text("Метка в снимке окна не найдена; обновите запись")}
+                        val attemptFocus = focus?.takeIf { selectedKey == null && focusLabel != null }
+                        if (attemptFocus != null) item {
+                            Text("${displayTime(Instant.ofEpochMilli(attemptFocus).toString())} · $focusLabel")
+                        } else if (focus != null && selected == null) item {
+                            Text("Метка в снимке окна не найдена; обновите запись")
+                        }
                         if(h.series.isEmpty())item{Text("В этом окне нет показателей K-line")}
                         if(h.series.isNotEmpty())item {
                             Text("Показания предварительные. У графиков разные шкалы. Вертикальные линии отмечают события, разрывы показывают пропуски.",
                                 style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        items(h.series,key={it.id}) { series -> HistoryPlot(series,h,selectedKey) }
+                        items(h.series,key={it.id}) { series -> HistoryPlot(series,h,selectedKey,attemptFocus) }
                     }
                 }
             }
         }
     }
 }
-@Composable private fun HistoryPlot(series:HistorySeries,h:SessionHistory,selectedKey:String?) {
+@Composable private fun HistoryPlot(series:HistorySeries,h:SessionHistory,selectedKey:String?,focus:Long?) {
     val values=series.points.mapNotNull{it.value}
     val low=values.minOrNull();val high=values.maxOrNull()
     val color=MaterialTheme.colorScheme.primary
@@ -103,6 +108,9 @@ import kotlinx.coroutines.launch
                 fun x(t:Long)=((t-h.start).toDouble()/maxOf(1L,h.end-h.start)*size.width).toFloat()
                 fun y(v:Double)=if(high==low)size.height/2 else (size.height-(v-low)/(high-low)*size.height).toFloat()
                 h.events.filter{it.kind!="dtc_watch_start"}.forEach{drawLine(if(it.key==selectedKey)eventColor.copy(alpha=.9f)else eventColor,Offset(x(it.time),0f),Offset(x(it.time),size.height),if(it.key==selectedKey)2.dp.toPx()else 1.dp.toPx())}
+                focus?.takeIf { it in h.start..h.end }?.let {
+                    drawLine(eventColor, Offset(x(it), 0f), Offset(x(it), size.height), 2.dp.toPx())
+                }
                 series.points.forEachIndexed { index, point ->
                     val value = point.value ?: return@forEachIndexed
                     val start = series.points.getOrNull(index-1)?.takeIf{SessionHistory.connected(it,point)}
