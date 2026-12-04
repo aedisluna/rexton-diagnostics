@@ -10,10 +10,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import dev.rexton.core.EngineStateCandidate
 import dev.rexton.core.KwpResearchProfile
 import java.time.Instant
 import java.util.Locale
@@ -120,6 +125,9 @@ internal fun SessionHistoryDialog(id: String, m: DiagnosticsViewModel, initialFo
                                 }
                             }
                         }
+                        if (visibleEvents.any { it.engineState != null }) item {
+                            EngineStateLegend()
+                        }
                         item {
                             TechnicalDetails("history-events-$id", "События (${visibleEvents.size})") {
                                 var shown by remember(h.start, h.end) { mutableIntStateOf(32) }
@@ -129,7 +137,9 @@ internal fun SessionHistoryDialog(id: String, m: DiagnosticsViewModel, initialFo
                                         focus = event.time
                                         selectedKey = event.key
                                     }, enabled = !loading) {
-                                        Text("${chartTime(event.time)} · ${event.title}", style = MaterialTheme.typography.bodySmall)
+                                        val mark = event.engineState?.let { "${it.markerSymbol()} " }.orEmpty()
+                                        Text("${chartTime(event.time)} · $mark${event.title}",
+                                            style = MaterialTheme.typography.bodySmall)
                                     }
                                 }
                                 if (shown < visibleEvents.size) TextButton(onClick = { shown += 32 }) { Text("Ещё события") }
@@ -144,7 +154,7 @@ internal fun SessionHistoryDialog(id: String, m: DiagnosticsViewModel, initialFo
                             Text(if (h.series.isEmpty()) "В этом окне нет показателей K-line" else "Выбери параметры для графика.")
                         }
                         items(displayed, key = { it.id }) { series ->
-                            HistoryPlot(series, h, selectedKey, attemptFocus,
+                            HistoryPlot(series, h, visibleEvents, selectedKey, attemptFocus,
                                 isolate = if (displayed.size > 1) { { selectedSeries = arrayListOf(series.id) } } else null)
                         }
                     }
@@ -178,11 +188,68 @@ private fun HistoryNavigation(all: HistoryViewport, view: HistoryViewport, loadi
 
 private fun chartTime(at: Long): String = displayTime(Instant.ofEpochMilli(at).toString())
 
-@Composable private fun HistoryPlot(series:HistorySeries,h:SessionHistory,selectedKey:String?,focus:Long?,isolate:(()->Unit)?) {
+@Composable
+private fun EngineStateLegend() {
+    val colors = MaterialTheme.colorScheme
+    Column {
+        Text("Состояния двигателя · кандидат B1[33]", style = MaterialTheme.typography.labelMedium)
+        ActionGroup {
+            EngineStateCandidate.entries.filter { it != EngineStateCandidate.UNKNOWN }.forEach { state ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(state.markerSymbol(), color = colors.engineStateColor(state))
+                    Text(state.name, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+    }
+}
+
+private fun EngineStateCandidate.markerSymbol(): String = when (this) {
+    EngineStateCandidate.STOPPED -> "■"
+    EngineStateCandidate.CRANKING -> "▲"
+    EngineStateCandidate.RUNNING -> "●"
+    EngineStateCandidate.STOPPING -> "◆"
+    EngineStateCandidate.UNKNOWN -> ""
+}
+
+private fun ColorScheme.engineStateColor(state: EngineStateCandidate): Color = when (state) {
+    EngineStateCandidate.STOPPED -> outline
+    EngineStateCandidate.CRANKING -> error
+    EngineStateCandidate.RUNNING -> primary
+    EngineStateCandidate.STOPPING -> tertiary
+    EngineStateCandidate.UNKNOWN -> outline
+}
+
+private fun DrawScope.drawEngineMarker(state: EngineStateCandidate, color: Color, x: Float) {
+    val radius = 4.dp.toPx()
+    val center = Offset(x.coerceIn(radius, maxOf(radius, size.width - radius)), radius)
+    when (state) {
+        EngineStateCandidate.STOPPED -> drawRect(color, Offset(center.x - radius, 0f), Size(radius * 2, radius * 2))
+        EngineStateCandidate.RUNNING -> drawCircle(color, radius, center)
+        EngineStateCandidate.CRANKING, EngineStateCandidate.STOPPING -> drawPath(Path().apply {
+            moveTo(center.x, 0f)
+            if (state == EngineStateCandidate.STOPPING) {
+                lineTo(center.x + radius, radius)
+                lineTo(center.x, radius * 2)
+                lineTo(center.x - radius, radius)
+            } else {
+                lineTo(center.x + radius, radius * 2)
+                lineTo(center.x - radius, radius * 2)
+            }
+            close()
+        }, color)
+        EngineStateCandidate.UNKNOWN -> Unit
+    }
+}
+
+@Composable
+private fun HistoryPlot(series:HistorySeries,h:SessionHistory,events:List<HistoryEvent>,
+    selectedKey:String?,focus:Long?,isolate:(()->Unit)?) {
     val values=series.points.mapNotNull{it.value}
     val low=values.minOrNull();val high=values.maxOrNull()
     val color=MaterialTheme.colorScheme.primary
-    val eventColor=MaterialTheme.colorScheme.tertiary.copy(alpha=.7f)
+    val colors=MaterialTheme.colorScheme
+    val eventColor=colors.tertiary.copy(alpha=.7f)
     Column(Modifier.fillMaxWidth().padding(vertical=8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(series.title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
@@ -198,7 +265,13 @@ private fun chartTime(at: Long): String = displayTime(Instant.ofEpochMilli(at).t
             Canvas(Modifier.fillMaxWidth().padding(top=6.dp).height(100.dp)) {
                 fun x(t:Long)=((t-h.start).toDouble()/maxOf(1L,h.end-h.start)*size.width).toFloat()
                 fun y(v:Double)=if(high==low)size.height/2 else (size.height-(v-low)/(high-low)*size.height).toFloat()
-                h.events.filter{it.kind!="dtc_watch_start"}.forEach{drawLine(if(it.key==selectedKey)eventColor.copy(alpha=.9f)else eventColor,Offset(x(it.time),0f),Offset(x(it.time),size.height),if(it.key==selectedKey)2.dp.toPx()else 1.dp.toPx())}
+                events.forEach { event ->
+                    val selected = event.key == selectedKey
+                    val marker = event.engineState?.let(colors::engineStateColor) ?: eventColor
+                    val at = x(event.time)
+                    drawLine(marker.copy(alpha = if (selected) 0.95f else 0.65f), Offset(at, 0f),
+                        Offset(at, size.height), (if (selected) 2.dp else 1.dp).toPx())
+                }
                 focus?.takeIf { it in h.start..h.end }?.let {
                     drawLine(eventColor, Offset(x(it), 0f), Offset(x(it), size.height), 2.dp.toPx())
                 }
@@ -211,6 +284,9 @@ private fun chartTime(at: Long): String = displayTime(Instant.ofEpochMilli(at).t
                     } else if(series.points.getOrNull(index+1)?.let{SessionHistory.connected(point,it)}!=true) {
                         drawCircle(color,2.dp.toPx(),location)
                     }
+                }
+                events.forEach { event ->
+                    event.engineState?.let { drawEngineMarker(it, colors.engineStateColor(it), x(event.time)) }
                 }
             }
         }

@@ -1,5 +1,6 @@
 package dev.rexton.app
 
+import dev.rexton.core.EngineStateCandidate
 import java.nio.file.Files
 import java.time.Instant
 import org.json.JSONObject
@@ -33,6 +34,45 @@ class SessionHistoryTest {
         assertEquals(closedAt, load(closedAt).end)
         assertTrue(load(closedAt).series.isEmpty())
         assertEquals(closedAt - 15_000, load(focus = closedAt).start)
+    }
+
+    private fun engineBlock(time: Long, state: Int, id: Long, epoch: Long = 1): JSONObject {
+        val frame = "AFF11061B17B00000232813E6369193197B2001B0000887E00007F7F7F7F7FD8177F7F7F7F7F030100680068006800680068A1"
+            .chunked(2).map { it.toInt(16) }.toMutableList()
+        frame[38] = state
+        frame[frame.lastIndex] = frame.dropLast(1).sum() and 255
+        return JSONObject().put("type","kwp_block").put("command","21B11").put("status","RAW_RECEIVED")
+            .put("timestamp", Instant.ofEpochMilli(time + 15).toString())
+            .put("response_received_at", Instant.ofEpochMilli(time).toString())
+            .put("connection_epoch",epoch).put("command_id",id)
+            .put("raw_hex",frame.joinToString("") { "%02X".format(it) })
+    }
+
+    @Test fun stateTransitionsFromB1MergeWithRecordedEventsAndSurviveZoom() {
+        val recorded = JSONObject().put("type","kwp_engine_state_transition")
+            .put("phase","RUNNING").put("connection_epoch",1).put("command_id",4)
+            .put("timestamp",Instant.ofEpochMilli(900).toString()).put("detail","сохранено")
+        val rows = listOf(engineBlock(0,0,1),engineBlock(350,1,2),engineBlock(650,1,3),
+            engineBlock(900,2,4),recorded,engineBlock(1250,3,5),engineBlock(1600,0,6))
+        val overview = SessionHistory.read(null,whole=true) { consume -> rows.forEach(consume) }
+        val events = overview.events
+        assertEquals(listOf(EngineStateCandidate.CRANKING, EngineStateCandidate.RUNNING,
+            EngineStateCandidate.STOPPING, EngineStateCandidate.STOPPED),events.map { it.engineState })
+        assertEquals(listOf(350L,900L,1250L,1600L),events.map { it.time })
+        assertEquals("сохранено",events[1].detail)
+        val zoomed = SessionHistory.read(null,viewport=HistoryViewport(1_100,1_600)) { consume -> rows.forEach(consume) }
+        assertEquals(events.drop(2),zoomed.events)
+    }
+
+    @Test fun stateMarkersDoNotInferChangesAcrossInvalidFramesOrPollStop() {
+        val pollEnd = JSONObject().put("type","kwp_poll_end").put("timestamp",Instant.ofEpochMilli(1600).toString())
+        val rows = listOf(engineBlock(0,0,1),engineBlock(350,1,2),
+            engineBlock(650,2,3).put("raw_hex","AFF11061B100"),
+            engineBlock(900,2,4),engineBlock(1250,3,5,epoch=2),pollEnd,engineBlock(1800,0,6,epoch=2),
+            engineBlock(5000,1,7,epoch=2), engineBlock(5400,255,8,epoch=2),
+            engineBlock(5800,2,9,epoch=2))
+        val history = SessionHistory.read(null,whole=true) { consume -> rows.forEach(consume) }
+        assertEquals(listOf(EngineStateCandidate.CRANKING),history.events.map { it.engineState })
     }
 
     @Test fun overviewKeepsTheWholeRideExtremaAndEventsWithinABoundedSeries() {
