@@ -24,6 +24,7 @@ internal data class StartReport(
 ) {
     companion object {
         const val ANALYSIS_VERSION = "1"
+        internal val eventTypes = setOf("session_start","kwp_poll_end","incomplete_record","timeline_marker","kwp_reading","dtc_result")
 
         fun read(id: String, source: ((JSONObject) -> Unit) -> Unit): StartReport {
             var appVersion: String? = null

@@ -1,5 +1,7 @@
 package dev.rexton.app
 
+import dev.rexton.core.KwpResearchProfile
+
 /** Two nearest observations around a marker, never an inference of fault onset or causation. */
 data class EventMetricPair(val id:String,val title:String,val unit:String,val before:HistoryPoint?,val after:HistoryPoint?,val delta:Double?,val issue:String?)
 data class EventComparison(val event:HistoryEvent,val rows:List<EventMetricPair>,val tailBefore:HistoryTailPoint?,val tailAfter:HistoryTailPoint?,val tailIssue:String?) {
@@ -19,7 +21,10 @@ data class EventComparison(val event:HistoryEvent,val rows:List<EventMetricPair>
             else -> null
         }
         fun from(history:SessionHistory,event:HistoryEvent):EventComparison {
-            val order=listOf("rpm","pedal_b0_4","injection_b1_2","pilot_b1_19","injection_b1_20","fuel_sum_residual_b1","rail_pressure","pressure_b0_3","pressure_b1_7","voltage","speed")
+            val rail = if (history.series.any { it.id == KwpResearchProfile.TARGET_RAIL })
+                listOf(KwpResearchProfile.ACTUAL_RAIL, KwpResearchProfile.TARGET_RAIL) else listOf("rail_pressure")
+            val order=listOf("rpm","pedal_b0_4","injection_b1_2","pilot_b1_19","injection_b1_20","fuel_sum_residual_b1") +
+                rail + listOf("pressure_b0_3","pressure_b1_7","voltage","speed")
             val rows=order.mapNotNull { id -> history.series.firstOrNull{it.id==id}?.let { series ->
                 val before=series.points.lastOrNull{it.time<=event.time};val after=series.points.firstOrNull{it.time>event.time}
                 val issue=if(history.timeOrderUncertain)"Временные метки идут не по порядку"else issue(before,after,event,history.limited)

@@ -5,22 +5,62 @@ data class KwpFieldCandidate(val id:String,val title:String,val request:String,v
     val value:Double?,val unit:String?,val formula:String?,val sourceLine:Int?,val status:String,
     val bigEndian:Int?=null,val littleEndian:Int?=null,val roleCandidate:String="UNASSIGNED",
     val interpretationNote:String?=null,val supportingSources:List<String> = emptyList(),
-    val byteOffsets:List<Int> = raw.indices.map{byteOffset+it}) {
+    val byteOffsets:List<Int> = raw.indices.map{byteOffset+it},
+    val confidence: MeasurementConfidence = MeasurementConfidence.HYPOTHESIS,
+    val label: String? = null) {
     val sourceUrl:String? get()=sourceLine?.let{KwpFieldInspector.tableSource(it)}
     val sources:List<String> get()=(listOfNotNull(sourceUrl)+supportingSources).distinct()
 }
 object KwpFieldInspector {
-    const val ID="d27dt-b0-b1-research-v2"
+    const val ID=KwpResearchProfile.ID
     const val TRAINING="https://ppt-online.org/362214"
     const val SCANDOC="https://scandoc.online/last/0/70/9/1?lng=en"
     fun tableSource(line:Int)="https://github.com/youngqqcn/SsangYongTool/blob/77ab25a82af3f062914d07a7c2dc72e5b83c2dc5/txt/DS_Info.txt#L$line"
-    fun inspect(block:KwpBlock):List<KwpFieldCandidate> {
-        val request=KwpResponses.baseCommand(block.reply.command) ?: return emptyList()
-        if(block.status!="RAW_RECEIVED")return emptyList()
-        val verified=KwpResponses.parse(block.reply)
+    fun inspect(block:KwpBlock):List<KwpFieldCandidate> =
+        if (block.status == "RAW_RECEIVED") inspectResponse(block.reply) else emptyList()
+
+    fun inspectResponse(reply: ElmReply): List<KwpFieldCandidate> {
+        val request = KwpResponses.baseCommand(reply.command) ?: return emptyList()
+        val verified = KwpResponses.parse(reply)
         if(verified.status!="RAW_RECEIVED")return emptyList()
         val data=verified.messages.firstOrNull()?.payload?.drop(2) ?: return emptyList()
         if(data.size!=if(request==LegacyKwpCommand.BLOCK_B0)28 else 45)return emptyList()
+        return inspectData(request, data)
+    }
+
+    /** Saved raw_hex contains full frames, unlike raw_text which can include adapter messages. */
+    fun inspectRecorded(request: LegacyKwpCommand, rawHex: String): List<KwpFieldCandidate> {
+        val (id, length) = when (request) {
+            LegacyKwpCommand.BLOCK_B0 -> 0xB0 to KwpResearchProfile.fingerprint.b0DataBytes
+            LegacyKwpCommand.BLOCK_B1 -> 0xB1 to KwpResearchProfile.fingerprint.b1DataBytes
+            else -> return emptyList()
+        }
+        var result: List<Int>? = null
+        for (line in rawHex.lineSequence().filterNot(String::isBlank)) {
+            val hex = if (line.any(Char::isWhitespace)) line.filterNot(Char::isWhitespace) else line
+            if (hex.length !in (length + 6) * 2..(length + 7) * 2 || hex.length % 2 != 0) return emptyList()
+            val frame = IntArray(hex.length / 2)
+            for (i in frame.indices) {
+                val hi = hex[i * 2].digitToIntOrNull(16) ?: return emptyList()
+                val lo = hex[i * 2 + 1].digitToIntOrNull(16) ?: return emptyList()
+                frame[i] = hi * 16 + lo
+            }
+            if (frame[0] and 0xC0 != 0x80 || frame[1] != 0xF1 || frame[2] != 0x10) return emptyList()
+            val compactLength = frame[0] and 0x3F
+            val header = if (compactLength == 0) 4 else 3
+            val payloadLength = if (header == 3) compactLength else frame[3]
+            if (payloadLength != length + 2 || frame.size != header + payloadLength + 1 ||
+                frame[header] != 0x61 || frame[header + 1] != id ||
+                (frame.sum() - frame.last()) and 255 != frame.last()
+            ) return emptyList()
+            val data = frame.slice(header + 2 until frame.lastIndex)
+            if (result != null && result != data) return emptyList()
+            result = data
+        }
+        return result?.let { inspectData(request, it) }.orEmpty()
+    }
+
+    private fun inspectData(request: LegacyKwpCommand, data: List<Int>): List<KwpFieldCandidate> {
         fun scalar(id:String,title:String,index:Int,scale:Double,unit:String,formula:String,line:Int,
             role:String,note:String,sources:List<String> = listOf(TRAINING)):KwpFieldCandidate {
             val raw=data[index]
@@ -35,7 +75,8 @@ object KwpFieldInspector {
                 roleCandidate="PEDAL_SIGNAL_CANDIDATE",
                 interpretationNote="Положение и принадлежность к отдельному датчику требуют контрольной записи.")
         }
-        if(request==LegacyKwpCommand.BLOCK_B0)return listOf(pedal(4),pedal(5),pedal(6),
+        val research = KwpResearchProfile.fields(request, data)
+        if(request==LegacyKwpCommand.BLOCK_B0)return research + listOf(pedal(4),pedal(5),pedal(6),
             scalar("pressure_b0_3","Давление во впуске B0[3] · кандидат",3,.01,"бар","data[3] / 100",927,
                 "ABSOLUTE_PRESSURE_SENSOR_CANDIDATE","Учебная таблица SsangYong, слайд 55: давление во впуске абсолютное. Связь с этим байтом и калибровка на машине ещё не подтверждены; атмосферное давление не вычитается."),
             scalar("barometer_b0_10","Барометр B0[10] · по таблице",10,.01,"бар","data[10] / 100",935,
@@ -57,7 +98,7 @@ object KwpFieldInspector {
             if(known)"RELATIONSHIP_ONLY"else"UNVERIFIED_RAW_FF",roleCandidate="SUM_RESIDUAL_NOT_INJECTOR_CORRECTION",
             interpretationNote="Проверка трёх кандидатов из одного ответа B1. Остаток включает квантование полей; это не коррекция, не допуск ECU и не оценка исправности форсунок.",
             supportingSources=listOf(tableSource(943),tableSource(951),tableSource(952),TRAINING),byteOffsets=inputs)
-        return fields+balance+(0..4).map { n ->
+        return research+fields+balance+(0..4).map { n ->
             val i=35+n*2;val bytes=data.subList(i,i+2)
             KwpFieldCandidate("b1_word_${n+1}","Слово ${n+1} хвоста B1 · "+if(n<4)"кандидат MDP"else"назначение не установлено",request.wire,i,bytes,null,null,null,
                 if(n<4)979+n else null,"RAW_ONLY_BYTE_ORDER_UNCONFIRMED",bytes[0]*256+bytes[1],bytes[1]*256+bytes[0],

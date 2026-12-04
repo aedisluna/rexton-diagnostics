@@ -19,7 +19,7 @@ class KwpFieldInspectorTest {
         val d=MutableList(45){100};val fields=KwpFieldInspector.inspect(block(d))
         val p=fields.single{it.id=="pressure_b1_7"};assertEquals(1.0,p.value!!,0.0);assertEquals("бар",p.unit)
         val duty=fields.single{it.id=="boost_duty_b1_11"};assertEquals(39.176,duty.value!!,.00001);assertEquals("%",duty.unit)
-        assertTrue(fields.all{it.status!="CONFIRMED"});assertTrue(fields.none{it.id.startsWith("actual_")||it.id.startsWith("target_")})
+        assertTrue(fields.all{it.status!="CONFIRMED"});assertTrue(listOf(p, duty).all{it.confidence==MeasurementConfidence.HYPOTHESIS})
     }
     @Test fun noNumbersFromUnrecognizedOrInvalidFramesAndFfStaysUnverified() {
         assertTrue(KwpFieldInspector.inspect(block(List(44){100})).isEmpty())

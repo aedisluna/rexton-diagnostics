@@ -1,6 +1,7 @@
 package dev.rexton.app
 
 import java.io.File
+import dev.rexton.core.KwpResearchProfile
 import dev.rexton.core.VehicleProfile
 import java.io.OutputStream
 import java.io.InputStream
@@ -29,7 +30,7 @@ class SessionStore(private val directory: File,private val vehicleProfile:()->Ve
         writer = File(directory,"$id.jsonl").outputStream().bufferedWriter(Charsets.UTF_8)
         active = id
         owner = connectionOwner
-        append(JSONObject().put("type", "session_start").put("timestamp", Instant.now()).put("schema_version", 1).put("app_version", BuildConfig.VERSION_NAME).put("app_version_code", BuildConfig.VERSION_CODE).put("data_source", dataSource).put("connection_epoch",connectionOwner).put("transport", transport).put("vehicle", "Rexton 2008 diesel 2.7 D27DT AT").put("ecu_variant_confirmed", false).let{VehicleProfileJson.sessionEvent(it,vehicleProfile())})
+        append(JSONObject().put("type", "session_start").put("timestamp", Instant.now()).put("schema_version", 1).put("app_version", BuildConfig.VERSION_NAME).put("app_version_code", BuildConfig.VERSION_CODE).put("data_source", dataSource).put("connection_epoch",connectionOwner).put("transport", transport).put("vehicle", "Rexton 2008 diesel 2.7 D27DT AT").put("ecu_variant_confirmed", false).put("kwp_research_map_id", KwpResearchProfile.ID).let{VehicleProfileJson.sessionEvent(it,vehicleProfile())})
         id
     }
     fun append(event: JSONObject,connectionOwner: Long? = null,expectedSession:String?=null) = synchronized(lock) {
@@ -70,10 +71,11 @@ class SessionStore(private val directory: File,private val vehicleProfile:()->Ve
     fun export(id: String, json: Boolean, output: OutputStream) = withSnapshots(listOf(id)) { sources ->
         val source = sources.single()
         output.bufferedWriter(Charsets.UTF_8).use { writer ->
-            SessionExport.write(writer, json) { consume -> eachEvent(source, consume) }
+            SessionExport.write(writer, json) { consume -> eachEvent(source, consume = consume) }
         }
     }
-    private fun eachEvent(source:ExportSnapshot,consume:(JSONObject)->Unit) {
+    private fun eachEvent(source:ExportSnapshot,types:Set<String>?=null,check:()->Unit={},outline:Boolean=false,
+        consume:(JSONObject)->Unit) {
             val snapshot = object : java.io.FilterInputStream(source.file.inputStream()) {
                 private var remaining = source.bytes
                 override fun read(): Int { if(remaining<=0)return -1;val value=super.read();if(value>=0)remaining--;return value }
@@ -81,15 +83,39 @@ class SessionStore(private val directory: File,private val vehicleProfile:()->Ve
             }
             val input=if(source.compressed)try{GZIPInputStream(snapshot)}catch(e:Exception){snapshot.close();throw e}else snapshot
             input.bufferedReader(Charsets.UTF_8).useLines { lines -> lines.forEach { line ->
+                check()
+                val prefix = "{\"type\":\""
+                // App-generated JSONL puts the type first. Older layouts still use the JSON parser.
+                if (types != null && line.startsWith(prefix)) {
+                    val typeEnd = line.indexOf('"', prefix.length).takeIf { it >= 0 } ?: line.length
+                    val type = line.substring(prefix.length, typeEnd)
+                    if (type !in types) return@forEach
+                    val timestampPrefix = "\",\"timestamp\":\""
+                    if (outline && type != "session_start" && line.startsWith(timestampPrefix, typeEnd)) {
+                        val from = typeEnd + timestampPrefix.length
+                        val to = line.indexOf('"', from)
+                        if (to > from) {
+                            consume(JSONObject().put("type", type).put("timestamp", line.substring(from, to)))
+                            return@forEach
+                        }
+                    }
+                }
                 val event=try{JSONObject(line)}catch(_:Exception){JSONObject().put("type","incomplete_record").put("raw_text",line)}
-                consume(event)
+                if (types == null || event.optString("type") in types) consume(event)
             } }
     }
-    fun history(id:String,end:Long?,focus:Long?=null,check:()->Unit):SessionHistory = withSnapshots(listOf(id)) { sources ->
-        SessionHistory.read(end,focus){consume->eachEvent(sources.single()){event->check();consume(event)}}
+    fun history(id:String,end:Long?,focus:Long?=null,whole:Boolean=false,viewport:HistoryViewport?=null,
+        check:()->Unit):SessionHistory = withSnapshots(listOf(id)) { sources ->
+        val source = sources.single()
+        val outline: (((JSONObject) -> Unit) -> Unit)? = if (whole || focus != null || viewport != null) {
+            { consume -> eachEvent(source, SessionHistory.historyTypes, check, outline = true, consume = consume) }
+        } else null
+        SessionHistory.read(end,focus,whole,viewport,outline) { consume ->
+            eachEvent(source, SessionHistory.historyTypes, check, consume = consume)
+        }
     }
     internal fun startReport(id: String, check: () -> Unit): StartReport = withSnapshots(listOf(id)) { sources ->
-        StartReport.read(id) { consume -> eachEvent(sources.single()) { event -> check(); consume(event) } }
+        StartReport.read(id) { consume -> eachEvent(sources.single(), StartReport.eventTypes, check, consume = consume) }
     }
     fun exportZip(id: String,json: Boolean,output: OutputStream) = exportZip(listOf(id),json,output)
     fun exportZip(ids: List<String>, json: Boolean, output: OutputStream) {
@@ -101,7 +127,7 @@ class SessionStore(private val directory: File,private val vehicleProfile:()->Ve
                 val writer = zip.bufferedWriter(Charsets.UTF_8)
                 for (source in sources) {
                     zip.putNextEntry(ZipEntry("rexton-${source.id}.$extension"))
-                    SessionExport.write(writer, json) { consume -> eachEvent(source, consume) }
+                    SessionExport.write(writer, json) { consume -> eachEvent(source, consume = consume) }
                     writer.flush()
                     zip.closeEntry()
                 }

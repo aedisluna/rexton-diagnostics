@@ -8,6 +8,7 @@ local.properties
 __pycache__/
 dist/
 .codex-attachments/
+/rexton-*.zip
 .impeccable/
 .agents/
 .android-avd/

@@ -33,10 +33,17 @@ internal fun ColdStartControls(s: DiagnosticState,m: DiagnosticsActions) {
         }
     }
     fun rate(id: String) = s.coldRates[id]?.let{String.format(Locale.US," · %.2f Гц",it)}.orEmpty()
-    s.kwpReadings.filter{it.metric.id in listOf("rpm","voltage","rail_pressure","coolant","fuel","intake_air")}.forEach { reading ->
+    s.kwpReadings.filter{it.metric.id in listOf("rpm","voltage","coolant","fuel","intake_air")}.forEach { reading ->
         val value=reading.value?.let{"%s %s".format(formatValue(it),reading.metric.unit)} ?: "нет данных"
         val age=reading.timing?.receivedNanos?.let{ageText(now,it)}
         Text("${reading.metric.title} · $value${rate(reading.metric.id)}${age.orEmpty()}",style=MaterialTheme.typography.bodySmall)
+    }
+    val research = remember(s.kwpBlocks) {
+        s.kwpBlocks.flatMap(KwpFieldInspector::inspect).filter { it.id in KwpResearchProfile.chartFields }
+    }
+    research.forEach { field ->
+        val value = field.label ?: field.value?.let { "${formatValue(it)} ${field.unit.orEmpty()}" } ?: "нет данных"
+        Text("${field.title} · $value", style = MaterialTheme.typography.bodySmall)
     }
     s.coldMode01.forEach { (pid,result) ->
         val age=result.reply?.timing?.receivedNanos?.let{ageText(now,it)}.orEmpty()

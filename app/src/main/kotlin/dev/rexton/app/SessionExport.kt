@@ -18,6 +18,7 @@ internal object SessionExport {
         "marker_kind", "related_marker_id", "telemetry", "candidate_fields", "known_dtcs", "dtc_snapshot_status",
         "related_command_ids", "previous_valid_read_timestamp", "detected_at", "changed", "baseline", "engine_code",
         "engine_source", "ecu_identification_status", "ecu_variant_confirmed", "vehicle_profile", "measurement_source", "confidence",
+        "kwp_research_map_id",
         "pressure_role", "request_sent_at", "request_sent_monotonic_ns", "response_received_at", "response_received_monotonic_ns", "request_duration_ms",
         "sample_hz", "phase", "phase_confidence", "comparison_status", "oem_command_id", "oem_raw_hex",
         "oem_rpm", "observation_delta_ms", "rpm_min_step", "rpm_non_multiple_of_32", "bitmap_supported_pids", "mode01_comparison",

@@ -8,6 +8,8 @@ data class TimelineMarker(val id:String,val kind:String,val title:String,val tim
 object TimelineEvents {
     fun fieldJson(f:KwpFieldCandidate)=JSONObject().put("metric_id",f.id).put("title",f.title).put("command",f.request)
         .put("decoder_id",KwpFieldInspector.ID).put("role_candidate",f.roleCandidate).put("role_confirmed",false)
+        .put("confidence",f.confidence.name).put("candidate_label",f.label ?: JSONObject.NULL)
+        .put("definition_source",f.supportingSources.firstOrNull() ?: JSONObject.NULL)
         .put("interpretation_note",f.interpretationNote ?: JSONObject.NULL)
         .put("byte_offsets",JSONArray(f.byteOffsets)).put("byte_offset",f.byteOffset).put("byte_offset_origin","data_after_61xx_zero_based").put("raw_bytes",JSONArray(f.raw))
         .put("value",f.value ?: JSONObject.NULL).put("unit",f.unit ?: JSONObject.NULL).put("formula",f.formula ?: JSONObject.NULL)

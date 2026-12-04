@@ -10,7 +10,7 @@ from build_vehicle_replays import convert, events_from, documents
 class ConverterTest(unittest.TestCase):
     def capture(self):
         return [
-            {"type": "session_start", "transport": "BLE AA:BB:CC:DD:EE:FF", "session_id": "PRIVATE"},
+            {"type": "session_start", "transport": "BLE AA:BB:CC:DD:EE:FF", "session_id": "PRIVATE", "data_source": "vehicle"},
             {"type": "wire", "direction": "TX", "command_id": 5, "monotonic_nanos": 1000000, "raw_hex": "41545A0D"},
             {"type": "wire", "direction": "RX", "command_id": 5, "monotonic_nanos": 2500000, "raw_hex": "454C4D0D3E"},
             {"type": "reply", "command": "ATZ", "command_id": 5, "attempt": 1, "status": "OK", "raw_text": "ELM"},
@@ -32,6 +32,9 @@ class ConverterTest(unittest.TestCase):
             self.assertIsNone(convert(self.data(events)))
         events = self.capture()
         events[0]["transport"] = "Симулятор LEGACY_KWP"
+        self.assertIsNone(convert(self.data(events)))
+        events = self.capture()
+        del events[0]["data_source"]
         self.assertIsNone(convert(self.data(events)))
 
     def test_rejects_partial_unmatched_unsafe_and_retry_captures(self):

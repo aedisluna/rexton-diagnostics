@@ -1,6 +1,8 @@
 """Offline byte statistics for full KWP B0/B1 replies; never sends vehicle commands."""
 import argparse
 from collections import Counter, defaultdict
+from itertools import groupby
+from operator import itemgetter
 import csv
 from dataclasses import dataclass
 import hashlib
@@ -11,7 +13,7 @@ import re
 import statistics
 
 from rexton_data.kwp import frame
-from rexton_data.sessions import documents, events_from
+from rexton_data.sessions import events
 
 
 @dataclass(frozen=True)
@@ -52,14 +54,15 @@ def car_scanner(data):
 
 def rexton(path):
     samples, rejected, excluded = [], Counter(), 0
-    for segment, document in enumerate(documents(path)):
-        events = events_from(document)
-        start = next((e for e in events if e.get("type") == "session_start"), {})
-        if start.get("data_source", "vehicle") != "vehicle" or not start.get("transport", "").startswith(("BLE ", "Classic SPP ")):
+    for segment, (_, group) in enumerate(groupby(events(path), key=itemgetter(0))):
+        rows = (row for _, row in group)
+        start = next(rows, {})
+        if (start.get("type") != "session_start" or start.get("data_source") != "vehicle" or
+                not start.get("transport", "").startswith(("BLE ", "Classic SPP "))):
             excluded += 1
             continue
         # Use only kwp_block, not wire/reply/kwp_reading, to avoid counting the same reply several times.
-        for event in events:
+        for event in rows:
             if event.get("type") != "kwp_block" or event.get("command") not in ("21B0", "21B1", "21B01", "21B11"):
                 continue
             raw_frames = event.get("raw_hex", "").splitlines()

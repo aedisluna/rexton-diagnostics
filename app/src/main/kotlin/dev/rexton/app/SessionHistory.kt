@@ -4,7 +4,7 @@ import dev.rexton.core.*
 import java.time.Instant
 import org.json.JSONObject
 
-data class HistoryPoint(val time:Long,val value:Double?,val epoch:Long,val commandId:Long?=null)
+data class HistoryPoint(val time:Long,val value:Double?,val epoch:Long,val commandId:Long?=null,val segment:Int?=null)
 data class HistorySeries(val id:String,val title:String,val unit:String,val points:List<HistoryPoint>)
 internal fun historyTime(value:String?):Long?=runCatching{Instant.parse(value).toEpochMilli()}.getOrNull()
 data class HistoryEvent(val time:Long,val title:String,val epoch:Long=0,val kind:String="",val markerId:String?=null,
@@ -29,6 +29,7 @@ data class HistoryEvent(val time:Long,val title:String,val epoch:Long=0,val kind
                 "dtc_clear_start" -> "Отправка CLEAR"
                 "cold_start_begin" -> "Начало записи запуска"
                 "cold_start_end" -> "Конец записи запуска"
+                "kwp_engine_state_transition" -> "Состояние ECU · " + e.optString("phase")
                 "cold_start_phase" -> ColdStartPhase.entries.firstOrNull{it.name==e.optString("phase")}?.let{it.title()+" · оценка"} ?: return null
                 else -> "CLEAR: "+e.optString("status")
             }
@@ -39,41 +40,76 @@ data class HistoryEvent(val time:Long,val title:String,val epoch:Long=0,val kind
 data class HistoryTailPoint(val time:Long,val epoch:Long,val be:List<Int>?,val le:List<Int>?,val commandId:Long?)
 data class SessionHistory(val dataSource:String,val first:Long,val last:Long,val start:Long,val end:Long,
     val series:List<HistorySeries>,val events:List<HistoryEvent>,val limited:Boolean,val tail:List<HistoryTailPoint> = emptyList(),
-    val timeOrderUncertain:Boolean=false,val defaultEnd:Long=last) {
+    val timeOrderUncertain:Boolean=false,val defaultEnd:Long=last,val aggregated:Boolean=false) {
+    internal fun cropOverview(view: HistoryViewport): SessionHistory {
+        val span = view.start..view.end
+        return copy(start = view.start, end = view.end,
+            series = series.map { it.copy(points = it.points.filter { point -> point.time in span }) },
+            events = events.filter { it.time in span })
+    }
+
     companion object {
         const val WINDOW_MS=300_000L
         const val POINT_LIMIT=5000
         const val EVENT_LIMIT=300
-        fun read(requestedEnd:Long?,focus:Long?=null,source:((JSONObject)->Unit)->Unit):SessionHistory {
-            fun time(e:JSONObject)=runCatching{Instant.parse(e.optString("timestamp")).toEpochMilli()}.getOrNull()
+        private val eventTypes = setOf("timeline_marker","dtc_clear_start","dtc_clear_result","cold_start_begin",
+            "cold_start_phase","cold_start_end","kwp_engine_state_transition")
+        internal val historyTypes = eventTypes + setOf("session_start","session_end","kwp_reading","kwp_block",
+            "cold_start_pid","start_pid_discovery","dtc_watch_result")
+
+        fun read(requestedEnd:Long?,focus:Long?=null,whole:Boolean=false,viewport:HistoryViewport?=null,
+            outline:(((JSONObject)->Unit)->Unit)?=null,source:((JSONObject)->Unit)->Unit):SessionHistory {
+            fun time(e: JSONObject): Long? = if (e.optString("type") == "kwp_block") {
+                historyTime(e.optString("response_received_at")) ?: historyTime(e.optString("timestamp"))
+            } else historyTime(e.optString("timestamp"))
             var first = Long.MAX_VALUE
             var last = Long.MIN_VALUE
             var lastPlotTime: Long? = null
             var dataSource = "unknown"
-            source { event ->
+            val boundsSource = outline ?: source
+            boundsSource { event ->
                 val type = event.optString("type")
                 if (type == "session_start") dataSource = event.optString("data_source", "unknown")
-                val timestamp = time(event) ?: return@source
+                val timestamp = time(event) ?: return@boundsSource
                 first = minOf(first, timestamp)
                 last = maxOf(last, timestamp)
-                if (timestamp > (lastPlotTime ?: Long.MIN_VALUE) && hasPlotData(event, type)) {
+                if (outline == null && timestamp > (lastPlotTime ?: Long.MIN_VALUE) && hasPlotData(event, type)) {
                     lastPlotTime = timestamp
                 }
             }
             require(first!=Long.MAX_VALUE){"В сессии нет записей с временем"}
             val defaultEnd = lastPlotTime?.takeIf { it <= last - WINDOW_MS } ?: last
             val center=focus?.coerceIn(first,last)
-            val end=if(center==null)(requestedEnd ?: defaultEnd).coerceIn(first,last)else minOf(last,center+15_000)
-            val start=if(center==null)maxOf(first,end-WINDOW_MS)else maxOf(first,center-15_000)
+            val end = when {
+                center != null -> minOf(last, center + 15_000)
+                viewport != null -> viewport.end.coerceIn(first, last)
+                whole -> last
+                else -> (requestedEnd ?: defaultEnd).coerceIn(first, last)
+            }
+            val start = when {
+                center != null -> maxOf(first, center - 15_000)
+                viewport != null -> viewport.start.coerceIn(first, end)
+                whole -> first
+                else -> maxOf(first, end - WINDOW_MS)
+            }
+            val aggregate = end - start > WINDOW_MS
+            val bucketWidth = (end - start) / 1_000 + 1
+            val overview = mutableMapOf<String, HistoryBuckets>()
             val values=linkedMapOf<String,MutableList<HistoryPoint>>()
             val labels=mutableMapOf<String,Pair<String,String>>()
             val candidateCommands=mutableMapOf<String,LegacyKwpCommand>()
             val events=mutableListOf<HistoryEvent>();val tail=mutableListOf<HistoryTailPoint>();var observation:JSONObject?=null;var limited=false;var timeOrderUncertain=false
             fun add(id:String,title:String,unit:String,t:Long,value:Double?,epoch:Long,commandId:Long?=null) {
-                val points=values.getOrPut(id){mutableListOf()};labels[id]=title to unit
-                if(points.size>=POINT_LIMIT){limited=true;return}
-                if(points.lastOrNull()?.time?.let{it>t}==true)timeOrderUncertain=true
-                points+=HistoryPoint(t,value?.takeIf{it.isFinite()},epoch,commandId)
+                labels[id] = title to unit
+                val point = HistoryPoint(t,value?.takeIf{it.isFinite()},epoch,commandId)
+                if (aggregate) {
+                    overview.getOrPut(id) { HistoryBuckets(start, bucketWidth) }.add(point)
+                } else {
+                    val points=values.getOrPut(id){mutableListOf()}
+                    if(points.size>=POINT_LIMIT){limited=true;return}
+                    if(points.lastOrNull()?.time?.let{it>t}==true)timeOrderUncertain=true
+                    points += point
+                }
             }
             source { e ->
                 val t=time(e)
@@ -95,11 +131,15 @@ data class SessionHistory(val dataSource:String,val first:Long,val last:Long,val
                         "kwp_block" -> {
                             val command=when(e.optString("command")){"21B0","21B01"->LegacyKwpCommand.BLOCK_B0;"21B1","21B11"->LegacyKwpCommand.BLOCK_B1;else->null}
                             if(command!=null) {
-                                val reply=ElmReply(command,e.optString("raw_text",e.optString("raw_hex")),if(e.optString("status")=="RAW_RECEIVED")ReplyStatus.OK else ReplyStatus.NO_DATA,1,commandId ?: 0)
-                                val block=KwpResponses.parse(reply)
-                                val inspected=KwpFieldInspector.inspect(block)
+                                val raw = e.optString("raw_hex")
+                                val inspected = when {
+                                    e.optString("status") != "RAW_RECEIVED" -> emptyList()
+                                    raw.isNotBlank() -> KwpFieldInspector.inspectRecorded(command, raw)
+                                    else -> KwpFieldInspector.inspectResponse(
+                                        ElmReply(command,e.optString("raw_text"),ReplyStatus.OK,1,commandId ?: 0))
+                                }
                                 val fields=inspected.filter{it.formula!=null}
-                                if(command==LegacyKwpCommand.BLOCK_B1) {
+                                if(!aggregate && command==LegacyKwpCommand.BLOCK_B1) {
                                     val words=inspected.filter{it.bigEndian!=null}
                                     if(tail.lastOrNull()?.time?.let{it>t}==true)timeOrderUncertain=true
                                     if(tail.size<POINT_LIMIT)tail+=HistoryTailPoint(t,epoch,words.takeIf{it.size==5}?.map{it.bigEndian!!},words.takeIf{it.size==5}?.map{it.littleEndian!!},commandId)else limited=true
@@ -109,14 +149,23 @@ data class SessionHistory(val dataSource:String,val first:Long,val last:Long,val
                             }
                         }
                         "dtc_watch_result" -> {if(e.optBoolean("changed"))observation=e}
-                        "timeline_marker","dtc_clear_start","dtc_clear_result","cold_start_begin","cold_start_phase","cold_start_end" -> {
-                            if(events.size<EVENT_LIMIT)HistoryEvent.from(e,observation)?.let{events+=it}else limited=true
+                        in eventTypes -> {
+                            val limit = if (aggregate) 5_000 else EVENT_LIMIT
+                            if(events.size<limit)HistoryEvent.from(e,observation)?.let{events+=it}else limited=true
                         }
                     }
                 }
             }
-            val order=listOf("rpm","standard_rpm","voltage","rail_pressure","fuelRailPressureActual","fuelRailPressureActualAbsolute","speed","injection_b1_2","injection_b1_20","pilot_b1_19","fuel_sum_residual_b1","pedal_b0_4","pressure_b0_3","pressure_b1_7")
-            return SessionHistory(dataSource,first,last,start,end,values.map{(id,points)->HistorySeries(id,labels.getValue(id).first,labels.getValue(id).second,points.sortedBy{it.time})}.sortedBy{order.indexOf(it.id).takeIf{n->n>=0} ?: order.size},events.sortedBy{it.time},limited,tail.sortedBy{it.time},timeOrderUncertain,defaultEnd)
+            val order=listOf("rpm","standard_rpm","voltage",KwpResearchProfile.ACTUAL_RAIL,KwpResearchProfile.TARGET_RAIL,
+                KwpResearchProfile.TARGET_IDLE,KwpResearchProfile.ENGINE_STATE,"rail_pressure","fuelRailPressureActual",
+                "fuelRailPressureActualAbsolute","speed","injection_b1_2","injection_b1_20","pilot_b1_19",
+                "fuel_sum_residual_b1","pedal_b0_4","pressure_b0_3","pressure_b1_7")
+            val series = labels.map { (id, label) ->
+                val points = overview[id]?.points() ?: values[id].orEmpty().sortedBy { it.time }
+                HistorySeries(id, label.first, label.second, points)
+            }.sortedBy { order.indexOf(it.id).takeIf { n -> n >= 0 } ?: order.size }
+            return SessionHistory(dataSource,first,last,start,end,series,events.sortedBy{it.time},limited,
+                tail.sortedBy{it.time},timeOrderUncertain,defaultEnd,aggregate)
         }
 
         private fun hasPlotData(event: JSONObject, type: String): Boolean {
@@ -134,6 +183,9 @@ data class SessionHistory(val dataSource:String,val first:Long,val last:Long,val
         }
 
         /** No interpolation across missing data, reconnections, or more than a second without a sample. */
-        fun connected(a:HistoryPoint,b:HistoryPoint)=a.value!=null && b.value!=null && a.epoch==b.epoch && b.time-a.time in 0..1000
+        fun connected(a: HistoryPoint, b: HistoryPoint): Boolean = a.value != null && b.value != null &&
+            a.epoch == b.epoch && b.time >= a.time &&
+            if (a.segment != null || b.segment != null) a.segment != null && a.segment == b.segment
+            else b.time - a.time <= 1_000
     }
 }

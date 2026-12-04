@@ -17,7 +17,19 @@ internal val experimentMarkerGroups = listOf(
         "seat_heating_on" to "Подогрев сидений включён",
         "seat_heating_off" to "Подогрев сидений выключен",
         "rear_window_heating_on" to "Обогрев заднего стекла включён",
-        "rear_window_heating_off" to "Обогрев заднего стекла выключен"
+        "rear_window_heating_off" to "Обогрев заднего стекла выключен",
+        "blower_off" to "Вентилятор OFF",
+        "blower_max" to "Вентилятор MAX",
+        "hvac_lo" to "Климат LO",
+        "hvac_hi" to "Климат HI",
+        "ac_off" to "Кондиционер выключен",
+        "ac_on" to "Кондиционер включён"
+    ),
+    "Педали и зажигание" to linkedMapOf(
+        "ignition_on" to "Зажигание включено",
+        "accelerator_sweep" to "Плавный ход педали газа",
+        "brake_pressed" to "Тормоз нажат",
+        "brake_released" to "Тормоз отпущен"
     ),
     "Раздатка" to linkedMapOf(
         "transfer_4h_requested" to "Запрошен 4H",

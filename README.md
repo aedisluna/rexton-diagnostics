@@ -1,6 +1,6 @@
 # Rexton Diagnostics
 
-[Скачать debug APK 0.9.0-rc.2](https://github.com/aedisluna/rexton-diagnostics/releases/download/v0.9.0-rc.2/RextonDiagnostics-0.9.0-rc.2-debug.apk) · [Интерфейс и проверка](docs/UI_SIMPLIFICATION_0_8_2.md) · [Проверки DTC](verification/dtc-0.6.0.json) · [Порядок загрузки](docs/APK_PUBLISHING.md)
+[Скачать debug APK 0.9.0-rc.3](https://github.com/aedisluna/rexton-diagnostics/releases/download/v0.9.0-rc.3/RextonDiagnostics-0.9.0-rc.3-debug.apk) · [Интерфейс и проверка](docs/UI_SIMPLIFICATION_0_8_2.md) · [Проверки DTC](verification/dtc-0.6.0.json) · [Порядок загрузки](docs/APK_PUBLISHING.md)
 
 Приложение для диагностики SsangYong Rexton 2008, дизель 2.7 D27DT, АКПП и ELM-совместимого Vgate iCar Pro 2S. По пользовательским логам подтверждены четыре успешных K-line-прохода B0/B1 через два BLE-канала; [полевая проверка](docs/FIELD_TEST_0_3_0.md). В 0.5.0 доступны восемь предварительных показаний B0/B1, быстрый опрос и фактическая частота на панели.
 
@@ -21,7 +21,7 @@ Kotlin · Compose · Material 3 · MVVM · Coroutines/Flow. Модули: `core`
 
 Кандидат 0.9.0-rc.1 добавляет **Сессии → Запуски** с оценкой исхода, наблюдаемыми оборотами и напряжением, качеством отсчётов и снимками DTC. Отчёт открывает нужное окно графика и сохраняется отдельно в JSON. [Порядок полевой проверки](docs/COLD_START_DIAGNOSTICS.md#отчёт-о-запуске-на-android)
 
-В 0.9.0-rc.2, если между последним замером и закрытием сессии прошло пять минут или больше, графики сразу открывают последнее окно с замерами.
+В 0.9.0-rc.3 **Сессии → Графики** открывают всю запись. Можно приблизить участок, перемещаться по времени, оставить отдельные параметры и перейти к событию. Кандидаты фактического и заданного давления топлива показываются раздельно. [Историческая сверка и проверка на машине](docs/research/KWP_HISTORICAL_REPLAY_2026_12_04.md)
 
 ## Автопауза и офлайн-анализ
 

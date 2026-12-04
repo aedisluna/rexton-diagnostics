@@ -35,6 +35,46 @@ class SessionHistoryTest {
         assertEquals(closedAt - 15_000, load(focus = closedAt).start)
     }
 
+    @Test fun overviewKeepsTheWholeRideExtremaAndEventsWithinABoundedSeries() {
+        val history = SessionHistory.read(null, whole = true) { consume ->
+            repeat(10_000) { i -> consume(reading(i * 500L, if (i == 9_750) 3200.0 else 768.0)) }
+            consume(JSONObject().put("type", "timeline_marker").put("marker_kind", "user")
+                .put("timestamp", Instant.ofEpochMilli(4_875_000L).toString()))
+        }
+        assertEquals(0L, history.start)
+        assertEquals(4_999_500L, history.end)
+        assertTrue(history.aggregated)
+        assertFalse(history.limited)
+        val points = history.series.single().points
+        assertTrue(points.size < SessionHistory.POINT_LIMIT)
+        assertEquals(3200.0, points.maxOf { it.value!! }, 0.0)
+        assertEquals(4_875_000L, history.events.single().time)
+        val crop = history.cropOverview(HistoryViewport(4_800_000L, 4_900_000L))
+        assertEquals(3_200.0, crop.series.single().points.maxOf { it.value!! }, 0.0)
+        assertEquals(history.events, crop.events)
+        assertEquals(history.first, crop.first)
+        assertEquals(history.last, crop.last)
+        val wideStep = points.zipWithNext().first { (a,b) -> b.time - a.time > 1000 }
+        assertTrue(SessionHistory.connected(wideStep.first, wideStep.second))
+    }
+
+    @Test fun zoomDoesNotConnectAcrossAnMissingResponse() {
+        val series = HistoryBuckets(0, 1000)
+        series.add(HistoryPoint(0, 100.0, 1))
+        series.add(HistoryPoint(400, null, 1))
+        series.add(HistoryPoint(800, 200.0, 1))
+        val points = series.points()
+        assertFalse(SessionHistory.connected(points.first(), points.last()))
+        val all = HistoryViewport(0, 600_000)
+        val view = all.zoom(0.5, all)
+        assertEquals(HistoryViewport(150_000, 450_000), view)
+        assertEquals(HistoryViewport(300_000, 600_000), view.move(400_000, all))
+        val selected = SessionHistory.read(null, viewport = view) { consume ->
+            listOf(reading(0, 0.0), reading(200_000, 800.0), reading(600_000, 0.0)).forEach(consume)
+        }
+        assertEquals(800.0, selected.series.single().points.single().value!!, 0.0)
+    }
+
     @Test fun gapsMissingPointsAndConnectionEpochsBreakLines() {
         val a=HistoryPoint(0,1.0,1)
         assertTrue(SessionHistory.connected(a,HistoryPoint(1000,2.0,1)))

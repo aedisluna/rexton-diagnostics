@@ -87,7 +87,24 @@ import org.json.JSONObject
 }
 
 @Composable internal fun KwpFieldsPanel(s:DiagnosticState) {
-    TechnicalDetails("kwp-field-inspector","Наддув и впрыск · разбор полей") {
+    TechnicalDetails("kwp-raw-bytes", "Сырые байты B0/B1") {
+        val blocks = remember(s.kwpBlocks) {
+            s.kwpBlocks.filter { it.status == "RAW_RECEIVED" }.mapNotNull { block ->
+                KwpResponses.baseCommand(block.reply.command)?.wire?.let { wire ->
+                    block.messages.firstOrNull()?.payload?.drop(2)?.let { wire to it }
+                }
+            }
+        }
+        if (blocks.isEmpty()) Text("Нет проверенных ответов B0/B1.")
+        blocks.forEach { (wire, bytes) ->
+            Text("$wire · ${bytes.size} байт после SID/ID")
+            bytes.chunked(8).forEachIndexed { index, row ->
+                val hex = row.joinToString(" ") { "%02X".format(it) }
+                Text("%02d  %s".format(index * 8, hex), fontFamily = FontFamily.Monospace)
+            }
+        }
+    }
+    TechnicalDetails("kwp-field-inspector","Рампа, наддув и впрыск · разбор полей") {
         Text("Предварительная расшифровка по источникам; привязка и физическая точность на машине ещё не подтверждены. Расчётные порции не являются независимым замером впрыска. Номера слов MDP не означают номера цилиндров.",style=MaterialTheme.typography.bodySmall)
         val fields=remember(s.kwpBlocks,s.connected,s.dataSource){if(s.connected || s.dataSource=="recording")s.kwpBlocks.flatMap{KwpFieldInspector.inspect(it)}.sortedWith(compareBy({it.request},{it.byteOffset}))else emptyList()}
         if(fields.isEmpty())Text("Нет текущих проверенных блоков B0/B1. Прежние raw остаются в журнале.")
@@ -96,9 +113,11 @@ import org.json.JSONObject
             Text(field.title,style=MaterialTheme.typography.labelLarge)
             Text("${field.request} · data[${field.byteOffsets.joinToString(",")}] · raw ${field.raw.joinToString(" "){"%02X".format(it)}}",fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.bodySmall)
             if(field.bigEndian!=null)Text("BE ${field.bigEndian} / LE ${field.littleEndian}; порядок не установлен",style=MaterialTheme.typography.bodySmall)
-            else Text(field.value?.let{String.format(Locale.ROOT,if(field.status=="RELATIONSHIP_ONLY")"Разность кандидатов: %.3f %s"else"По таблице: %.3f %s",it,field.unit.orEmpty())} ?: "Raw FF: значение не подтверждено",style=MaterialTheme.typography.bodyMedium)
+            else Text(field.label ?: field.value?.let { "${displayValue(it)} ${field.unit.orEmpty()}" }
+                ?: "Значение не определено", style=MaterialTheme.typography.bodyMedium)
             field.formula?.let{Text(it,fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.bodySmall)}
             TechnicalDetails("kwp-definition-${field.id}","Назначение и источники") {
+                Text(field.confidence.name, style = MaterialTheme.typography.bodySmall)
                 field.interpretationNote?.let{Text(it,style=MaterialTheme.typography.bodySmall)}
                 field.sourceLine?.let{Text("SsangYongTool · DS_Info, строка $it",style=MaterialTheme.typography.bodySmall)}
                 field.sources.forEach{Text(it,style=MaterialTheme.typography.bodySmall)}
@@ -110,7 +129,7 @@ import org.json.JSONObject
 @Composable internal fun EcuComparisonPanel(s:DiagnosticState) {
     TechnicalDetails("ecu-profile-comparison","Сравнение разметок ECU") {
         val evidence=remember(s.kwpBlocks){EcuProfileComparison.inspect(s.kwpBlocks)}
-        Text("DCM3.1 и DCM3.2/3.2AP пока остаются кандидатами. Подтверждённых отдельных наборов команд для них нет; чтение B0/B1 общее. Автовыбор модели не выполняется.")
+        Text("Приоритетная гипотеза для этого автомобиля — D27DT C2I Euro III. Семейство и версия ЭБУ не определены. Адрес 10 и размеры 28/45 подтверждают разметку ответов, а выбор конкретного блока требует HW/SW или маркировки.")
         Text("Последние проверенные ответы: B0 ${evidence.b0Bytes ?: "—"} байт, B1 ${evidence.b1Bytes ?: "—"} байт")
         evidence.layouts.forEach { fit ->
             Text("Таблица ${fit.sourceId}: минимум ${fit.minimumB0}/${fit.minimumB1} байт · "+when(fit.fits){true->"поля помещаются";false->"не все поля помещаются";null->"не хватает ответов"})

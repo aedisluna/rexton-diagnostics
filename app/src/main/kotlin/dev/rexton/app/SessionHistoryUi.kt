@@ -4,104 +4,190 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import dev.rexton.core.KwpResearchProfile
 import java.time.Instant
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 
-@Composable internal fun SessionHistoryDialog(id:String,m:DiagnosticsViewModel,initialFocus:Long?=null,initialEventKey:String?=null,focusLabel:String?=null,onDismiss:()->Unit) {
-    var end by rememberSaveable(id){mutableStateOf<Long?>(null)}
-    var focus by rememberSaveable(id){mutableStateOf(initialFocus)}
-    var selectedKey by rememberSaveable(id){mutableStateOf(initialEventKey)}
-    var requestNumber by remember(id){mutableIntStateOf(0)}
-    val listState=rememberLazyListState()
-    val scope=rememberCoroutineScope()
-    var reload by remember(id){mutableIntStateOf(0)}
-    var history by remember(id){mutableStateOf<SessionHistory?>(null)}
-    var error by remember(id){mutableStateOf<String?>(null)}
-    var loading by remember(id){mutableStateOf(true)}
-    LaunchedEffect(id,end,focus,reload) {
-        val request=++requestNumber
-        loading=true;error=null
-        try { val result=m.loadHistory(id,end,focus);if(request==requestNumber)history=result }
-        catch(e:CancellationException){throw e}
-        catch(e:Exception){if(request==requestNumber){history=null;error=e.message ?: "Не удалось прочитать запись"}}
-        finally{if(request==requestNumber)loading=false}
+private val primaryGraphs = setOf("rpm", "voltage", KwpResearchProfile.ACTUAL_RAIL, KwpResearchProfile.TARGET_RAIL)
+
+@Composable
+internal fun SessionHistoryDialog(id: String, m: DiagnosticsViewModel, initialFocus: Long? = null,
+    initialEventKey: String? = null, focusLabel: String? = null, onDismiss: () -> Unit) {
+    var rangeStart by rememberSaveable(id) { mutableStateOf<Long?>(null) }
+    var rangeEnd by rememberSaveable(id) { mutableStateOf<Long?>(null) }
+    var focus by rememberSaveable(id) { mutableStateOf(initialFocus) }
+    var selectedKey by rememberSaveable(id) { mutableStateOf(initialEventKey) }
+    var selectedSeries by rememberSaveable(id) { mutableStateOf<List<String>?>(null) }
+    var reload by remember(id) { mutableIntStateOf(0) }
+    var history by remember(id) { mutableStateOf<SessionHistory?>(null) }
+    var overview by remember(id) { mutableStateOf<SessionHistory?>(null) }
+    var error by remember(id) { mutableStateOf<String?>(null) }
+    var loading by remember(id) { mutableStateOf(true) }
+    val requested = rangeStart?.let { start -> rangeEnd?.let { HistoryViewport(start, it) } }
+
+    fun moveTo(view: HistoryViewport?) {
+        rangeStart = view?.start
+        rangeEnd = view?.end
+        focus = null
     }
-    Dialog(onDismissRequest=onDismiss,properties=DialogProperties(usePlatformDefaultWidth=false)) {
-        Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
+
+    LaunchedEffect(id, requested, focus, reload) {
+        loading = true
+        error = null
+        try {
+            val whole = requested == null && focus == null
+            val cached = overview
+            history = when {
+                whole && cached != null -> cached
+                focus == null && requested != null && requested.span > SessionHistory.WINDOW_MS && cached?.aggregated == true ->
+                    cached.cropOverview(requested)
+                else -> m.loadHistory(id, null, focus, whole = whole, viewport = requested).also {
+                    if (whole) overview = it
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            history = null
+            error = e.message ?: "Не удалось прочитать запись"
+        } finally {
+            loading = false
+        }
+    }
+
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize().padding(16.dp)) {
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                    IconButton(onClick=onDismiss){Icon(painterResource(R.drawable.ic_back),"Закрыть графики")}
-                    Text("Графики",Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
-                    TextButton(onClick={reload++},enabled=!loading){Text("Обновить")}
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onDismiss) { Icon(painterResource(R.drawable.ic_back), "Закрыть графики") }
+                    Text("Графики", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                    TextButton(onClick = { overview = null; reload++ }, enabled = !loading) { Text("Обновить") }
                 }
                 if (loading) {
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                     Text("Читаем журнал…", style = MaterialTheme.typography.bodySmall)
                 }
-                error?.let{Text(it,color=MaterialTheme.colorScheme.error)}
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 history?.let { h ->
-                    Text(when(h.dataSource){"synthetic"->"Симулятор · не автомобиль";"recording"->"Воспроизведение · прошлые данные";"vehicle"->"Запись автомобиля · предварительно";else->"Источник данных не установлен"},style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.tertiary)
-                    Text("${displayTime(Instant.ofEpochMilli(h.start).toString())} — ${displayTime(Instant.ofEpochMilli(h.end).toString())}")
-                    if(focus!=null || h.start>h.first || h.end<h.last)ActionGroup {
-                        if(focus!=null) {
-                            TextButton(onClick={end=h.end;focus=null;selectedKey=null},enabled=!loading){Text("Окно 5 минут")}
-                        } else {
-                            if(h.start>h.first)TextButton(onClick={end=h.start},enabled=!loading){Text("Раньше")}
-                            if (h.end < h.last) {
-                                TextButton(onClick={end=minOf(h.last,h.end+SessionHistory.WINDOW_MS)},enabled=!loading){Text("Позже")}
-                            }
-                            if (h.end != h.defaultEnd) {
-                                TextButton(onClick={end=null;reload++},enabled=!loading){Text("К последним данным")}
-                            }
-                        }
+                    val all = HistoryViewport(h.first, h.last)
+                    val view = HistoryViewport(h.start, h.end)
+                    val seriesOptions = if (h.series.any { it.id == KwpResearchProfile.TARGET_RAIL })
+                        h.series.filter { it.id != "rail_pressure" } else h.series
+                    val available = seriesOptions.map { it.id }
+                    val defaults = available.filter { it in primaryGraphs }.ifEmpty { available.take(3) }
+                    val active = selectedSeries ?: defaults
+                    val visibleEvents = remember(h.events) { h.events.filter { it.kind != "dtc_watch_start" } }
+                    val isOverview = view == all
+                    val source = when (h.dataSource) {
+                        "vehicle" -> "Автомобиль"
+                        "synthetic" -> "Симулятор"
+                        "recording" -> "Воспроизведение"
+                        else -> "Источник неизвестен"
                     }
-                    if(h.limited)Text("Окно превышает лимит точек или событий; показана часть данных. Полный raw сохранён.",color=MaterialTheme.colorScheme.tertiary)
-                    LazyColumn(Modifier.weight(1f),state=listState,verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                        item { TechnicalDetails("history-events-$id","События окна (${h.events.count{it.kind!="dtc_watch_start"}})") {
-                            val events=h.events.filter{it.kind!="dtc_watch_start"}
-                            if(events.isEmpty())Text("В этом окне нет меток",style=MaterialTheme.typography.bodySmall)
-                            events.forEach { e -> TextButton(onClick={focus=e.time;selectedKey=e.key;scope.launch{listState.scrollToItem(0)}},enabled=!loading){Text("${displayTime(Instant.ofEpochMilli(e.time).toString())} · ${e.title}",style=MaterialTheme.typography.bodySmall)} }
-                        }}
-                        val selected=h.events.firstOrNull{it.key==selectedKey}
-                        if(focus!=null && selected!=null)item{EventComparisonPanel(h,selected)}
+                    Text("$source · ${if (isOverview) "Вся запись" else "Участок записи"}",
+                        style = MaterialTheme.typography.labelMedium)
+                    Text("${chartTime(h.start)} — ${chartTime(h.end)}")
+                    if (h.aggregated) Text("Обзор сохраняет минимумы и максимумы каждого интервала.",
+                        style = MaterialTheme.typography.bodySmall)
+                    if (h.limited) Text("В окне достигнут лимит точек или событий.", color = MaterialTheme.colorScheme.tertiary)
+                    LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        item {
+                            HistoryNavigation(all, view, loading, onChange = ::moveTo)
+                        }
+                        if (available.isNotEmpty()) item {
+                            TechnicalDetails("history-series-$id", "Выбрать графики (${active.count { it in available }})") {
+                                ActionGroup {
+                                    TextButton(onClick = { selectedSeries = null }) { Text("Основные") }
+                                    TextButton(onClick = { selectedSeries = ArrayList(available) }) { Text("Все") }
+                                }
+                                ActionGroup {
+                                    seriesOptions.forEach { series ->
+                                        FilterChip(selected = series.id in active, onClick = {
+                                            selectedSeries = ArrayList(if (series.id in active) active - series.id else active + series.id)
+                                        }, label = { Text(series.title) })
+                                    }
+                                }
+                            }
+                        }
+                        item {
+                            TechnicalDetails("history-events-$id", "События (${visibleEvents.size})") {
+                                var shown by remember(h.start, h.end) { mutableIntStateOf(32) }
+                                if (visibleEvents.isEmpty()) Text("В этом окне нет событий", style = MaterialTheme.typography.bodySmall)
+                                visibleEvents.take(shown).forEach { event ->
+                                    TextButton(onClick = {
+                                        focus = event.time
+                                        selectedKey = event.key
+                                    }, enabled = !loading) {
+                                        Text("${chartTime(event.time)} · ${event.title}", style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                                if (shown < visibleEvents.size) TextButton(onClick = { shown += 32 }) { Text("Ещё события") }
+                            }
+                        }
+                        val selected = visibleEvents.firstOrNull { it.key == selectedKey }
+                        if (!loading && focus != null && !h.aggregated && selected != null) item { EventComparisonPanel(h, selected) }
                         val attemptFocus = focus?.takeIf { selectedKey == null && focusLabel != null }
-                        if (attemptFocus != null) item {
-                            Text("${displayTime(Instant.ofEpochMilli(attemptFocus).toString())} · $focusLabel")
-                        } else if (focus != null && selected == null) item {
-                            Text("Метка в снимке окна не найдена; обновите запись")
+                        if (attemptFocus != null) item { Text("${chartTime(attemptFocus)} · $focusLabel") }
+                        val displayed = seriesOptions.filter { it.id in active }
+                        if (displayed.isEmpty()) item {
+                            Text(if (h.series.isEmpty()) "В этом окне нет показателей K-line" else "Выбери параметры для графика.")
                         }
-                        if(h.series.isEmpty())item{Text("В этом окне нет показателей K-line")}
-                        if(h.series.isNotEmpty())item {
-                            Text("Показания предварительные. У графиков разные шкалы. Вертикальные линии отмечают события, разрывы показывают пропуски.",
-                                style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        items(displayed, key = { it.id }) { series ->
+                            HistoryPlot(series, h, selectedKey, attemptFocus,
+                                isolate = if (displayed.size > 1) { { selectedSeries = arrayListOf(series.id) } } else null)
                         }
-                        items(h.series,key={it.id}) { series -> HistoryPlot(series,h,selectedKey,attemptFocus) }
                     }
                 }
             }
         }
     }
 }
-@Composable private fun HistoryPlot(series:HistorySeries,h:SessionHistory,selectedKey:String?,focus:Long?) {
+
+@Composable
+private fun HistoryNavigation(all: HistoryViewport, view: HistoryViewport, loading: Boolean,
+    onChange: (HistoryViewport?) -> Unit) {
+    if (all.span <= 0) return
+    ActionGroup {
+        OutlinedButton(onClick = { onChange(view.zoom(0.5, all)) }, enabled = !loading && view.span > minOf(2_000, all.span)) {
+            Text("Приблизить")
+        }
+        TextButton(onClick = { onChange(view.zoom(2.0, all)) }, enabled = !loading && view != all) { Text("Отдалить") }
+        TextButton(onClick = { onChange(null) }, enabled = !loading && view != all) { Text("Вся запись") }
+    }
+    if (view == all) return
+    ActionGroup {
+        TextButton(onClick = { onChange(view.move(-view.span / 2, all)) }, enabled = !loading && view.start > all.start) { Text("Раньше") }
+        TextButton(onClick = { onChange(view.move(view.span / 2, all)) }, enabled = !loading && view.end < all.end) { Text("Позже") }
+    }
+    val travel = all.span - view.span
+    var position by remember(all, view) { mutableFloatStateOf(((view.start - all.start).toDouble() / travel).toFloat()) }
+    Slider(value = position, onValueChange = { position = it }, enabled = !loading,
+        onValueChangeFinished = { onChange(view.move(all.start + (position * travel).toLong() - view.start, all)) })
+}
+
+private fun chartTime(at: Long): String = displayTime(Instant.ofEpochMilli(at).toString())
+
+@Composable private fun HistoryPlot(series:HistorySeries,h:SessionHistory,selectedKey:String?,focus:Long?,isolate:(()->Unit)?) {
     val values=series.points.mapNotNull{it.value}
     val low=values.minOrNull();val high=values.maxOrNull()
     val color=MaterialTheme.colorScheme.primary
     val eventColor=MaterialTheme.colorScheme.tertiary.copy(alpha=.7f)
     Column(Modifier.fillMaxWidth().padding(vertical=8.dp)) {
-        Text(series.title,style=MaterialTheme.typography.titleSmall)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(series.title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            if (isolate != null) TextButton(onClick = isolate) { Text("Только этот") }
+        }
         val range = when {
             low==null || high==null -> "Нет показаний"
             low==high -> String.format(Locale.getDefault(),"%.2f %s",low,series.unit)

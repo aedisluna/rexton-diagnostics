@@ -598,7 +598,7 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
         state.update { it.copy(kwpBlocks=it.kwpBlocks.filterNot{b->KwpResponses.baseCommand(b.reply.command)==KwpResponses.baseCommand(block.reply.command)}+block,
             kwpReadings=(it.kwpReadings.filterNot{v->v.metric.request==KwpResponses.baseCommand(block.reply.command)}+values).sortedBy{v->LegacyKwpDecoder.metrics.indexOf(v.metric)}) }
         val frames=JSONArray(block.messages.map{m->JSONObject().put("raw_hex",m.rawHex).put("obd_payload_hex",m.payload.joinToString(""){"%02X".format(it)}).put("payload_boundary_known",m.payloadBoundaryKnown)})
-        store.append(event("kwp_block").put("command",block.reply.command.wire).put("command_id",block.reply.commandId).put("status",block.status).put("ecu",if(block.messages.map{it.ecu}.distinct()==listOf("10"))"10"else JSONObject.NULL).put("raw_layer","obd_frame").put("raw_text",block.reply.body).put("raw_hex",block.messages.joinToString("\n"){it.rawHex}).put("obd_payload_hex",block.messages.joinToString(" | "){m->m.payload.joinToString(""){"%02X".format(it)}}).put("frames",frames).put("value",JSONObject.NULL).put("unit",JSONObject.NULL).put("detail",block.issues.joinToString("; ")),owner)
+        store.append(event("kwp_block").put("command",block.reply.command.wire).put("command_id",block.reply.commandId).put("status",block.status).put("ecu",if(block.messages.map{it.ecu}.distinct()==listOf("10"))"10"else JSONObject.NULL).put("raw_layer","obd_frame").put("raw_text",block.reply.body).put("raw_hex",block.messages.joinToString("\n"){it.rawHex}).put("obd_payload_hex",block.messages.joinToString(" | "){m->m.payload.joinToString(""){"%02X".format(it)}}).put("frames",frames).put("value",JSONObject.NULL).put("unit",JSONObject.NULL).put("detail",block.issues.joinToString("; ")).exchangeTime(block.reply.timing),owner)
         val rates=values.associate { reading ->
             val rate=tracker?.sampleRate(reading.metric.id,reading.timing?.receivedNanos,reading.value!=null)
             val row=KwpReadingExport.event(event("kwp_reading"),reading,block.reply.commandId,block.reply.command)
@@ -681,6 +681,7 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
             var autoPause: EngineStopAutoPause? = null
             var autoPaused = false
             var previousCycleNanos=System.nanoTime()
+            var previousEngineState: EngineStateCandidate? = null
             try {
                 var tracker=if(cold)ColdStartTracker() else null
                 val resolution=RpmResolution()
@@ -691,6 +692,7 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
                     if(!readingAllowed() || legacyStop.get() || !state.value.polling || owner!=generation)break
                     if(!cycle.complete || state.value.kwpReadings.any{it.status=="UNRECOGNIZED_LAYOUT"}) {
                         autoPause?.interrupt()
+                        previousEngineState = null
                         val last=cycle.blocks.lastOrNull()
                         reason=if(cycle.complete)"Опрос остановлен: разметка B0/B1 изменилась. Сырые данные сохранены"else"Опрос остановлен: ${last?.reply?.command?.wire ?: "B0/B1"}: ${last?.status ?: "INCOMPLETE"}. ${last?.reply?.body?.take(160).orEmpty()}. Сырые данные сохранены"
                         invalidateKwp(reason,owner)
@@ -724,6 +726,19 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
                     previousCycleNanos=now
                     state.update{it.copy(kwpCycleMs=elapsedMs)}
                     store.append(event("kwp_poll_cycle").put("status","COMPLETE").put("cycle_ms",elapsedMs).put("cycle_hz",1000.0/elapsedMs).put("cycle_delay_ms",mode.cycleDelayMs).put("polling_mode",mode.name).put("single_response_hint",mode.singleResponse).put("command_ids",JSONArray(cycle.blocks.map{it.reply.commandId})),owner)
+                    val b1ForState = cycle.blocks.last()
+                    val engineState = KwpResearchProfile.state(b1ForState)
+                    if (engineState != previousEngineState) {
+                        previousEngineState = engineState
+                        val timing = b1ForState.reply.timing
+                        val transition = event("kwp_engine_state_transition")
+                            .put("phase", engineState.name)
+                            .put("phase_confidence", MeasurementConfidence.EMPIRICALLY_SUPPORTED.name)
+                            .put("decoder_id", KwpResearchProfile.ID)
+                            .put("command_id", b1ForState.reply.commandId).exchangeTime(timing)
+                        timing?.receivedAt?.let { transition.put("timestamp", it) }
+                        store.append(transition, owner)
+                    }
                     dtcFollowup?.let { followup ->
                         dtcFollowup=null
                         if(followup.epoch==owner && System.nanoTime()<=followup.deadline)marker("dtc_followup","Первый полный цикл телеметрии после DTC",followup.marker)
@@ -1056,10 +1071,11 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
         if(store.active==null)setBackgroundRecording(false)
         maintainStorage()
     }
-    override suspend fun loadHistory(id:String,end:Long?,focus:Long?):SessionHistory = withContext(Dispatchers.IO) {
-        val context=currentCoroutineContext()
-        store.history(id,end,focus){context.ensureActive()}
-    }
+    override suspend fun loadHistory(id:String,end:Long?,focus:Long?,whole:Boolean,viewport:HistoryViewport?):SessionHistory =
+        withContext(Dispatchers.IO) {
+            val context = currentCoroutineContext()
+            store.history(id, end, focus, whole, viewport) { context.ensureActive() }
+        }
     internal suspend fun loadStartReport(id: String): StartReport = withContext(Dispatchers.IO) {
         val context = currentCoroutineContext()
         store.startReport(id) { context.ensureActive() }

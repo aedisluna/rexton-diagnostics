@@ -17,7 +17,7 @@ def convert(data):
     start = next((e for e in events if e.get("type") == "session_start"), None)
     if start is None:
         raise ValueError("Missing session_start")
-    if start.get("data_source", "vehicle") != "vehicle" or not start.get("transport", "").startswith(("BLE ", "Classic SPP ")):
+    if start.get("data_source") != "vehicle" or not start.get("transport", "").startswith(("BLE ", "Classic SPP ")):
         return None  # Synthetic and replay exports must never become vehicle evidence.
     kind = "kwp" if any(e.get("type") == "kwp_probe_start" for e in events) else (
         "inventory" if any(e.get("type") == "inventory_start" for e in events) else "standard")
