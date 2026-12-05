@@ -68,7 +68,7 @@ class ElmSimulator(private val scope: CoroutineScope, private val scenario: Scen
             if(scenario==Scenario.LEGACY_KWP_OFFLINE){ecuOffline=true;legacySession=false}
             return "NO DATA"
         }
-        if(ecuOffline && command in listOf("3E","1081","21B0","21B01","21B1","21B11","1802FF00"))return "NO DATA"
+        if(ecuOffline && command in listOf("3E","1081","21B0","21B01","21B1","21B11","21B2","1802FF00"))return "NO DATA"
         if(ecuOffline && command=="ATFI")return "BUS INIT: ERROR"
         if(scenario==Scenario.COLD_START && legacySession) {
             fun measurement(pid: Int, vararg data: Int)=kwp(listOf(0x41,pid)+data.toList())
@@ -112,6 +112,7 @@ class ElmSimulator(private val scope: CoroutineScope, private val scenario: Scen
                 legacySamples++
                 kwp(listOf(0x61,0xB1)+data)
             }else"BUS INIT: ERROR"
+            "21B2" -> if (legacySession) kwp(listOf(0x61, 0xB2) + List(26) { (it + legacySamples) % 2 }) else "BUS INIT: ERROR"
             else -> if(command.startsWith("AT"))"OK"else"SEARCHING...\rUNABLE TO CONNECT"
         }
     }

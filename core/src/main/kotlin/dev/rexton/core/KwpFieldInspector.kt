@@ -21,10 +21,15 @@ object KwpFieldInspector {
 
     fun inspectResponse(reply: ElmReply): List<KwpFieldCandidate> {
         val request = KwpResponses.baseCommand(reply.command) ?: return emptyList()
+        val expectedLength = when (request) {
+            LegacyKwpCommand.BLOCK_B0 -> KwpResearchProfile.fingerprint.b0DataBytes
+            LegacyKwpCommand.BLOCK_B1 -> KwpResearchProfile.fingerprint.b1DataBytes
+            else -> return emptyList()
+        }
         val verified = KwpResponses.parse(reply)
         if(verified.status!="RAW_RECEIVED")return emptyList()
         val data=verified.messages.firstOrNull()?.payload?.drop(2) ?: return emptyList()
-        if(data.size!=if(request==LegacyKwpCommand.BLOCK_B0)28 else 45)return emptyList()
+        if(data.size!=expectedLength)return emptyList()
         return inspectData(request, data)
     }
 

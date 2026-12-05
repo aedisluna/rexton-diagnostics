@@ -567,8 +567,8 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
     }
     internal fun onUiOwnerCleared() { if(!state.value.backgroundRequested)disconnect() }
 
-    override fun legacyProbe() = perform("Чтение K-line B0/B1…") { runLegacyProbe() }
-    private suspend fun runLegacyProbe(newSession: Boolean = true,owner: Long = generation): KwpProbeReport {
+    override fun legacyProbe() = perform("Проверка K-line…") { runLegacyProbe(includeB2 = true) }
+    private suspend fun runLegacyProbe(newSession: Boolean = true,owner: Long = generation,includeB2: Boolean = false): KwpProbeReport {
         if(owner!=generation)return KwpProbeReport(false,"Соединение заменено",emptyList())
         if(!readingAllowed()){state.update{it.copy(status="Опрос не начат: фоновая служба выключена")};return KwpProbeReport(false,"Опрос не начат: фоновая служба выключена",emptyList())}
         legacyStop.set(false)
@@ -577,7 +577,12 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
         state.update { it.copy(legacyProfile=true,legacyRunning=true,kwpDtcRead=null,dtcClearStatus=null,kwpCycleMs=null,kwpBlocks=emptyList(),kwpReadings=LegacyKwpDecoder.unavailable(Instant.now().toString(),"AWAITING_DATA"),inventorySamples=emptyList(),inventoryPhase="",inventoryCompleted=0,inventoryTotal=0,inventoryPid=null,ecuStatus="Ответ K-line ECU ещё не получен",protocol="KWP fast init: выбран профиль, ECU не подтверждён",protocolNumber=5,support=emptyList(),readings=emptyList(),dtcs=emptyList(),dtcStatus=emptyMap(),manualEcu=previousManualEcu,recording=store.active,sessions=store.list()) }
         store.append(event("kwp_probe_start").put("validation",LegacyKwpDecoder.VALIDATION).put("ecu_target","10").put("read_requests",JSONArray(listOf("21B0","21B1"))).put("decoder_id",LegacyKwpDecoder.ID).put("decoded_values","candidate"),owner)
         try {
-            val result=LegacyKwpProbe(query={query(it,owner)},onBlock={acceptKwpBlock(it,owner)}).run { legacyStop.get() || !readingAllowed() || owner!=generation }
+            val probe=LegacyKwpProbe(query={query(it,owner)},onBlock={acceptKwpBlock(it,owner)})
+            fun allowed() = owner==generation && readingAllowed() && !legacyStop.get()
+            val result=probe.run { !allowed() }
+            if (includeB2 && allowed() && state.value.dataSource != "recording" && KwpPollRecovery.recognized(result)) {
+                probe.readB2()
+            }
             if(owner==generation && readingAllowed() && !legacyStop.get())updateProtocol()
             if(result.complete && owner==generation)recoveryProfile(true)
             if(!result.complete)invalidateKwp("Неполный проход: ${result.detail}",owner)
@@ -682,6 +687,7 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
             var autoPaused = false
             var previousCycleNanos=System.nanoTime()
             var previousEngineState: EngineStateCandidate? = null
+            var nextB2Nanos: Long? = System.nanoTime()
             try {
                 var tracker=if(cold)ColdStartTracker() else null
                 val resolution=RpmResolution()
@@ -796,7 +802,15 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
                             autoPause = null
                         }
                         if (owner != generation || !state.value.polling || !readingAllowed() || legacyStop.get()) break
-                        if (dtcWatch.due(state.value.dtcWatchSeconds)) readWatchedDtc(owner)
+                        if (dtcWatch.due(state.value.dtcWatchSeconds)) {
+                            readWatchedDtc(owner)
+                        } else {
+                            val due = nextB2Nanos
+                            if (due != null && System.nanoTime() - due >= 0L) {
+                                val sample = reader.readB2()
+                                nextB2Nanos = if (sample.status == "RAW_RECEIVED") System.nanoTime() + 1_000_000_000L else null
+                            }
+                        }
                     }
                 }
             } catch(e:CancellationException){throw e}

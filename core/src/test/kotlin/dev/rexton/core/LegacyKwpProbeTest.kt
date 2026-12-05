@@ -41,6 +41,51 @@ class LegacyKwpProbeTest {
         assertEquals(listOf("RAW_RECEIVED","RAW_RECEIVED"),seen.map { it.status })
         assertFalse(sent.any { it in listOf("0100","03","07","0A","04","14","27","2150","21B2") })
     }
+
+    @Test fun optionalB2IsCapturedSeparatelyAndDoesNotDeterminePairReadiness() = runTest {
+        val seen = mutableListOf<KwpBlock>()
+        val engine = ElmEngine(ElmSimulator(backgroundScope, ElmSimulator.Scenario.LEGACY_KWP), backgroundScope)
+        try {
+            val probe = LegacyKwpProbe({ engine.execute(it) }, { seen += it })
+            val initial = probe.run()
+            assertTrue(initial.complete)
+
+            val b2 = probe.readB2()
+            assertEquals("21B2", b2.reply.command.wire)
+            assertEquals("RAW_RECEIVED", b2.status)
+            assertEquals(listOf(0x61, 0xB2), b2.messages.single().payload.take(2))
+            assertSame(b2, seen.last())
+            assertTrue(KwpFieldInspector.inspect(b2).isEmpty())
+
+            val noData = KwpResponses.parse(reply(LegacyKwpCommand.BLOCK_B2, "NO DATA"))
+            assertEquals("NO_DATA", noData.status)
+            for (optional in listOf(b2, noData)) {
+                val resumed = initial.copy(blocks = seen.take(2) + optional)
+                assertTrue(resumed.complete)
+                assertTrue(resumed.singleResponseEligible)
+            }
+            assertEquals(listOf("21B0", "21B1"), probe.readCycle().blocks.map { it.reply.command.wire })
+        } finally {
+            engine.close()
+        }
+    }
+
+    @Test fun b2RequiresMatchingAddressIdAndChecksumButMakesNoLengthAssumption() {
+        fun raw(source: Int, id: Int, dataSize: Int): String {
+            val bytes = listOf(0x80 + dataSize + 2, 0xF1, source, 0x61, id) + List(dataSize) { 0 }
+            return (bytes + (bytes.sum() and 255)).joinToString("") { "%02X".format(it) }
+        }
+        val command = LegacyKwpCommand.BLOCK_B2
+        for (size in listOf(1, 26, 45)) {
+            val block = KwpResponses.parse(reply(command, raw(0x10, 0xB2, size)))
+            assertEquals("RAW_RECEIVED", block.status)
+            assertTrue(KwpFieldInspector.inspect(block).isEmpty())
+        }
+        assertEquals("NEGATIVE_RESPONSE", KwpResponses.parse(reply(command, "83F1107F213155")).status)
+        for (invalid in listOf(raw(0x11, 0xB2, 1), frame("B1"), raw(0x10, 0xB2, 1).dropLast(2) + "00")) {
+            assertEquals("UNVERIFIED_RESPONSE", KwpResponses.parse(reply(command, invalid)).status)
+        }
+    }
     @Test fun busInitFailureStopsBeforeSessionAndReads() = runTest {
         val sent=mutableListOf<String>()
         val result=LegacyKwpProbe({c->sent+=c.wire;reply(c,if(c==LegacyKwpCommand.FAST_INIT) "BUS INIT: ERROR" else answer(c))}).run()

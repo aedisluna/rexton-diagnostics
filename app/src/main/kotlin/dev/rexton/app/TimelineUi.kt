@@ -87,7 +87,7 @@ import org.json.JSONObject
 }
 
 @Composable internal fun KwpFieldsPanel(s:DiagnosticState) {
-    TechnicalDetails("kwp-raw-bytes", "Сырые байты B0/B1") {
+    TechnicalDetails("kwp-raw-bytes", "Сырые байты K-line") {
         val blocks = remember(s.kwpBlocks) {
             s.kwpBlocks.filter { it.status == "RAW_RECEIVED" }.mapNotNull { block ->
                 KwpResponses.baseCommand(block.reply.command)?.wire?.let { wire ->
@@ -95,7 +95,7 @@ import org.json.JSONObject
                 }
             }
         }
-        if (blocks.isEmpty()) Text("Нет проверенных ответов B0/B1.")
+        if (blocks.isEmpty()) Text("Нет проверенных ответов K-line.")
         blocks.forEach { (wire, bytes) ->
             Text("$wire · ${bytes.size} байт после SID/ID")
             bytes.chunked(8).forEachIndexed { index, row ->
