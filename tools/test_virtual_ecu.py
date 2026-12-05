@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from zipfile import ZipFile
 
-from virtual_ecu import VirtualElm, byte_patch, brc_metadata, kwp_frame, select_recording, strict_reply
+from virtual_ecu import RecordedReply, VirtualElm, byte_patch, brc_metadata, kwp_frame, select_recording, strict_reply
 from rexton_data.kwp import physical_payload
 
 FIELD_FRAMES = {
@@ -51,13 +51,17 @@ class VirtualEcuTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             VirtualElm(self.packets, [byte_patch("B2:26=82")])
 
-    def test_unknown_reads_get_nrc_without_claiming_support(self):
-        elm = VirtualElm(self.packets)
+    def test_unknown_reads_get_no_fabricated_ecu_reply(self):
+        packets = dict(self.packets, **{"21A4": [kwp_frame(bytes.fromhex("7F2133"))]})
+        elm = VirtualElm(packets)
         self.initialize(elm)
-        for command, payload in [(b"21DF\r", "7F2131"), (b"1A80\r", "7F1A31")]:
+        for command in [b"21DF\r", b"1A80\r", b"1802FF00\r"]:
             _, row = elm.exchange(command)
-            self.assertEqual(payload, row["payload_hex"])
-            self.assertEqual("synthetic", row["response_origin"])
+            self.assertIsNone(row["payload_hex"])
+            self.assertEqual("unsupported_by_replay", row["response_origin"])
+        _, row = elm.exchange(b"21A4\r")
+        self.assertEqual("7F2133", row["payload_hex"])
+        self.assertEqual("recorded_vehicle_replay", row["response_origin"])
         for command in [b"2701\r", b"2E10FFFF\r", b"1101\r", b"14FF00\r"]:
             _, row = elm.exchange(command)
             self.assertIsNone(row["frame_hex"])
@@ -84,14 +88,35 @@ class VirtualEcuTest(unittest.TestCase):
                 z.writestr("one.json", session("vehicle", [3, 3, 3]))
             self.assertEqual(("one.json", 3), select_recording(archive)[:2])
             packets = select_recording(archive, "one.json", 3)[2]
-            self.assertEqual([28, 45, 26], [len(physical_payload(packets[key][0])) - 2 for key in FIELD_FRAMES])
-            self.assertEqual(1, len(physical_payload(packets["21B2"][1])) - 2)
-            self.assertEqual(bytes.fromhex("61DF0001"), physical_payload(packets["21DF"][0]))
+            self.assertEqual([28, 45, 26], [len(physical_payload(packets[key][0].frame)) - 2 for key in FIELD_FRAMES])
+            self.assertEqual(1, len(physical_payload(packets["21B2"][1].frame)) - 2)
+            self.assertEqual(bytes.fromhex("61DF0001"), physical_payload(packets["21DF"][0].frame))
             for wrong in ("simulation.json", "split.json"):
                 with self.assertRaises(ValueError):
                     select_recording(archive, wrong)
             with self.assertRaises(ValueError):
                 strict_reply(FIELD_FRAMES["21B2"].hex(), "21B1")
+
+    def test_replay_uses_one_clock_and_preserves_provenance_without_wrapping(self):
+        first, second = FIELD_FRAMES["21B2"], kwp_frame(bytes.fromhex("61B2FF"))
+        self.packets["21B0"] = [RecordedReply(FIELD_FRAMES["21B0"], 10, 4, 17)]
+        self.packets["21B2"] = [RecordedReply(first, 20, 7, 18), RecordedReply(second, 30, 8, 24)]
+        clock = [100]
+        elm = VirtualElm(self.packets, now=lambda: clock[0])
+        self.initialize(elm)
+        elm.exchange(b"21B0\r")
+        _, early = elm.exchange(b"21B2\r")
+        self.assertEqual(10, early["delay_ns"])
+        clock[0] = 110
+        _, repeated = elm.exchange(b"21B2\r")
+        self.assertTrue(repeated["repeated_sample"])
+        self.assertEqual(7, repeated["recorded_command_id"])
+        clock[0] = 120
+        _, next_frame = elm.exchange(b"21B2\r")
+        self.assertEqual(24, next_frame["recorded_event_index"])
+        self.assertFalse(next_frame["repeated_sample"])
+        clock[0] += 100
+        self.assertEqual("61B2FF", elm.exchange(b"21B2\r")[1]["payload_hex"])
 
     def test_brc_metadata_skips_identity_fields_and_tolerates_truncated_candidates(self):
         def string(s):

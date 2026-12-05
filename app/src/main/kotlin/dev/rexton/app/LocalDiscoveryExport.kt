@@ -46,7 +46,12 @@ internal fun JSONObject.localDiscoveryExchange(
         .put("status", exchange.status.name)
         .put("adapter_status", reply.status.name)
         .put("ecu", frames.map { it.ecu }.distinct().singleOrNull() ?: JSONObject.NULL)
-        .put("raw_layer", "obd_frame")
+        .put("response_verification", when {
+            exchange.status in setOf(KwpLocalStatus.SUPPORTED, KwpLocalStatus.NEGATIVE_RESPONSE) -> "PHYSICAL_HEADER_LENGTH_CHECKSUM"
+            exchange.payloadOnly -> "PAYLOAD_ONLY_UNVERIFIED"
+            else -> "UNVERIFIED"
+        })
+        .put("raw_layer", if (exchange.payloadOnly) "adapter_payload_candidate" else "obd_frame")
         .put("raw_text", reply.body)
         .put("raw_hex", frames.joinToString("\n") { it.rawHex })
         .put("obd_payload_hex", payloads.joinToString(" | "))
@@ -68,3 +73,19 @@ internal fun JSONObject.localDiscoveryExchange(
         .put("detail", exchange.issues.joinToString("; "))
         .exchangeTime(reply.timing)
 }
+
+internal fun JSONObject.observedEcu(snapshot: KwpObservedSnapshot): JSONObject =
+    put("matching_profile_signature", if (snapshot.profileMatched) KwpObservedProfile.ID else JSONObject.NULL)
+        .put("evidence", KwpObservedProfile.EVIDENCE)
+        .put("b30_a8_prefix_matches", snapshot.configurationPrefixMatches ?: JSONObject.NULL)
+        .put("samples", JSONArray(snapshot.samples.values.sortedBy { it.identifier }.map { sample ->
+            val layout = snapshot.layout(sample)
+            JSONObject().put("command", sample.command).put("command_id", sample.commandId)
+                .put("received_at", sample.receivedAt ?: JSONObject.NULL).put("data_hex", sample.rawHex)
+                .put("response_verification", "PHYSICAL_HEADER_LENGTH_CHECKSUM")
+                .put("layout", layout?.let {
+                    JSONObject().put("prefix_hex", it.prefixHex).put("ascii_segments", JSONArray(it.ascii))
+                        .put("raw_tail_hex", it.tailHex).put("c2i_position_candidates", JSONArray(it.injectorSlots))
+                        .put("confidence", if (it.injectorSlots.isEmpty()) "OBSERVED_ASCII" else "EXPERIMENTAL_LAYOUT")
+                } ?: JSONObject.NULL)
+        }))

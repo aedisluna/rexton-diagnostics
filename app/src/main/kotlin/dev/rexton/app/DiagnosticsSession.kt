@@ -134,7 +134,7 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
             try {
                 profileStore.save(profile)
                 withContext(Dispatchers.Main.immediate) {
-                    state.update{it.copy(vehicleProfile=profile,mode01Comparable=false,startPids=emptyList(),mode01Status=null,profileError=null,profileStatus="Сохранено в приложении; идентификация ECU не подтверждена")}
+                    state.update{it.copy(vehicleProfile=profile,observedEcu=null,mode01Comparable=false,startPids=emptyList(),mode01Status=null,profileError=null,profileStatus="Сохранено в приложении; идентификация ECU не подтверждена")}
                     val owner=generation;val recording=store.active
                     if(recording!=null)store.append(VehicleProfileJson.sessionEvent(event("vehicle_profile_update"),profile),owner,recording)
                 }
@@ -161,7 +161,7 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
         try { store.start(name,token,dataSource) } catch(e:Exception){fail(e);return null}
         synchronized(exportLock) {
             val previous=state.value
-            state.value=DiagnosticState(vehicleProfile=profileStore.current,profileSaving=previous.profileSaving,profileStatus=previous.profileStatus,profileError=previous.profileError,autoReconnect=previous.autoReconnect,autoPauseOnEngineStop=previous.autoPauseOnEngineStop,dtcWatchSeconds=previous.dtcWatchSeconds,archiving=previous.archiving,storageStatus=previous.storageStatus,storageError=previous.storageError,exporting=previous.exporting,exportStatus=previous.exportStatus,exportError=previous.exportError,connectionId=token,appVisible=appInForeground,status="Подключение…",busy=true,transport=name,simulator=simulated,dataSource=dataSource,logs=oldLogs,manualVariant=variant,recording=store.active,sessions=store.list())
+            state.value=DiagnosticState(vehicleProfile=profileStore.current,profileSaving=previous.profileSaving,profileStatus=previous.profileStatus,profileError=previous.profileError,autoReconnect=previous.autoReconnect,autoPauseOnEngineStop=previous.autoPauseOnEngineStop,dtcWatchMode=previous.dtcWatchMode,archiving=previous.archiving,storageStatus=previous.storageStatus,storageError=previous.storageError,exporting=previous.exporting,exportStatus=previous.exportStatus,exportError=previous.exportError,connectionId=token,appVisible=appInForeground,status="Подключение…",busy=true,transport=name,simulator=simulated,dataSource=dataSource,logs=oldLogs,manualVariant=variant,recording=store.active,sessions=store.list())
         }
         return token
     }
@@ -263,9 +263,8 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
         preferences.edit { putBoolean(AUTO_PAUSE_ON_ENGINE_STOP, enabled) }
         state.update { it.copy(autoPauseOnEngineStop = enabled) }
     }
-    override fun setDtcWatchSeconds(seconds:Int) {
-        require(seconds in DtcWatch.intervals)
-        state.update{it.copy(dtcWatchSeconds=seconds)}
+    override fun setDtcWatchMode(mode: DtcWatchMode) {
+        state.update { it.copy(dtcWatchMode = mode) }
     }
     override fun simulateConnectionLoss() {
         if(state.value.simulator && state.value.dataSource=="synthetic" && state.value.connected)lost(generation,"Синтетический разрыв соединения")
@@ -621,9 +620,14 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
                             negatives = scan.negatives + if (exchange.status == KwpLocalStatus.NEGATIVE_RESPONSE) 1 else 0,
                             noData = scan.noData + if (exchange.status == KwpLocalStatus.NO_DATA) 1 else 0
                         )
-                        state.update { it.copy(localDiscovery = updated.copy(
-                            currentRequest = null, requestStartedNanos = null, observation = observation
-                        )) }
+                        val sample = if (requested) KwpObservedProfile.capture(exchange) else null
+                        state.update { snapshot ->
+                            val currentProfile = snapshot.observedEcu?.takeIf { it.connectionEpoch == owner }
+                            val updatedProfile = sample?.let { (currentProfile ?: KwpObservedSnapshot(owner)).withSample(it) }
+                            snapshot.copy(localDiscovery = updated.copy(
+                                currentRequest = null, requestStartedNanos = null, observation = observation
+                            ), observedEcu = updatedProfile ?: currentProfile)
+                        }
                     }
                 })
                 if (owner == generation) {
@@ -654,6 +658,9 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
                 .put("detail", detail ?: JSONObject.NULL)
             scan.requestStartedNanos?.let { row.put("latency_ms", (System.nanoTime() - it) / 1_000_000.0) }
             store.append(row, generation)
+            state.value.observedEcu?.takeIf { it.connectionEpoch == generation }?.let {
+                store.append(event("kwp_observed_ecu").put("scan_id", scan.id).observedEcu(it), generation)
+            }
         }.exceptionOrNull()
         state.update {
             it.copy(localDiscovery = scan.copy(end = end),
@@ -780,7 +787,7 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
     private fun invalidateKwp(reason: String, owner: Long) {
         if(owner!=generation || !state.value.legacyProfile || state.value.kwpReadings.all{it.status=="STALE_OR_INTERRUPTED"})return
         val values=LegacyKwpDecoder.unavailable(Instant.now().toString(),"STALE_OR_INTERRUPTED")
-        state.update{it.copy(kwpReadings=values,kwpCycleMs=null,coldRates=emptyMap(),coldMode01=emptyMap(),coldPhase=null)}
+        state.update{it.copy(kwpReadings=values,kwpCycleMs=null,observedEcu=null,coldRates=emptyMap(),coldMode01=emptyMap(),coldPhase=null)}
         values.forEach{store.append(KwpReadingExport.event(event("kwp_reading").put("detail",reason),it,null),owner)}
     }
     override fun setKwpPollingMode(mode: KwpPollingMode) {
@@ -789,10 +796,13 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
     private val coldComparisonPids=setOf(StartPid.RPM,StartPid.RAIL_GAUGE,StartPid.RAIL_ABSOLUTE)
     @Volatile private var compareColdStart=false
 
-    override fun startColdStart(compareMode01: Boolean) {
+    @Volatile private var recordColdB2 = false
+
+    override fun startColdStart(compareMode01: Boolean, recordB2: Boolean) {
         val s=state.value
         if(!s.connected || s.busy || s.polling || !s.legacyProfile || s.dataSource=="recording")return
         compareColdStart=compareMode01 && s.mode01Comparable
+        recordColdB2 = recordB2
         state.update{it.copy(coldStart=true,coldRates=emptyMap(),coldMode01=emptyMap(),coldPhase=null,
             rpmMinStep=null,rpmNonMultipleOf32=false)}
         startKwpPolling()
@@ -840,8 +850,9 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
             return false
         }
         state.update{it.copy(polling=true,engineStopAutoPaused=false,kwpCycleMs=null,status=if(cold)"Запись запуска двигателя"else"K-line: предварительные показания, режим ${mode.name}")}
+        val captureColdB2 = cold && recordColdB2
         if(cold)store.append(event("cold_start_begin").put("mode01_comparison",supported.any{it in coldComparisonPids})
-            .put("phase_confidence","HEURISTIC"),owner)
+            .put("b2_research", captureColdB2).put("phase_confidence","HEURISTIC"),owner)
         store.append(event("kwp_poll_start").put("decoder_id",LegacyKwpDecoder.ID).put("cycle_delay_ms",mode.cycleDelayMs).put("polling_mode",mode.name).put("single_response_hint",mode.singleResponse),owner)
         poll=sessionScope.launch(Dispatchers.IO) {
             var reason="Пауза после ответа"
@@ -850,6 +861,8 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
             var previousCycleNanos=System.nanoTime()
             var previousEngineState: EngineStateCandidate? = null
             var nextB2Nanos: Long? = System.nanoTime()
+            val mil = KwpMilTrigger()
+            var lastWatchMode = s.dtcWatchMode
             try {
                 var tracker=if(cold)ColdStartTracker() else null
                 val resolution=RpmResolution()
@@ -860,6 +873,7 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
                     if(!readingAllowed() || legacyStop.get() || !state.value.polling || owner!=generation)break
                     if(!cycle.complete || state.value.kwpReadings.any{it.status=="UNRECOGNIZED_LAYOUT"}) {
                         autoPause?.interrupt()
+                        mil.reset()
                         previousEngineState = null
                         val last=cycle.blocks.lastOrNull()
                         reason=if(cycle.complete)"Опрос остановлен: разметка B0/B1 изменилась. Сырые данные сохранены"else"Опрос остановлен: ${last?.reply?.command?.wire ?: "B0/B1"}: ${last?.status ?: "INCOMPLETE"}. ${last?.reply?.body?.take(160).orEmpty()}. Сырые данные сохранены"
@@ -931,6 +945,20 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
                             tracker=ColdStartTracker()
                             state.update{it.copy(coldPhase=null,coldRates=emptyMap())}
                         }
+                        val due = nextB2Nanos
+                        if (captureColdB2 && due != null && System.nanoTime() - due >= 0L) {
+                            val b2 = reader.readB2()
+                            val data = b2.messages.firstOrNull()?.payload?.drop(2)
+                            nextB2Nanos = if (b2.status == "RAW_RECEIVED" && data?.size == 26)
+                                System.nanoTime() + 1_000_000_000L else null
+                            if (nextB2Nanos != null && data != null) {
+                                store.append(event("kwp_cold_b2_sample").put("command_id", b2.reply.commandId)
+                                    .put("b1_command_id", b1.reply.commandId).put("engine_state_candidate", engineState.name)
+                                    .put("offsets", JSONArray(listOf(13, 14, 15, 23)))
+                                    .put("raw_values", JSONArray(listOf(data[13], data[14], data[15], data[23])))
+                                    .exchangeTime(b2.reply.timing), owner)
+                            }
+                        }
                         optional.next()?.let { pid ->
                             delay(20)
                             if(owner!=generation || !state.value.polling || !readingAllowed() || legacyStop.get())return@let
@@ -964,13 +992,23 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
                             autoPause = null
                         }
                         if (owner != generation || !state.value.polling || !readingAllowed() || legacyStop.get()) break
-                        if (dtcWatch.due(state.value.dtcWatchSeconds)) {
+                        val watchMode = state.value.dtcWatchMode
+                        if (watchMode != lastWatchMode) {
+                            mil.reset()
+                            lastWatchMode = watchMode
+                        }
+                        if (watchMode.seconds?.let(dtcWatch::due) == true) {
                             readWatchedDtc(owner)
                         } else {
                             val due = nextB2Nanos
                             if (due != null && System.nanoTime() - due >= 0L) {
                                 val sample = reader.readB2()
                                 nextB2Nanos = if (sample.status == "RAW_RECEIVED") System.nanoTime() + 1_000_000_000L else null
+                                val rise = if (watchMode == DtcWatchMode.CHECK_ENGINE) mil.observe(sample) else null
+                                if (rise != null && owner == generation && readingAllowed() && !legacyStop.get() &&
+                                    state.value.polling && state.value.dtcWatchMode == DtcWatchMode.CHECK_ENGINE &&
+                                    dtcWatch.dueForMil(rise.firstHighAtNanos)
+                                ) readWatchedDtc(owner, rise)
                             }
                         }
                     }
@@ -1085,14 +1123,15 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
             state.update{it.copy(status=if(read.valid)"Список K-line получен. Кодов: ${read.codes.size}"else read.detail)}
         } else standardAction("Чтение DTC…") { val mark=marker("dtc_read_start","Чтение стандартных DTC");scanDtcInternal();marker("dtc_read_result","Чтение стандартных DTC завершено",mark);state.update{it.copy(status="Чтение DTC завершено")} }
     }
-    private suspend fun readWatchedDtc(owner:Long) {
-        val started=marker("dtc_watch_start","Плановое чтение между полными циклами B0/B1")
+    private suspend fun readWatchedDtc(owner: Long, rise: KwpMilRise? = null) {
+        val detail = if (rise == null) "Плановое чтение между полными циклами B0/B1" else "Check Engine: устойчивый переход B2[24] 0→1"
+        val started = marker("dtc_watch_start", detail)
         val read=KwpDtcService{query(it,owner)}.read()
         if(owner!=generation)return
-        acceptKwpDtc(read,owner,watched=true)
+        acceptKwpDtc(read,owner,watched=true,milCommandId=rise?.confirmedByCommandId)
         if(!read.valid)marker("dtc_watch_unconfirmed",read.detail,started)
     }
-    private fun acceptKwpDtc(read: KwpDtcRead, owner: Long,watched:Boolean=false) {
+    private fun acceptKwpDtc(read: KwpDtcRead, owner: Long,watched:Boolean=false,milCommandId:Long?=null) {
         if(owner!=generation)return
         val status=if(read.valid)"Список подтверждён. Кодов: ${read.codes.size}. OEM-статусы без интерпретации"else "${read.status}: ${read.detail}"
         if(read.valid && !clearInFlight)unresolvedClear=false
@@ -1100,7 +1139,8 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
         val change=dtcWatch.observe(read,observedAt)
         state.update{it.copy(kwpDtcRead=read,dtcs=if(read.valid)read.codes else it.dtcs,dtcStatus=mapOf("KWP / ECU 10" to status),dtcWatchStatus=if(read.valid)"Прочитано ${displayTime(observedAt)} · кодов ${read.codes.size}"else "Чтение не подтверждено; следующий фоновый запрос не раньше 30 с")}
         if(watched) {
-            store.append(event("dtc_watch_result").put("status",read.status).put("command_id",read.reply.commandId).put("previous_valid_read_timestamp",change?.previousTimestamp ?: JSONObject.NULL).put("detected_at",observedAt).put("changed",change!=null).put("baseline",change?.baseline ?: false).put("pre_clear_codes",change?.before?.let{JSONArray(it.map{d->d.code})} ?: JSONObject.NULL).put("post_clear_codes",if(read.valid)JSONArray(read.codes.map{it.code})else JSONObject.NULL).put("detail","Время обнаружения; точное время возникновения ECU не сообщает"),owner)
+            store.append(event("dtc_watch_result").put("trigger", if(milCommandId==null) "INTERVAL" else "CHECK_ENGINE")
+                .put("b2_command_id",milCommandId ?: JSONObject.NULL).put("status",read.status).put("command_id",read.reply.commandId).put("previous_valid_read_timestamp",change?.previousTimestamp ?: JSONObject.NULL).put("detected_at",observedAt).put("changed",change!=null).put("baseline",change?.baseline ?: false).put("pre_clear_codes",change?.before?.let{JSONArray(it.map{d->d.code})} ?: JSONObject.NULL).put("post_clear_codes",if(read.valid)JSONArray(read.codes.map{it.code})else JSONObject.NULL).put("detail","Время обнаружения; точное время возникновения ECU не сообщает"),owner)
             if(change!=null) {
                 val id=marker(if(change.baseline)"dtc_watch_baseline"else"dtc_watch_change",if(change.baseline)"Первый подтверждённый фоновый список: ${read.codes.joinToString{it.code}.ifBlank{"пусто"}}"else "Изменение DTC: ${change.before.orEmpty().joinToString{it.code}.ifBlank{"пусто"}} → ${read.codes.joinToString{it.code}.ifBlank{"пусто"}}. Время обнаружения",observationFrom=change.previousTimestamp,observationTo=change.timestamp)
                 id?.let{dtcFollowup=DtcFollowup(it,owner,System.nanoTime()+30_000_000_000L)}

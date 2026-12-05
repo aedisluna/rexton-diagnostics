@@ -71,7 +71,8 @@ class LegacyKwpDecoderTest {
         assertEquals(14.0, fields.getValue(0).value!!, 0.001)
         assertEquals(listOf(1, 1, 1), (2..4).map { fields.getValue(it).raw.single() })
         assertEquals(listOf(0, 0, 0), listOf(14, 15, 24).map { fields.getValue(it).raw.single() })
-        assertTrue(listOf(14, 15, 24).all { fields.getValue(it).confidence == MeasurementConfidence.HIGH_CONFIDENCE })
+        assertTrue(listOf(14, 15).all { fields.getValue(it).confidence == MeasurementConfidence.EMPIRICALLY_SUPPORTED })
+        assertEquals(MeasurementConfidence.HIGH_CONFIDENCE, fields.getValue(24).confidence)
     }
 
     @Test fun validZeroAndNegativeTemperatureAreNotMissing() {

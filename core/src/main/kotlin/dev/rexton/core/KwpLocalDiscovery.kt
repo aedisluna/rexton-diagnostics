@@ -39,6 +39,9 @@ class KwpExplorerPlan private constructor(val kind: String, val label: String, v
             val request = KwpLocalRead(identifier)
             return KwpExplorerPlan("SINGLE", request.wire, listOf(request))
         }
+        fun observedProfile() = KwpExplorerPlan("OBSERVED_PROFILE", "Поля ECU · 21",
+            listOf(0x40, 0x00, 0x01, 0x02, 0xDF, 0x30, 0xA8, 0x50).map(::KwpLocalRead))
+
         fun identification() = KwpExplorerPlan("IDENTIFICATION", "ECU Identification", KwpIdentificationOption.entries.map(::KwpIdentificationRead))
     }
 }
@@ -49,7 +52,7 @@ enum class KwpLocalStatus {
 
 enum class KwpLocalEnd {
     RUNNING, COMPLETED, STOPPED, ECU_UNREACHABLE, ADAPTER_TIMEOUT, ADAPTER_ERROR, CONNECTION_LOST,
-    VEHICLE_MOVING, SPEED_UNVERIFIED
+    VEHICLE_MOVING, SPEED_UNVERIFIED, ENGINE_STATE_UNVERIFIED, ENGINE_STATE_CHANGED
 }
 
 enum class KwpExplorerRole { DISCOVERY, IDENTIFICATION, LIVENESS, PARKED_CHECK, ENGINE_STATE }
@@ -70,9 +73,10 @@ data class KwpLocalExchange(
     val frames: List<ObdMessage>,
     val negativeCodes: List<Int>,
     val latencyMs: Double,
-    val issues: List<String>
+    val issues: List<String>,
+    val payloadOnly: Boolean = false
 ) {
-    internal val data: List<Int>?
+    val data: List<Int>?
         get() = if (status == KwpLocalStatus.SUPPORTED)
             frames.filter { it.payload.take(2) == listOf(request.service + 0x40, request.identifier) }
                 .map { it.payload.drop(2) }.distinct().singleOrNull() else null
@@ -85,10 +89,11 @@ object KwpLocalDiscovery {
         plan: KwpExplorerPlan,
         allowed: () -> Boolean,
         query: suspend (KwpExplorerRead) -> ElmReply,
+        nowNanos: () -> Long = System::nanoTime,
         save: (KwpLocalExchange, KwpExplorerRole, KwpExplorerObservation) -> Unit
     ): KwpLocalEnd {
         var observation = KwpExplorerObservation()
-        var lastCheck: Long? = null
+        var initialEngineState: EngineStateCandidate? = null
 
         suspend fun exchange(request: KwpExplorerRead, role: KwpExplorerRole): KwpLocalExchange {
             val started = System.nanoTime()
@@ -125,22 +130,41 @@ object KwpLocalDiscovery {
             }
         }
 
-        for (request in plan.requests) {
-            if (lastCheck?.let { System.nanoTime() - it >= OBSERVATION_NANOS } != false) {
-                checkParked(KwpExplorerRole.PARKED_CHECK)?.let { return it }
-                delay(20)
-                if (!allowed()) return KwpLocalEnd.STOPPED
-                val engine = exchange(KwpLocalRead(0xB1), KwpExplorerRole.ENGINE_STATE)
-                terminalFailure(engine.status)?.let { return it }
-                lastCheck = System.nanoTime()
-            }
+        suspend fun checkOperatingState(): KwpLocalEnd? {
             delay(20)
+            if (!allowed()) return KwpLocalEnd.STOPPED
+            val engine = exchange(KwpLocalRead(0xB1), KwpExplorerRole.ENGINE_STATE)
+            terminalFailure(engine.status)?.let { return it }
+            val observed = observation.engineState
+            val initial = initialEngineState
+            return when {
+                observed == EngineStateCandidate.UNKNOWN -> KwpLocalEnd.ENGINE_STATE_UNVERIFIED
+                initial != null && observed != initial -> KwpLocalEnd.ENGINE_STATE_CHANGED
+                observed !in setOf(EngineStateCandidate.STOPPED, EngineStateCandidate.RUNNING) ->
+                    KwpLocalEnd.ENGINE_STATE_UNVERIFIED
+                else -> { initialEngineState = observed; null }
+            }
+        }
+
+        var speedCheckedAt: Long? = null
+        for (request in plan.requests) {
+            delay(20)
+            if (!allowed()) return KwpLocalEnd.STOPPED
+            if (speedCheckedAt?.let { nowNanos() - it >= OBSERVATION_NANOS } != false) {
+                checkParked(KwpExplorerRole.PARKED_CHECK)?.let { return it }
+                val checkedAt = nowNanos()
+                checkOperatingState()?.let { return it }
+                if (nowNanos() - checkedAt >= OBSERVATION_NANOS) return KwpLocalEnd.SPEED_UNVERIFIED
+                speedCheckedAt = checkedAt
+            }
             if (!allowed()) return KwpLocalEnd.STOPPED
             val role = if (request is KwpIdentificationRead) KwpExplorerRole.IDENTIFICATION else KwpExplorerRole.DISCOVERY
             val result = exchange(request, role)
             terminalFailure(result.status)?.let { return it }
             if (result.status in setOf(KwpLocalStatus.NO_DATA, KwpLocalStatus.UNVERIFIED_RESPONSE)) {
                 checkParked(KwpExplorerRole.LIVENESS)?.let { return it }
+                speedCheckedAt = nowNanos()
+                checkOperatingState()?.let { return it }
             }
         }
         return KwpLocalEnd.COMPLETED
@@ -165,6 +189,7 @@ object KwpLocalDiscovery {
         val issues = parsed.issues + buildList {
             if (reply.command != request) add("Ответ относится к другой команде")
             if (valid.size != parsed.messages.size) add("Адрес ECU 10 или контрольная сумма не подтверждены")
+            if (terminal.distinct().size > 1) add("Противоречащие друг другу ответы")
         }
         val status = when {
             reply.status == ReplyStatus.TIMEOUT -> KwpLocalStatus.ADAPTER_TIMEOUT
@@ -177,6 +202,19 @@ object KwpLocalDiscovery {
             else -> KwpLocalStatus.UNVERIFIED_RESPONSE
         }
         val latency = if (status == KwpLocalStatus.ADAPTER_TIMEOUT) elapsedMs else reply.timing?.durationMs ?: elapsedMs
-        return KwpLocalExchange(request, reply, status, parsed.messages, negatives, latency, issues)
+        val payloadOnly = status == KwpLocalStatus.UNVERIFIED_RESPONSE && valid.isEmpty() &&
+            looksLikeHeaderless(reply.body, positivePrefix, negativePrefix)
+        return KwpLocalExchange(request, reply, status, parsed.messages, negatives, latency, issues, payloadOnly)
+    }
+
+    private fun looksLikeHeaderless(body: String, positive: List<Int>, negative: List<Int>): Boolean {
+        val lines = body.lineSequence().map { it.filterNot(Char::isWhitespace) }.filter(String::isNotEmpty).toList()
+        return lines.isNotEmpty() && lines.all { line ->
+            line.length % 2 == 0 && line.length >= 4 &&
+                line.chunked(2).mapNotNull { it.toIntOrNull(16) }.let { bytes ->
+                    bytes.size * 2 == line.length &&
+                        (bytes.take(2) == positive || (bytes.size == 3 && bytes.take(2) == negative))
+                }
+        }
     }
 }

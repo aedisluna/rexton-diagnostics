@@ -1,13 +1,16 @@
 """Replay checksum-verified Rexton KWP frames over a local TCP ELM interface."""
 import argparse
+from bisect import bisect_right
 from collections import Counter, defaultdict
 from contextlib import nullcontext
+from dataclasses import dataclass, replace
+from datetime import datetime
 import json
 from pathlib import Path
 import re
 import socket
 import socketserver
-from time import time_ns
+from time import monotonic_ns, sleep, time_ns
 from zipfile import ZipFile
 
 from rexton_data.kwp import physical_payload
@@ -20,23 +23,43 @@ BRC_MAGIC = b"\x10CARSCANNERRECORD"
 BRC_PID_BOUNDARY = b"\x90\x61\xd5\x00"
 
 
-def strict_reply(text, command):
-    frames = {bytes.fromhex(line) for line in text.splitlines() if line.strip()}
-    if len(frames) != 1:
-        raise ValueError("absent or conflicting frames")
-    frame = frames.pop()
-    payload = physical_payload(frame)
+@dataclass(frozen=True)
+class RecordedReply:
+    frame: bytes
+    received_ns: int | None = None
+    command_id: int | None = None
+    event_index: int | None = None
+
+
+def strict_reply(text, command, negative=False):
     request = bytes.fromhex(command)
-    if payload[:2] != bytes([request[0] + 0x40, request[1]]):
+    pending = bytes([0x7F, request[0], 0x78])
+    frames = {bytes.fromhex(line) for line in text.splitlines() if line.strip()}
+    terminal = {frame: physical_payload(frame) for frame in frames}
+    terminal = {frame: payload for frame, payload in terminal.items() if payload != pending}
+    if len(terminal) != 1:
+        raise ValueError("absent or conflicting frames")
+    frame, payload = terminal.popitem()
+    if negative:
+        valid = len(payload) == 3 and payload[:2] == pending[:2]
+    elif command == "1802FF00":
+        valid = len(payload) >= 2 and payload[0] == 0x58 and len(payload) == 2 + payload[1] * 3
+    else:
+        valid = payload[:2] == bytes([request[0] + 0x40, request[1]])
+    if not valid:
         raise ValueError("response SID or identifier mismatch")
     return frame
 
 
-def select_recording(path, document=None, epoch=None):
+def select_recording(path, document=None, epoch=None, scan_id=None):
     """Select one physical session and connection epoch with all three blocks."""
     sources = {}
-    packets = defaultdict(lambda: defaultdict(list))
+    event_indices = Counter()
+    recorded = defaultdict(lambda: defaultdict(list))
+    scan_records = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
     for name, row in events(path):
+        event_index = event_indices[name]
+        event_indices[name] += 1
         if document is not None and name != document:
             continue
         if row.get("type") == "session_start":
@@ -45,11 +68,16 @@ def select_recording(path, document=None, epoch=None):
             continue
         mode = row.get("type")
         command = row.get("command", "")
-        if mode == "kwp_block" and row.get("status") == "RAW_RECEIVED":
+        status = row.get("status")
+        timed = mode == "kwp_block" or mode == "dtc_result"
+        if mode == "kwp_block" and status == "RAW_RECEIVED":
             command = command[:4]
             if command not in ("21B0", "21B1", "21B2"):
                 continue
-        elif mode == "kwp_local_discovery_result" and row.get("status") == "SUPPORTED":
+        elif mode == "dtc_result" and status == "LIST_RECEIVED":
+            if command != "1802FF00":
+                continue
+        elif mode == "kwp_local_discovery_result" and status in ("SUPPORTED", "NEGATIVE_RESPONSE"):
             if row.get("scan_role") not in ("DISCOVERY", "IDENTIFICATION") or not read_command(command):
                 continue
         else:
@@ -58,12 +86,29 @@ def select_recording(path, document=None, epoch=None):
         if epoch is not None and seen_epoch != epoch:
             continue
         try:
-            frame = strict_reply(row.get("raw_hex") or "", command)
+            frame = strict_reply(row.get("raw_hex") or "", command, status == "NEGATIVE_RESPONSE")
+            stamp = row.get("response_received_at") or row.get("timestamp")
+            received = round(datetime.fromisoformat(stamp).timestamp() * 1_000_000_000) if timed and stamp else None
         except ValueError:
             continue
-        packets[name, seen_epoch][command].append(frame)
-    for (name, token), blocks in packets.items():
+        key = name, seen_epoch
+        reply = RecordedReply(frame, received, row.get("command_id"), event_index)
+        if timed:
+            recorded[key][command].append(reply)
+        else:
+            scan_records[key][row.get("scan_id")][command].append(reply)
+    for name, token in dict.fromkeys([*recorded, *scan_records]):
+        key = name, token
+        scans = scan_records[key]
+        if scan_id is not None and scan_id not in scans:
+            continue
+        selected = scans[scan_id] if scan_id is not None else max(scans.values(), key=len, default={})
+        blocks = dict(selected | recorded[key])
         if all("21" + identifier in blocks for identifier in BLOCKS):
+            for command, replies in blocks.items():
+                timed_replies = [reply for reply in replies if reply.received_ns is not None]
+                if timed_replies:
+                    blocks[command] = sorted(timed_replies, key=lambda reply: reply.received_ns)
             return name, token, dict(blocks)
     raise ValueError("No matching vehicle session/epoch with verified B0, B1 and B2")
 
@@ -100,20 +145,53 @@ def kwp_frame(payload):
 
 
 class VirtualElm:
-    def __init__(self, packets, patches=(), freeze=False):
-        self.packets = dict(packets)
+    def __init__(self, packets, patches=(), freeze=False, now=monotonic_ns):
+        self.packets = {
+            command: [sample if isinstance(sample, RecordedReply) else RecordedReply(sample) for sample in samples]
+            for command, samples in packets.items()
+        }
         self.modified = set()
         self.freeze = freeze
+        self.now = now
         for command, index, value in patches:
-            self.packets[command] = [patched(frame, {index: value}) for frame in self.packets[command]]
+            self.packets[command] = [replace(sample, frame=patched(sample.frame, {index: value}))
+                                     for sample in self.packets[command]]
             self.modified.add(command)
-        self.cursor = Counter()
+        self.times = {command: [sample.received_ns for sample in samples]
+                      for command, samples in self.packets.items() if samples[0].received_ns is not None}
+        # Anchor to telemetry, even if a DTC result happens to precede the first poll.
+        self.capture_start = min((points[0] for command, points in self.times.items()
+                                  if command in ("21B0", "21B1", "21B2")), default=0)
         self.reset()
 
     def reset(self):
         self.echo = self.spaces = True
         self.linefeeds = self.headers = self.ready = self.session = False
         self.user_protocol = 0
+        self.playback_started = None
+        self.last_samples = {}
+
+    def replay_reply(self, command):
+        samples = self.packets.get(command)
+        if not samples:
+            return None, 0
+        timestamps = self.times.get(command)
+        if timestamps is None:
+            # One selected scan may have repeated identical replies. Conflicts are unknown.
+            if len({sample.frame for sample in samples}) != 1 and command not in ("21B0", "21B1", "21B2"):
+                return None, 0
+            return samples[0], 0
+        if self.freeze:
+            return samples[0], 0
+        if self.playback_started is None:
+            self.playback_started = self.now()
+        virtual_now = self.capture_start + self.now() - self.playback_started
+        index = bisect_right(timestamps, virtual_now) - 1
+        if index >= 0:
+            return samples[index], 0
+        # The first response can arrive at its recorded relative time.
+        wait_ns = timestamps[0] - virtual_now
+        return (samples[0], wait_ns) if wait_ns <= 2_000_000_000 else (None, 0)
 
     def adapter(self, cmd):
         if cmd in ("ATZ", "ATWS", "ATI"):
@@ -130,7 +208,7 @@ class VirtualElm:
         if cmd == "ATDPN":
             return "A5" if not self.user_protocol else "5"
         if cmd == "ATRV":
-            data = physical_payload(self.packets["21B0"][0])[2:]
+            data = physical_payload(self.packets["21B0"][0].frame)[2:]
             return f"{data[18] / 10:.1f}V" if len(data) == 28 and data[18] != 0xFF else "?"
         flags = {"E": "echo", "L": "linefeeds", "S": "spaces", "H": "headers"}
         if re.fullmatch(r"AT[ELSH][01]", cmd):
@@ -150,29 +228,30 @@ class VirtualElm:
     def exchange(self, raw):
         cmd = "".join(raw.decode("ascii", "replace").upper().split())
         echo = self.echo
-        origin = "synthetic"
+        origin = "adapter_simulation"
         frame = None
+        sample = None
+        wait_ns = 0
         if cmd.startswith("AT"):
             answer = self.adapter(cmd)
         elif cmd == "1081" and self.ready:
+            if not self.session:
+                self.playback_started = None
+                self.last_samples.clear()
             self.session = True
             frame = kwp_frame(b"\x50\x81")
         elif cmd in ("3E", "3E01") and self.session:
             frame = kwp_frame(b"\x7e")
-        elif cmd == "1802FF00" and self.session:
-            frame = kwp_frame(b"\x58\x00")
         else:
             request = cmd[:-1] if re.fullmatch(r"21[0-9A-F]{2}[1-9]", cmd) else cmd
-            if read_command(request) and self.session:
-                samples = self.packets.get(request)
-                if samples:
-                    i = self.cursor[request] % len(samples)
-                    frame = samples[i]
-                    if not self.freeze:
-                        self.cursor[request] += 1
+            if (read_command(request) or request == "1802FF00") and self.session:
+                sample, wait_ns = self.replay_reply(request)
+                if sample is not None:
+                    frame = sample.frame
                     origin = "patched_replay" if request in self.modified else "recorded_vehicle_replay"
                 else:
-                    frame = kwp_frame(bytes([0x7F, int(request[:2], 16), 0x31]))
+                    answer = "NO DATA"
+                    origin = "unsupported_by_replay"
             else:
                 answer = "NO DATA" if read_command(request) or re.fullmatch(r"01[0-9A-F]{2}", cmd) else "?"
         payload = physical_payload(frame) if frame else None
@@ -185,6 +264,11 @@ class VirtualElm:
                    tx_hex=raw.hex().upper(), rx_hex=rx.hex().upper(),
                    frame_hex=frame.hex().upper() if frame else None,
                    payload_hex=payload.hex().upper() if payload else None, response=answer)
+        if sample is not None:
+            row.update(recorded_event_index=sample.event_index, recorded_command_id=sample.command_id,
+                       recorded_received_ns=sample.received_ns, delay_ns=wait_ns,
+                       repeated_sample=self.last_samples.get(request) == sample)
+            self.last_samples[request] = sample
         return rx, row
 
 
@@ -198,6 +282,9 @@ class ElmHandler(socketserver.StreamRequestHandler):
                 if value == b"\r":
                     if buf:
                         response, info = adapter.exchange(bytes(buf) + value)
+                        if info.get("delay_ns"):
+                            sleep(info["delay_ns"] / 1_000_000_000)
+                        info.update(recorded_document=self.server.document, recorded_epoch=self.server.epoch)
                         if self.server.journal:
                             self.server.journal.write(json.dumps(info) + "\n")
                             self.server.journal.flush()
@@ -213,11 +300,12 @@ class ElmHandler(socketserver.StreamRequestHandler):
 
 
 def serve(args):
-    _, _, packets = select_recording(args.source, args.document, args.epoch)
+    document, epoch, packets = select_recording(args.source, args.document, args.epoch, args.scan_id)
     VirtualElm(packets, args.set, args.freeze)  # Reject out-of-range edits before binding.
     dest = args.journal.open("x", encoding="utf-8") if args.journal else nullcontext()
     with dest as journal, socketserver.TCPServer((args.host, args.port), ElmHandler) as server:
         server.packets, server.patches, server.freeze, server.journal = packets, args.set, args.freeze, journal
+        server.document, server.epoch = document, epoch
         print(f"Virtual ECU {server.server_address[0]}:{server.server_address[1]}", flush=True)
         try:
             server.serve_forever()
@@ -326,6 +414,7 @@ def main():
     server.add_argument("source", type=Path)
     server.add_argument("--document", help="exact ZIP member name")
     server.add_argument("--epoch", type=int)
+    server.add_argument("--scan-id", help="use one exact recorded discovery pass")
     server.add_argument("--host", default="127.0.0.1")
     server.add_argument("--port", type=int, default=35000)
     server.add_argument("--set", type=byte_patch, action="append", default=[])

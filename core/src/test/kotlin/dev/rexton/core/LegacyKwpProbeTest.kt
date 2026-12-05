@@ -55,7 +55,7 @@ class LegacyKwpProbeTest {
             assertEquals("RAW_RECEIVED", b2.status)
             assertEquals(listOf(0x61, 0xB2), b2.messages.single().payload.take(2))
             assertSame(b2, seen.last())
-            assertEquals(21, KwpFieldInspector.inspect(b2).size)
+            assertEquals(26, KwpFieldInspector.inspect(b2).size)
 
             val noData = KwpResponses.parse(reply(LegacyKwpCommand.BLOCK_B2, "NO DATA"))
             assertEquals("NO_DATA", noData.status)
@@ -76,7 +76,7 @@ class LegacyKwpProbeTest {
             return (bytes + (bytes.sum() and 255)).joinToString("") { "%02X".format(it) }
         }
         val command = LegacyKwpCommand.BLOCK_B2
-        for ((size, expectedFields) in listOf(1 to 1, 3 to 3, 26 to 21, 45 to 45)) {
+        for ((size, expectedFields) in listOf(1 to 1, 3 to 3, 26 to 26, 45 to 45)) {
             val block = KwpResponses.parse(reply(command, raw(0x10, 0xB2, size)))
             assertEquals("RAW_RECEIVED", block.status)
             val fields = KwpFieldInspector.inspect(block)
@@ -86,7 +86,7 @@ class LegacyKwpProbeTest {
                     it.raw == listOf(it.byteOffset)
             })
             if (size == 26) {
-                assertEquals(listOf(0, 1, 2, 3, 4, 5, 6, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25), fields.map { it.byteOffset })
+                assertEquals((0..25).toList(), fields.map { it.byteOffset })
             } else {
                 assertTrue(fields.all { it.value == null && it.status == "UNRECOGNIZED_LAYOUT" })
             }

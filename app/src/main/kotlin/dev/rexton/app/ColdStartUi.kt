@@ -10,11 +10,15 @@ import kotlinx.coroutines.delay
 @Composable
 internal fun ColdStartControls(s: DiagnosticState,m: DiagnosticsActions) {
     var compare by rememberSaveable(s.connectionId) { mutableStateOf(false) }
+    var captureB2 by rememberSaveable(s.connectionId) { mutableStateOf(false) }
     val active=s.coldStart && s.polling
     if(!s.polling && s.connected && !s.busy && !s.reconnecting) {
-        Button(onClick={m.startColdStart(compare)}) {
+        Button(onClick={m.startColdStart(compare, captureB2)}) {
             Text("Записать холодный запуск")
         }
+        FilterChip(captureB2, { captureB2 = !captureB2 }, { Text("Записывать кандидаты накала и PTC · B2") })
+        if (captureB2) Text("Дополнительный кадр примерно раз в секунду уменьшает частоту B0/B1.",
+            style = MaterialTheme.typography.bodySmall)
         if(s.mode01Comparable) {
             ActionGroup {
                 FilterChip(compare,{compare=!compare},{Text("Сравнивать с Mode 01")})

@@ -145,10 +145,17 @@ private fun kwpValueStatus(status: String)=when(status) {
     } }},confirmButton={TextButton(onClick=onDismiss){Text("Закрыть")}})
 }
 
+internal fun DtcWatchMode.title(): String = when (this) {
+    DtcWatchMode.OFF -> "Выкл."
+    DtcWatchMode.CHECK_ENGINE -> "По лампе Check Engine"
+    else -> "$seconds с"
+}
+
 @Composable internal fun DtcWatchSettings(s:DiagnosticState,m:DiagnosticsViewModel) {
-    ActionGroup { DtcWatch.intervals.forEach { seconds ->
-        FilterChip(selected=s.dtcWatchSeconds==seconds,onClick={m.setDtcWatchSeconds(seconds)},label={Text(if(seconds==0)"Выкл."else"$seconds с")})
+    ActionGroup { DtcWatchMode.entries.forEach { mode ->
+        FilterChip(selected=s.dtcWatchMode==mode, onClick={m.setDtcWatchMode(mode)}, label={Text(mode.title())})
     } }
     Text(s.dtcWatchStatus,style=MaterialTheme.typography.bodySmall)
-    Text("Чтение между циклами показателей. Метка означает время обнаружения, не возникновения ошибки. Стирание выполняется вручную.",style=MaterialTheme.typography.bodySmall)
+    Text("Режим по лампе читает DTC один раз при переходе B2[24] из 0 в 1, подтверждённом двумя кадрами.",
+        style=MaterialTheme.typography.bodySmall)
 }

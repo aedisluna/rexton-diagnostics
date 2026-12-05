@@ -82,22 +82,35 @@ object KwpFieldInspector {
             interpretationNote = "Разница с B0 не превышала 0,1 В в 3200 из 3204 близких пар.",
             supportingSources = listOf(B2_EVIDENCE), confidence = MeasurementConfidence.EMPIRICALLY_SUPPORTED
         )
-        return listOf(voltageField) + b2Fields.map { field ->
+        val candidates = b2Fields.map { field ->
             val raw = data[field.offset]
             val evidence = when (field.offset) {
-                5, 6 -> "В 900044 B2[5] — выключатель, B2[6] — сигнал давления. HobDrive указывает обратный порядок. В архиве оба байта оставались нулевыми."
+                2, 3, 4 -> "B2[2]=B2[4] во всех 2541 кадрах нового архива, B2[3] отличался в 44. Назначение каждой позиции требует сверки с педалью."
+                5, 6 -> "В 900044 B2[5] — выключатель, B2[6] — сигнал давления. HobDrive указывает обратный порядок. В новом архиве оба байта нулевые."
+                13, 23 -> "В новом архиве все значения нулевые, в том числе в ближайшем кадре к одной прокрутке. Нужна запись холодного запуска и независимый сигнал."
                 14, 15 -> "В архиве предполагаемые реле PTC переключались по отдельности и вместе. Значение 01 встречалось при ОЖ 51–65 °C."
-                22 -> "Совпадал с B0[22] во всех 3202 близких парах. Оба байта сбросились при остановке двигателя. Профили связывают поле с вентилятором."
-                24 -> "Три эпизода P1235 со статусом 0x60 совпали с 01. После сброса поле возвращалось к 00. При P1235 со статусом 0x40 поле оставалось 00."
+                22 -> "В новом архиве 2532/2541 совпадений с ближайшим B0[22]. Названия в профилях расходятся с подписью Scan-100."
+                24 -> "Четыре подъёма в одной записи, возвраты к нулю после очистки DTC. Требуется независимая запись лампы."
                 else -> "Название по профилю Rexton 2.7 C2I. Полярность состояния на машине не проверена."
             }
-            val empiricallySupported = field.offset in setOf(14, 15, 24)
+            val empiricallySupported = field.offset in setOf(2, 3, 4, 14, 15)
             KwpFieldCandidate(
                 id = "b2_state_${field.offset}", title = field.title, request = request,
                 byteOffset = field.offset, raw = listOf(raw), value = null, unit = null, formula = null,
                 sourceLine = field.sourceLine, status = "RAW_BYTE_ONLY", roleCandidate = "SWITCH_OR_OUTPUT_CANDIDATE",
-                interpretationNote = evidence, supportingSources = listOf(B2_EVIDENCE),
-                confidence = if (empiricallySupported) MeasurementConfidence.HIGH_CONFIDENCE else MeasurementConfidence.HYPOTHESIS
+                interpretationNote = evidence, supportingSources = listOf(B2_EVIDENCE, KwpObservedProfile.EVIDENCE),
+                confidence = when {
+                    field.offset == 24 -> MeasurementConfidence.HIGH_CONFIDENCE
+                    empiricallySupported -> MeasurementConfidence.EMPIRICALLY_SUPPORTED
+                    else -> MeasurementConfidence.HYPOTHESIS
+                }
+            )
+        }.associateBy(KwpFieldCandidate::byteOffset)
+        return data.mapIndexed { index, raw ->
+            if (index == 0) voltageField else candidates[index] ?: KwpFieldCandidate(
+                "b2_raw_$index", "Байт B2[$index]", request, index, listOf(raw),
+                null, null, null, null, "UNASSIGNED_RAW_BYTE",
+                supportingSources = listOf(KwpObservedProfile.EVIDENCE)
             )
         }
     }
@@ -107,6 +120,7 @@ object KwpFieldInspector {
         val (id, length) = when (request) {
             LegacyKwpCommand.BLOCK_B0 -> 0xB0 to KwpResearchProfile.fingerprint.b0DataBytes
             LegacyKwpCommand.BLOCK_B1 -> 0xB1 to KwpResearchProfile.fingerprint.b1DataBytes
+            LegacyKwpCommand.BLOCK_B2 -> 0xB2 to B2_OBSERVED_LENGTH
             else -> return emptyList()
         }
         var result: List<Int>? = null
@@ -131,7 +145,7 @@ object KwpFieldInspector {
             if (result != null && result != data) return emptyList()
             result = data
         }
-        return result?.let { inspectData(request, it) }.orEmpty()
+        return result?.let { if (request == LegacyKwpCommand.BLOCK_B2) inspectB2(it) else inspectData(request, it) }.orEmpty()
     }
 
     private fun inspectData(request: LegacyKwpCommand, data: List<Int>): List<KwpFieldCandidate> {

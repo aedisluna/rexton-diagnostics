@@ -15,10 +15,10 @@ class KwpLocalDiscoveryTest {
     private fun reply(command: KwpExplorerRead, body: String, status: ReplyStatus = ReplyStatus.OK) =
         ElmReply(command, body, status, attempt = 1, commandId = 12)
 
-    private fun sample(command: KwpExplorerRead, speed: Int = 0, b0Length: Int = 28): ElmReply {
+    private fun sample(command: KwpExplorerRead, speed: Int = 0, b0Length: Int = 28, engine: Int = 2): ElmReply {
         val data = when (command) {
             KwpLocalRead(0xB0) -> List(b0Length) { if (it == 21) speed else 0 }
-            KwpLocalRead(0xB1) -> List(45) { if (it == 33) 2 else 0 }
+            KwpLocalRead(0xB1) -> List(45) { if (it == 33) engine else 0 }
             else -> emptyList()
         }
         return reply(command, frame(*(listOf(command.service + 0x40, command.identifier) + data).toIntArray()))
@@ -29,7 +29,16 @@ class KwpLocalDiscoveryTest {
             fun read(body: String) = KwpLocalDiscovery.interpret(request, reply(request, body), 1.0)
             val service = request.service
 
-            assertEquals(KwpLocalStatus.SUPPORTED, read(frame(service + 0x40, request.identifier)).status)
+            val same = frame(service + 0x40, request.identifier, 0)
+            assertEquals(KwpLocalStatus.SUPPORTED, read(same).status)
+            assertEquals(listOf(0), read("$same\r$same").data)
+            assertEquals(KwpLocalStatus.UNVERIFIED_RESPONSE, read(same.dropLast(4)).status)
+            val headerless = read("%02X%02X".format(service + 0x40, request.identifier))
+            assertEquals(KwpLocalStatus.UNVERIFIED_RESPONSE, headerless.status)
+            assertTrue(headerless.payloadOnly)
+            assertNull(headerless.data)
+            assertEquals(KwpLocalStatus.UNVERIFIED_RESPONSE,
+                read(same + "\r" + frame(service + 0x40, request.identifier, 1)).status)
             assertEquals(KwpLocalStatus.UNVERIFIED_RESPONSE, read(frame(service + 0x40, request.identifier + 1)).status)
             assertEquals(KwpLocalStatus.UNVERIFIED_RESPONSE, read(frame(service + 0x40, request.identifier, ecu = 0x11)).status)
             assertEquals(KwpLocalStatus.UNVERIFIED_RESPONSE, read(frame(service + 0x40, request.identifier).dropLast(2) + "00").status)
@@ -71,7 +80,8 @@ class KwpLocalDiscoveryTest {
     @Test fun onlyDocumentedIdentificationOptionsAndManualSingleRead() = runTest {
         val requests = listOf(
             KwpExplorerPlan.identification() to listOf("1A80", "1A81", "1A90", "1A91", "1A9A"),
-            KwpExplorerPlan.single(0xDF) to listOf("21DF")
+            KwpExplorerPlan.single(0xDF) to listOf("21DF"),
+            KwpExplorerPlan.observedProfile() to listOf("2140", "2100", "2101", "2102", "21DF", "2130", "21A8", "2150")
         )
         for ((plan, expected) in requests) {
             val actual = mutableListOf<String>()
@@ -115,7 +125,26 @@ class KwpLocalDiscoveryTest {
             }, save = { exchange, role, _ -> results += exchange.request.wire to role })
             assertEquals(expected, end)
             assertEquals("21B0" to KwpExplorerRole.LIVENESS, results[4])
-            assertEquals(if (check == 0) 16 else 5, results.size)
+            assertEquals(if (check == 0) 17 else 5, results.size)
+        }
+    }
+
+    @Test fun stopsWhenParkedEngineStartsBetweenChecksOrItsStateIsUnknown() = runTest {
+        for ((newState, expected) in listOf(
+            2 to KwpLocalEnd.ENGINE_STATE_CHANGED, 255 to KwpLocalEnd.ENGINE_STATE_UNVERIFIED
+        )) {
+            var checks = 0
+            var clock = 0L
+            val commands = mutableListOf<String>()
+            val result = KwpLocalDiscovery.scan(KwpExplorerPlan.range(KwpLocalRange.PRIORITY), { true }, query = {
+                commands += it.wire
+                if (it.wire == "21B3") clock += 2_000_000_000L
+                sample(it, engine = if (checks == 1) 0 else newState)
+            }, nowNanos = { clock }) { _, role, _ ->
+                if (role == KwpExplorerRole.PARKED_CHECK) checks++
+            }
+            assertEquals(expected, result)
+            assertEquals(listOf("21B0", "21B1", "21B3", "21B0", "21B1"), commands)
         }
     }
 

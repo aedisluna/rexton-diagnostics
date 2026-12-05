@@ -107,7 +107,11 @@ object KwpResponses {
     internal fun fromTarget(m: ObdMessage): Boolean {
         if(m.ecu!="10" || !m.payloadBoundaryKnown || !m.rawHex.drop(2).startsWith("F110"))return false
         val bytes=runCatching{m.rawHex.chunked(2).map{it.toInt(16)}}.getOrNull() ?: return false
-        val headerLength=if(bytes[0] and 0x3F==0)4 else 3
-        return bytes.size==headerLength+m.payload.size+1 && bytes.dropLast(1).sum() and 255==bytes.last() && bytes.drop(headerLength).dropLast(1)==m.payload
+        if (bytes.size < 5 || bytes[0] and 0xC0 != 0x80) return false
+        val compactLength = bytes[0] and 0x3F
+        val headerLength = if (compactLength == 0) 4 else 3
+        val claimedLength = if (headerLength == 4) bytes[3] else compactLength
+        return claimedLength == m.payload.size && bytes.size == headerLength + claimedLength + 1 &&
+            bytes.dropLast(1).sum() and 255 == bytes.last() && bytes.drop(headerLength).dropLast(1) == m.payload
     }
 }

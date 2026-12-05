@@ -262,6 +262,11 @@ private fun LocalDiscoveryControls(state: DiagnosticState, actions: DiagnosticsA
             Text("ECU Identification · 1A")
         }
     }
+    OutlinedButton(onClick = { actions.exploreEcu(KwpExplorerPlan.observedProfile()) }, enabled = enabled) {
+        Text("Прочитать поля ECU · 21")
+    }
+    state.observedEcu?.takeIf { state.hasLocalDiscoverySession && it.connectionEpoch == state.connectionId }
+        ?.let { ObservedEcuDetails(it) }
     if (progress != null) {
         val status = when (progress.end) {
             KwpLocalEnd.RUNNING -> if (progress.stopRequested) "Остановка после текущего ответа" else "Поиск идёт"
@@ -273,6 +278,8 @@ private fun LocalDiscoveryControls(state: DiagnosticState, actions: DiagnosticsA
             KwpLocalEnd.CONNECTION_LOST -> "Поиск остановлен: связь прервана"
             KwpLocalEnd.VEHICLE_MOVING -> "Поиск остановлен: автомобиль движется"
             KwpLocalEnd.SPEED_UNVERIFIED -> "Поиск остановлен: скорость не подтверждена"
+            KwpLocalEnd.ENGINE_STATE_UNVERIFIED -> "Поиск остановлен: состояние двигателя не подтверждено"
+            KwpLocalEnd.ENGINE_STATE_CHANGED -> "Поиск остановлен: состояние двигателя изменилось"
         }
         Text("${progress.plan.label} · $status", style = MaterialTheme.typography.titleSmall)
         if (progress.running) {
@@ -339,7 +346,7 @@ private fun LocalDiscoveryControls(state: DiagnosticState, actions: DiagnosticsA
             }
         }
         if(s.legacyProfile && s.dataSource!="recording")item {
-            TechnicalDetails("dtc-watch-settings",if(s.dtcWatchSeconds==0)"Авточтение выключено"else"Авточтение · ${s.dtcWatchSeconds} с"){DtcWatchSettings(s,m)}
+            TechnicalDetails("dtc-watch-settings","Авточтение · ${s.dtcWatchMode.title()}"){DtcWatchSettings(s,m)}
         }
         item {
             TechnicalDetails("dtc-results","Результаты запросов") {

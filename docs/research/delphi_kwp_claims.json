@@ -1,0 +1,1818 @@
+{
+  "schema_version": 1,
+  "pdf": {
+    "url": "https://www.web-automobile.com/pdf/dv/DV4TED4_systeme__common_rail_Delphy.pdf",
+    "sha256": "fa8282909bb2809c8fc795f0018a7c668602eacbdb681e779c1cf31b652d040e",
+    "pages": 1132,
+    "internal_spec": "R6510189 issue 5.0"
+  },
+  "archive_sha256": "e69bd3f725a5ef41a216899ffd3b4858ed72b7dad90fdefdd6221369bec820ac",
+  "ecu_scope": "Rexton 2008 D27DT AT; ECU 10; ISO 14230-4 fast init; session 1081",
+  "evidence_status": "vehicle_identity_unconfirmed",
+  "frame_totals": {
+    "21B0": 7472,
+    "21B1": 7467,
+    "21B2": 2541,
+    "scan_frames_verified": 382
+  },
+  "scans": [
+    {
+      "count": 126,
+      "unique_commands": 126,
+      "states": {
+        "STOPPED": 119,
+        "RUNNING": 7
+      },
+      "status": {
+        "NEGATIVE_RESPONSE": 120,
+        "SUPPORTED": 6
+      },
+      "nrc_hex": {
+        "12": 120
+      }
+    },
+    {
+      "count": 256,
+      "unique_commands": 256,
+      "states": {
+        "RUNNING": 256
+      },
+      "status": {
+        "NEGATIVE_RESPONSE": 245,
+        "SUPPORTED": 11
+      },
+      "nrc_hex": {
+        "12": 242,
+        "33": 2,
+        "22": 1
+      }
+    }
+  ],
+  "scan_positives": {
+    "2100": {
+      "data_length": 16,
+      "event_index": 3247,
+      "command_id": 411
+    },
+    "2101": {
+      "data_length": 16,
+      "event_index": 3268,
+      "command_id": 414
+    },
+    "2102": {
+      "data_length": 16,
+      "event_index": 3274,
+      "command_id": 415
+    },
+    "2130": {
+      "data_length": 19,
+      "event_index": 3595,
+      "command_id": 473
+    },
+    "2140": {
+      "data_length": 36,
+      "event_index": 3722,
+      "command_id": 495
+    },
+    "2150": {
+      "data_length": 4,
+      "event_index": 3832,
+      "command_id": 515
+    },
+    "21A8": {
+      "data_length": 6,
+      "event_index": 4452,
+      "command_id": 627
+    },
+    "21B0": {
+      "data_length": 28,
+      "event_index": 4524,
+      "command_id": 639
+    },
+    "21B1": {
+      "data_length": 45,
+      "event_index": 4532,
+      "command_id": 640
+    },
+    "21B2": {
+      "data_length": 26,
+      "event_index": 4539,
+      "command_id": 641
+    },
+    "21DF": {
+      "data_length": 47,
+      "event_index": 4777,
+      "command_id": 683
+    }
+  },
+  "regular_telemetry_byte_coverage": {
+    "B0": [
+      {
+        "byte": 0,
+        "distinct_values": 29,
+        "raw_min": 80,
+        "raw_max": 108,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [],
+        "status": "unmapped"
+      },
+      {
+        "byte": 1,
+        "distinct_values": 29,
+        "raw_min": 80,
+        "raw_max": 108,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "fuel_temp"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 2,
+        "distinct_values": 136,
+        "raw_min": 98,
+        "raw_max": 250,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [],
+        "status": "unmapped"
+      },
+      {
+        "byte": 3,
+        "distinct_values": 138,
+        "raw_min": 98,
+        "raw_max": 248,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "boost_pressure"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 4,
+        "distinct_values": 189,
+        "raw_min": 0,
+        "raw_max": 255,
+        "raw_zero_count": 4082,
+        "raw_ff_count": 2,
+        "map_entries": [
+          "pedal_4"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 5,
+        "distinct_values": 188,
+        "raw_min": 0,
+        "raw_max": 255,
+        "raw_zero_count": 4084,
+        "raw_ff_count": 2,
+        "map_entries": [
+          "pedal_5"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 6,
+        "distinct_values": 189,
+        "raw_min": 0,
+        "raw_max": 255,
+        "raw_zero_count": 4081,
+        "raw_ff_count": 2,
+        "map_entries": [
+          "pedal_6"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 7,
+        "distinct_values": 107,
+        "raw_min": 0,
+        "raw_max": 130,
+        "raw_zero_count": 163,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "rail_b0_7"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 8,
+        "distinct_values": 107,
+        "raw_min": 0,
+        "raw_max": 130,
+        "raw_zero_count": 163,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "rail_b0_8"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 9,
+        "distinct_values": 2,
+        "raw_min": 102,
+        "raw_max": 103,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [],
+        "status": "unmapped"
+      },
+      {
+        "byte": 10,
+        "distinct_values": 2,
+        "raw_min": 102,
+        "raw_max": 103,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "baro"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 11,
+        "distinct_values": 38,
+        "raw_min": 87,
+        "raw_max": 134,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [],
+        "status": "unmapped"
+      },
+      {
+        "byte": 12,
+        "distinct_values": 38,
+        "raw_min": 87,
+        "raw_max": 134,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "coolant"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 13,
+        "distinct_values": 40,
+        "raw_min": 48,
+        "raw_max": 87,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [],
+        "status": "unmapped"
+      },
+      {
+        "byte": 14,
+        "distinct_values": 40,
+        "raw_min": 48,
+        "raw_max": 87,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "intake_air"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 15,
+        "distinct_values": 1,
+        "raw_min": 50,
+        "raw_max": 50,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [],
+        "status": "unmapped"
+      },
+      {
+        "byte": 16,
+        "distinct_values": 2,
+        "raw_min": 49,
+        "raw_max": 50,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [],
+        "status": "unmapped"
+      },
+      {
+        "byte": 17,
+        "distinct_values": 1,
+        "raw_min": 26,
+        "raw_max": 26,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [],
+        "status": "unmapped"
+      },
+      {
+        "byte": 18,
+        "distinct_values": 17,
+        "raw_min": 102,
+        "raw_max": 141,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "voltage_b0"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 19,
+        "distinct_values": 155,
+        "raw_min": 51,
+        "raw_max": 227,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [],
+        "status": "unmapped"
+      },
+      {
+        "byte": 20,
+        "distinct_values": 100,
+        "raw_min": 23,
+        "raw_max": 135,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "maf"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 21,
+        "distinct_values": 104,
+        "raw_min": 0,
+        "raw_max": 103,
+        "raw_zero_count": 1999,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "speed"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 22,
+        "distinct_values": 2,
+        "raw_min": 0,
+        "raw_max": 1,
+        "raw_zero_count": 38,
+        "raw_ff_count": 0,
+        "map_entries": [],
+        "status": "unmapped"
+      },
+      {
+        "byte": 23,
+        "distinct_values": 7,
+        "raw_min": 0,
+        "raw_max": 6,
+        "raw_zero_count": 772,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "gear"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 24,
+        "distinct_values": 66,
+        "raw_min": 0,
+        "raw_max": 88,
+        "raw_zero_count": 143,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "knock_1"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 25,
+        "distinct_values": 50,
+        "raw_min": 0,
+        "raw_max": 73,
+        "raw_zero_count": 143,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "knock_2"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 26,
+        "distinct_values": 1,
+        "raw_min": 103,
+        "raw_max": 103,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [],
+        "status": "unmapped"
+      },
+      {
+        "byte": 27,
+        "distinct_values": 16,
+        "raw_min": 226,
+        "raw_max": 241,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [],
+        "status": "unmapped"
+      }
+    ],
+    "B1": [
+      {
+        "byte": 0,
+        "distinct_values": 19,
+        "raw_min": 101,
+        "raw_max": 141,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "voltage_b1"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 1,
+        "distinct_values": 193,
+        "raw_min": 0,
+        "raw_max": 255,
+        "raw_zero_count": 4093,
+        "raw_ff_count": 2,
+        "map_entries": [
+          "pedal_b1_raw"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 2,
+        "distinct_values": 89,
+        "raw_min": 0,
+        "raw_max": 97,
+        "raw_zero_count": 525,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "fuel_total"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 3,
+        "distinct_values": 76,
+        "raw_min": 0,
+        "raw_max": 91,
+        "raw_zero_count": 161,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "rpm"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 4,
+        "distinct_values": 166,
+        "raw_min": 50,
+        "raw_max": 230,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "torque"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 5,
+        "distinct_values": 38,
+        "raw_min": 87,
+        "raw_max": 134,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [],
+        "status": "unmapped"
+      },
+      {
+        "byte": 6,
+        "distinct_values": 40,
+        "raw_min": 48,
+        "raw_max": 87,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [],
+        "status": "unmapped"
+      },
+      {
+        "byte": 7,
+        "distinct_values": 136,
+        "raw_min": 98,
+        "raw_max": 248,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "boost_target"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 8,
+        "distinct_values": 101,
+        "raw_min": 101,
+        "raw_max": 216,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [],
+        "status": "unmapped"
+      },
+      {
+        "byte": 9,
+        "distinct_values": 101,
+        "raw_min": 25,
+        "raw_max": 132,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "rail_target"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 10,
+        "distinct_values": 97,
+        "raw_min": 24,
+        "raw_max": 139,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [],
+        "status": "unmapped"
+      },
+      {
+        "byte": 11,
+        "distinct_values": 181,
+        "raw_min": 0,
+        "raw_max": 229,
+        "raw_zero_count": 160,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "turbo_duty"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 12,
+        "distinct_values": 198,
+        "raw_min": 0,
+        "raw_max": 255,
+        "raw_zero_count": 1920,
+        "raw_ff_count": 569,
+        "map_entries": [
+          "egr_duty"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 13,
+        "distinct_values": 1,
+        "raw_min": 0,
+        "raw_max": 0,
+        "raw_zero_count": 7467,
+        "raw_ff_count": 0,
+        "map_entries": [],
+        "status": "unmapped"
+      },
+      {
+        "byte": 14,
+        "distinct_values": 79,
+        "raw_min": 27,
+        "raw_max": 123,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "egr_demand"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 15,
+        "distinct_values": 1,
+        "raw_min": 0,
+        "raw_max": 0,
+        "raw_zero_count": 7467,
+        "raw_ff_count": 0,
+        "map_entries": [],
+        "status": "unmapped"
+      },
+      {
+        "byte": 16,
+        "distinct_values": 1,
+        "raw_min": 0,
+        "raw_max": 0,
+        "raw_zero_count": 7467,
+        "raw_ff_count": 0,
+        "map_entries": [],
+        "status": "unmapped"
+      },
+      {
+        "byte": 17,
+        "distinct_values": 22,
+        "raw_min": 127,
+        "raw_max": 156,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "pilot_angle"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 18,
+        "distinct_values": 6,
+        "raw_min": 125,
+        "raw_max": 131,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "main_angle"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 19,
+        "distinct_values": 29,
+        "raw_min": 0,
+        "raw_max": 28,
+        "raw_zero_count": 312,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "pilot_fuel"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 20,
+        "distinct_values": 83,
+        "raw_min": 0,
+        "raw_max": 92,
+        "raw_zero_count": 563,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "main_fuel"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 21,
+        "distinct_values": 1,
+        "raw_min": 127,
+        "raw_max": 127,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "balance_1"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 22,
+        "distinct_values": 1,
+        "raw_min": 127,
+        "raw_max": 127,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "balance_2"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 23,
+        "distinct_values": 1,
+        "raw_min": 127,
+        "raw_max": 127,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "balance_3"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 24,
+        "distinct_values": 1,
+        "raw_min": 127,
+        "raw_max": 127,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "balance_4"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 25,
+        "distinct_values": 1,
+        "raw_min": 127,
+        "raw_max": 127,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "balance_5"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 26,
+        "distinct_values": 36,
+        "raw_min": 8,
+        "raw_max": 216,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "inlet_valve"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 27,
+        "distinct_values": 3,
+        "raw_min": 23,
+        "raw_max": 25,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "target_idle"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 28,
+        "distinct_values": 1,
+        "raw_min": 127,
+        "raw_max": 127,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "mdp_correction_1"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 29,
+        "distinct_values": 4,
+        "raw_min": 125,
+        "raw_max": 130,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "mdp_correction_2"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 30,
+        "distinct_values": 6,
+        "raw_min": 126,
+        "raw_max": 133,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "mdp_correction_3"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 31,
+        "distinct_values": 4,
+        "raw_min": 127,
+        "raw_max": 133,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "mdp_correction_4"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 32,
+        "distinct_values": 5,
+        "raw_min": 124,
+        "raw_max": 130,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "mdp_correction_5"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 33,
+        "distinct_values": 3,
+        "raw_min": 0,
+        "raw_max": 2,
+        "raw_zero_count": 161,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "engine_state"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 34,
+        "distinct_values": 1,
+        "raw_min": 1,
+        "raw_max": 1,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "start_enable"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 35,
+        "distinct_values": 1,
+        "raw_min": 0,
+        "raw_max": 0,
+        "raw_zero_count": 7467,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "mdp_1"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 36,
+        "distinct_values": 2,
+        "raw_min": 107,
+        "raw_max": 108,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "mdp_1"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 37,
+        "distinct_values": 1,
+        "raw_min": 0,
+        "raw_max": 0,
+        "raw_zero_count": 7467,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "mdp_2"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 38,
+        "distinct_values": 2,
+        "raw_min": 107,
+        "raw_max": 108,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "mdp_2"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 39,
+        "distinct_values": 1,
+        "raw_min": 0,
+        "raw_max": 0,
+        "raw_zero_count": 7467,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "mdp_3"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 40,
+        "distinct_values": 2,
+        "raw_min": 107,
+        "raw_max": 108,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "mdp_3"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 41,
+        "distinct_values": 1,
+        "raw_min": 0,
+        "raw_max": 0,
+        "raw_zero_count": 7467,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "mdp_4"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 42,
+        "distinct_values": 2,
+        "raw_min": 107,
+        "raw_max": 108,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "mdp_4"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 43,
+        "distinct_values": 1,
+        "raw_min": 0,
+        "raw_max": 0,
+        "raw_zero_count": 7467,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "mdp_5"
+        ],
+        "status": "refer_to_registry"
+      },
+      {
+        "byte": 44,
+        "distinct_values": 2,
+        "raw_min": 107,
+        "raw_max": 108,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "mdp_5"
+        ],
+        "status": "refer_to_registry"
+      }
+    ],
+    "B2": [
+      {
+        "byte": 0,
+        "distinct_values": 14,
+        "raw_min": 109,
+        "raw_max": 141,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "voltage_b2"
+        ],
+        "status": "refer_to_registry",
+        "distribution": {
+          "109": 1,
+          "120": 31,
+          "121": 2,
+          "122": 4,
+          "124": 7,
+          "125": 3,
+          "127": 1,
+          "128": 6,
+          "136": 2,
+          "137": 3,
+          "138": 114,
+          "139": 144,
+          "140": 1996,
+          "141": 227
+        }
+      },
+      {
+        "byte": 1,
+        "distinct_values": 3,
+        "raw_min": 0,
+        "raw_max": 2,
+        "raw_zero_count": 13,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "b2_1"
+        ],
+        "status": "refer_to_registry",
+        "distribution": {
+          "0": 13,
+          "1": 188,
+          "2": 2340
+        }
+      },
+      {
+        "byte": 2,
+        "distinct_values": 2,
+        "raw_min": 0,
+        "raw_max": 1,
+        "raw_zero_count": 1682,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "b2_2"
+        ],
+        "status": "refer_to_registry",
+        "distribution": {
+          "0": 1682,
+          "1": 859
+        }
+      },
+      {
+        "byte": 3,
+        "distinct_values": 2,
+        "raw_min": 0,
+        "raw_max": 1,
+        "raw_zero_count": 1702,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "b2_3"
+        ],
+        "status": "refer_to_registry",
+        "distribution": {
+          "0": 1702,
+          "1": 839
+        }
+      },
+      {
+        "byte": 4,
+        "distinct_values": 2,
+        "raw_min": 0,
+        "raw_max": 1,
+        "raw_zero_count": 1682,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "b2_4"
+        ],
+        "status": "refer_to_registry",
+        "distribution": {
+          "0": 1682,
+          "1": 859
+        }
+      },
+      {
+        "byte": 5,
+        "distinct_values": 1,
+        "raw_min": 0,
+        "raw_max": 0,
+        "raw_zero_count": 2541,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "b2_5"
+        ],
+        "status": "refer_to_registry",
+        "distribution": {
+          "0": 2541
+        }
+      },
+      {
+        "byte": 6,
+        "distinct_values": 1,
+        "raw_min": 0,
+        "raw_max": 0,
+        "raw_zero_count": 2541,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "b2_6"
+        ],
+        "status": "refer_to_registry",
+        "distribution": {
+          "0": 2541
+        }
+      },
+      {
+        "byte": 7,
+        "distinct_values": 1,
+        "raw_min": 50,
+        "raw_max": 50,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "b2_unmapped_7"
+        ],
+        "status": "refer_to_registry",
+        "distribution": {
+          "50": 2541
+        }
+      },
+      {
+        "byte": 8,
+        "distinct_values": 2,
+        "raw_min": 49,
+        "raw_max": 50,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "b2_unmapped_8"
+        ],
+        "status": "refer_to_registry",
+        "distribution": {
+          "49": 2523,
+          "50": 18
+        }
+      },
+      {
+        "byte": 9,
+        "distinct_values": 3,
+        "raw_min": 5,
+        "raw_max": 9,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "b2_unmapped_9"
+        ],
+        "status": "refer_to_registry",
+        "distribution": {
+          "5": 7,
+          "7": 1,
+          "9": 2533
+        }
+      },
+      {
+        "byte": 10,
+        "distinct_values": 2,
+        "raw_min": 8,
+        "raw_max": 9,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "b2_unmapped_10"
+        ],
+        "status": "refer_to_registry",
+        "distribution": {
+          "8": 7,
+          "9": 2534
+        }
+      },
+      {
+        "byte": 11,
+        "distinct_values": 1,
+        "raw_min": 0,
+        "raw_max": 0,
+        "raw_zero_count": 2541,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "b2_11"
+        ],
+        "status": "refer_to_registry",
+        "distribution": {
+          "0": 2541
+        }
+      },
+      {
+        "byte": 12,
+        "distinct_values": 1,
+        "raw_min": 1,
+        "raw_max": 1,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "b2_12"
+        ],
+        "status": "refer_to_registry",
+        "distribution": {
+          "1": 2541
+        }
+      },
+      {
+        "byte": 13,
+        "distinct_values": 1,
+        "raw_min": 0,
+        "raw_max": 0,
+        "raw_zero_count": 2541,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "b2_13"
+        ],
+        "status": "refer_to_registry",
+        "distribution": {
+          "0": 2541
+        }
+      },
+      {
+        "byte": 14,
+        "distinct_values": 1,
+        "raw_min": 0,
+        "raw_max": 0,
+        "raw_zero_count": 2541,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "b2_14"
+        ],
+        "status": "refer_to_registry",
+        "distribution": {
+          "0": 2541
+        }
+      },
+      {
+        "byte": 15,
+        "distinct_values": 1,
+        "raw_min": 0,
+        "raw_max": 0,
+        "raw_zero_count": 2541,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "b2_15"
+        ],
+        "status": "refer_to_registry",
+        "distribution": {
+          "0": 2541
+        }
+      },
+      {
+        "byte": 16,
+        "distinct_values": 1,
+        "raw_min": 1,
+        "raw_max": 1,
+        "raw_zero_count": 0,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "b2_16"
+        ],
+        "status": "refer_to_registry",
+        "distribution": {
+          "1": 2541
+        }
+      },
+      {
+        "byte": 17,
+        "distinct_values": 1,
+        "raw_min": 0,
+        "raw_max": 0,
+        "raw_zero_count": 2541,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "b2_17"
+        ],
+        "status": "refer_to_registry",
+        "distribution": {
+          "0": 2541
+        }
+      },
+      {
+        "byte": 18,
+        "distinct_values": 1,
+        "raw_min": 0,
+        "raw_max": 0,
+        "raw_zero_count": 2541,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "b2_18"
+        ],
+        "status": "refer_to_registry",
+        "distribution": {
+          "0": 2541
+        }
+      },
+      {
+        "byte": 19,
+        "distinct_values": 1,
+        "raw_min": 0,
+        "raw_max": 0,
+        "raw_zero_count": 2541,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "b2_19"
+        ],
+        "status": "refer_to_registry",
+        "distribution": {
+          "0": 2541
+        }
+      },
+      {
+        "byte": 20,
+        "distinct_values": 1,
+        "raw_min": 0,
+        "raw_max": 0,
+        "raw_zero_count": 2541,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "b2_20"
+        ],
+        "status": "refer_to_registry",
+        "distribution": {
+          "0": 2541
+        }
+      },
+      {
+        "byte": 21,
+        "distinct_values": 1,
+        "raw_min": 0,
+        "raw_max": 0,
+        "raw_zero_count": 2541,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "b2_unmapped_21"
+        ],
+        "status": "refer_to_registry",
+        "distribution": {
+          "0": 2541
+        }
+      },
+      {
+        "byte": 22,
+        "distinct_values": 2,
+        "raw_min": 0,
+        "raw_max": 1,
+        "raw_zero_count": 22,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "b2_22"
+        ],
+        "status": "refer_to_registry",
+        "distribution": {
+          "0": 22,
+          "1": 2519
+        }
+      },
+      {
+        "byte": 23,
+        "distinct_values": 1,
+        "raw_min": 0,
+        "raw_max": 0,
+        "raw_zero_count": 2541,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "b2_23"
+        ],
+        "status": "refer_to_registry",
+        "distribution": {
+          "0": 2541
+        }
+      },
+      {
+        "byte": 24,
+        "distinct_values": 2,
+        "raw_min": 0,
+        "raw_max": 1,
+        "raw_zero_count": 2510,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "b2_24"
+        ],
+        "status": "refer_to_registry",
+        "distribution": {
+          "0": 2510,
+          "1": 31
+        }
+      },
+      {
+        "byte": 25,
+        "distinct_values": 1,
+        "raw_min": 0,
+        "raw_max": 0,
+        "raw_zero_count": 2541,
+        "raw_ff_count": 0,
+        "map_entries": [
+          "b2_25"
+        ],
+        "status": "refer_to_registry",
+        "distribution": {
+          "0": 2541
+        }
+      }
+    ]
+  },
+  "b2_nearby_comparisons": {
+    "21B0": {
+      "pairs": 2541,
+      "0 vs 18: abs diff 0": 2298,
+      "7 vs 15: abs diff 0": 2541,
+      "8 vs 16: abs diff 0": 2509,
+      "22 vs 22: abs diff 0": 2532,
+      "22 vs 22: abs diff 1": 9,
+      "0 vs 18: abs diff 15": 1,
+      "0 vs 18: abs diff 1": 240,
+      "8 vs 16: abs diff 1": 32,
+      "0 vs 18: abs diff 2": 2
+    },
+    "21B1": {
+      "pairs": 2541,
+      "0 vs 0: abs diff 0": 2314,
+      "0 vs 0: abs diff 6": 1,
+      "0 vs 0: abs diff 1": 223,
+      "0 vs 0: abs diff 2": 3
+    },
+    "glow_ptc_phase": {
+      "13=0, B1[33]=0": 54,
+      "14=0, B1[33]=0": 54,
+      "15=0, B1[33]=0": 54,
+      "23=0, B1[33]=0": 54,
+      "13=0, B1[33]=1": 1,
+      "14=0, B1[33]=1": 1,
+      "15=0, B1[33]=1": 1,
+      "23=0, B1[33]=1": 1,
+      "13=0, B1[33]=2": 2486,
+      "14=0, B1[33]=2": 2486,
+      "15=0, B1[33]=2": 2486,
+      "23=0, B1[33]=2": 2486
+    }
+  },
+  "b2_mil_edges": [
+    {
+      "event_index": 44413,
+      "source_member_suffix": "f9df1c31",
+      "epoch": 2,
+      "utc": "2026-12-05T17:42:37.062569Z",
+      "raw_b2_24": 1,
+      "nearest_dtc_events": [
+        {
+          "event_index": 44443,
+          "b2_minus_dtc_seconds": -0.717166,
+          "type": "dtc_result",
+          "command_id": 5020
+        },
+        {
+          "event_index": 43727,
+          "b2_minus_dtc_seconds": 14.924669,
+          "type": "dtc_result",
+          "command_id": 4951
+        },
+        {
+          "event_index": 45161,
+          "b2_minus_dtc_seconds": -16.107512,
+          "type": "dtc_result",
+          "command_id": 5089
+        }
+      ]
+    },
+    {
+      "event_index": 45246,
+      "source_member_suffix": "f9df1c31",
+      "epoch": 2,
+      "utc": "2026-12-05T17:42:55.267035Z",
+      "raw_b2_24": 0,
+      "nearest_dtc_events": [
+        {
+          "event_index": 45212,
+          "b2_minus_dtc_seconds": 0.702945,
+          "type": "dtc_clear_result",
+          "command_id": 5094
+        },
+        {
+          "event_index": 45211,
+          "b2_minus_dtc_seconds": 0.703047,
+          "type": "dtc_result",
+          "command_id": 5095
+        },
+        {
+          "event_index": 45195,
+          "b2_minus_dtc_seconds": 1.242096,
+          "type": "dtc_result",
+          "command_id": 5093
+        }
+      ]
+    },
+    {
+      "event_index": 100114,
+      "source_member_suffix": "f9df1c31",
+      "epoch": 2,
+      "utc": "2026-12-05T18:03:07.889106Z",
+      "raw_b2_24": 1,
+      "nearest_dtc_events": [
+        {
+          "event_index": 99792,
+          "b2_minus_dtc_seconds": 7.054884,
+          "type": "dtc_result",
+          "command_id": 10358
+        },
+        {
+          "event_index": 100502,
+          "b2_minus_dtc_seconds": -8.684502,
+          "type": "dtc_result",
+          "command_id": 10427
+        },
+        {
+          "event_index": 100696,
+          "b2_minus_dtc_seconds": -13.046089,
+          "type": "dtc_result",
+          "command_id": 10446
+        }
+      ]
+    },
+    {
+      "event_index": 100748,
+      "source_member_suffix": "f9df1c31",
+      "epoch": 2,
+      "utc": "2026-12-05T18:03:22.223445Z",
+      "raw_b2_24": 0,
+      "nearest_dtc_events": [
+        {
+          "event_index": 100714,
+          "b2_minus_dtc_seconds": 0.734603,
+          "type": "dtc_clear_result",
+          "command_id": 10447
+        },
+        {
+          "event_index": 100713,
+          "b2_minus_dtc_seconds": 0.734776,
+          "type": "dtc_result",
+          "command_id": 10448
+        },
+        {
+          "event_index": 100696,
+          "b2_minus_dtc_seconds": 1.290224,
+          "type": "dtc_result",
+          "command_id": 10446
+        }
+      ]
+    },
+    {
+      "event_index": 101040,
+      "source_member_suffix": "f9df1c31",
+      "epoch": 2,
+      "utc": "2026-12-05T18:03:28.452280Z",
+      "raw_b2_24": 1,
+      "nearest_dtc_events": [
+        {
+          "event_index": 101253,
+          "b2_minus_dtc_seconds": -4.666561,
+          "type": "dtc_result",
+          "command_id": 10500
+        },
+        {
+          "event_index": 100714,
+          "b2_minus_dtc_seconds": 6.963337,
+          "type": "dtc_clear_result",
+          "command_id": 10447
+        },
+        {
+          "event_index": 100713,
+          "b2_minus_dtc_seconds": 6.96351,
+          "type": "dtc_result",
+          "command_id": 10448
+        }
+      ]
+    },
+    {
+      "event_index": 101416,
+      "source_member_suffix": "f9df1c31",
+      "epoch": 2,
+      "utc": "2026-12-05T18:03:36.895357Z",
+      "raw_b2_24": 0,
+      "nearest_dtc_events": [
+        {
+          "event_index": 101382,
+          "b2_minus_dtc_seconds": 0.734699,
+          "type": "dtc_clear_result",
+          "command_id": 10512
+        },
+        {
+          "event_index": 101381,
+          "b2_minus_dtc_seconds": 0.734864,
+          "type": "dtc_result",
+          "command_id": 10513
+        },
+        {
+          "event_index": 101365,
+          "b2_minus_dtc_seconds": 1.271688,
+          "type": "dtc_result",
+          "command_id": 10511
+        }
+      ]
+    },
+    {
+      "event_index": 104358,
+      "source_member_suffix": "f9df1c31",
+      "epoch": 2,
+      "utc": "2026-12-05T18:04:40.881451Z",
+      "raw_b2_24": 1,
+      "nearest_dtc_events": [
+        {
+          "event_index": 104254,
+          "b2_minus_dtc_seconds": 2.262465,
+          "type": "dtc_result",
+          "command_id": 10789
+        },
+        {
+          "event_index": 104818,
+          "b2_minus_dtc_seconds": -10.248017,
+          "type": "dtc_result",
+          "command_id": 10844
+        },
+        {
+          "event_index": 104833,
+          "b2_minus_dtc_seconds": -10.786687,
+          "type": "dtc_result",
+          "command_id": 10846
+        }
+      ]
+    },
+    {
+      "event_index": 104868,
+      "source_member_suffix": "f9df1c31",
+      "epoch": 2,
+      "utc": "2026-12-05T18:04:52.372544Z",
+      "raw_b2_24": 0,
+      "nearest_dtc_events": [
+        {
+          "event_index": 104834,
+          "b2_minus_dtc_seconds": 0.703133,
+          "type": "dtc_clear_result",
+          "command_id": 10845
+        },
+        {
+          "event_index": 104833,
+          "b2_minus_dtc_seconds": 0.703273,
+          "type": "dtc_result",
+          "command_id": 10846
+        },
+        {
+          "event_index": 104818,
+          "b2_minus_dtc_seconds": 1.241943,
+          "type": "dtc_result",
+          "command_id": 10844
+        }
+      ]
+    }
+  ],
+  "claims": [
+    {
+      "id": "frames_and_nrc",
+      "status": "observed",
+      "ecu_scope": "Rexton 2008 D27DT AT; ECU 10; ISO 14230-4 fast init; session 1081",
+      "findings": "382 physical replies passed length/address/checksum; NRC results are scoped to observed engine state and session.",
+      "pdf_pages": [],
+      "archive_event_indices": [
+        4177,
+        4432,
+        4447,
+        4977
+      ],
+      "verification": "Repeat full 21xx only while initially stopped and parked in the same allowed session. Abort on state change."
+    },
+    {
+      "id": "injector_read_df",
+      "status": "observed_service_experimental_layout",
+      "ecu_scope": "Rexton 2008 D27DT AT; ECU 10; ISO 14230-4 fast init; session 1081",
+      "findings": "47 data bytes; 7 raw bytes plus five candidate 8-byte C2I positions. Exact same read command exists for four-cylinder PSA. Timestamp semantics and cylinder order are unknown.",
+      "pdf_pages": [
+        387,
+        390,
+        391,
+        894
+      ],
+      "archive_event_indices": [
+        4777
+      ],
+      "verification": "Match five stored positions with a read-only Scan-100 snapshot and injector labels in factory cylinder order."
+    },
+    {
+      "id": "identity_00_01_02_40",
+      "status": "observed_ascii",
+      "ecu_scope": "Rexton 2008 D27DT AT; ECU 10; ISO 14230-4 fast init; session 1081",
+      "findings": "00/01/02 expose HCC74A02/HCC74A02/HCC67A01; 40 contains three ASCII segments. Their roles, ECU hardware family and emissions class remain unverified.",
+      "pdf_pages": [
+        883,
+        910,
+        955,
+        958
+      ],
+      "archive_event_indices": [
+        3247,
+        3268,
+        3274,
+        3722
+      ],
+      "verification": "Compare case label, ECU identification screen, and verified request/response capture."
+    },
+    {
+      "id": "psa_21_80",
+      "status": "cross_project_and_counterexample",
+      "ecu_scope": "PSA DV4TED4 G6B46A01; 32-bit Delphi",
+      "findings": "R6510017: 21 80 -> 61 80 + 24 identification bytes. Rexton returned NRC 12 in the observed session.",
+      "pdf_pages": [
+        955,
+        956,
+        958
+      ],
+      "archive_event_indices": [
+        4177
+      ],
+      "verification": null
+    },
+    {
+      "id": "configuration_30_a8_50",
+      "status": "observed_raw_semantics_unknown",
+      "ecu_scope": "Rexton 2008 D27DT AT; ECU 10; ISO 14230-4 fast init; session 1081",
+      "findings": "30 has 19 bytes and begins with all 6 bytes of A8; 50 has four zero bytes. A telecoding role is unverified.",
+      "pdf_pages": [
+        926,
+        927,
+        1076,
+        1092,
+        1093
+      ],
+      "archive_event_indices": [
+        3595,
+        3832,
+        4452
+      ],
+      "verification": "Compare naturally different verified configurations with read-only OEM-screen traces."
+    },
+    {
+      "id": "dtc_context",
+      "status": "cross_project_unverified_on_rexton",
+      "ecu_scope": "PSA DV4TED4 G6B46A01; 32-bit Delphi",
+      "findings": "Separate OEM context-by-LID, generic KWP context and emission-related Mode 02. Rexton list/readback observed; exact freeze-frame exchange unavailable.",
+      "pdf_pages": [
+        857,
+        858,
+        859,
+        904,
+        911,
+        912
+      ],
+      "archive_event_indices": [],
+      "verification": "Capture a read-only Freeze Frame selection on a pre-existing stored DTC with Scan-100, including its response and displayed values."
+    },
+    {
+      "id": "physical_scaling",
+      "status": "cross_project",
+      "ecu_scope": "PSA DV4TED4 G6B46A01; 32-bit Delphi",
+      "findings": "POSIT defines A/C/E signs and coefficient-pair widths. The documented PSA equation is reversible; no coefficients can be assigned to Rexton B0/B1/B2 from this PDF.",
+      "pdf_pages": [
+        908,
+        909
+      ],
+      "archive_event_indices": [],
+      "verification": "Log raw and independent reference together over two or more calibration points and validate range and sentinel cases."
+    },
+    {
+      "id": "b012",
+      "status": "observed_shapes_mixed_field_confidence",
+      "ecu_scope": "Rexton 2008 D27DT AT; ECU 10; ISO 14230-4 fast init; session 1081",
+      "findings": "Known lengths 28/45/26. B0/B1/B2 byte-level coverage is below. PDF dynamic frame tables have no recoverable contents.",
+      "pdf_pages": [
+        913,
+        914,
+        915,
+        916,
+        917,
+        918,
+        919,
+        920,
+        921,
+        922,
+        923
+      ],
+      "archive_event_indices": [
+        4524,
+        4532,
+        4539
+      ],
+      "verification": null
+    },
+    {
+      "id": "brake_and_b2_pairing",
+      "status": "empirical_correlation",
+      "ecu_scope": "Rexton 2008 D27DT AT; ECU 10; ISO 14230-4 fast init; session 1081",
+      "findings": "B2[2]=B2[4] in all captured frames; B2[3] differs in 44. B2[7] matches B0[15] but is constant; B2[22] is frequently equal to B0[22], and source naming conflicts.",
+      "pdf_pages": [],
+      "archive_event_indices": [
+        4539
+      ],
+      "verification": "Synchronize brake presses and external lamp signal; test A/C, fan and cabin blower independently."
+    },
+    {
+      "id": "check_engine",
+      "status": "high_empirical",
+      "ecu_scope": "Rexton 2008 D27DT AT; ECU 10; ISO 14230-4 fast init; session 1081",
+      "findings": "Four rising edges and four falling edges; each rising edge has two close high frames. Falling edges were within 0.703–0.735 s of verified clear. Physical lamp signal was not measured.",
+      "pdf_pages": [
+        779,
+        796
+      ],
+      "archive_event_indices": [
+        44413,
+        100114,
+        101040,
+        104358
+      ],
+      "verification": "Record a synchronized independent dashboard lamp together with B2 and read-only DTC results."
+    },
+    {
+      "id": "glow_ptc",
+      "status": "cross_project_and_empirical",
+      "ecu_scope": "Rexton 2008 D27DT AT; ECU 10; ISO 14230-4 fast init; session 1081",
+      "findings": "B2[13,14,15,23] stayed at 00 in this archive; previous archive contains changes in PTC candidates. Command states alone cannot identify load current.",
+      "pdf_pages": [
+        620,
+        624,
+        629,
+        634,
+        661,
+        667
+      ],
+      "archive_event_indices": [],
+      "verification": "Capture before/during/after cold start with raw B2 and independently measured current or relay output."
+    },
+    {
+      "id": "actuator_and_delivery_conditions",
+      "status": "cross_project_only",
+      "ecu_scope": "PSA DV4TED4 G6B46A01; 32-bit Delphi",
+      "findings": "R6510189 tables for I/O control are missing. Scan-100 confirms documented functions and a key-on/engine-stopped condition for glow test. Rexton frames and prerequisites are unverified.",
+      "pdf_pages": [
+        881,
+        882,
+        904,
+        905,
+        1038
+      ],
+      "archive_event_indices": [],
+      "verification": "Study existing OEM logs/offline; require exact paired start/stop frames and independent evidence before considering any physical implementation."
+    }
+  ]
+}
