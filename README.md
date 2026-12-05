@@ -1,6 +1,6 @@
 # Rexton Diagnostics
 
-[Скачать debug APK 0.10.1](https://github.com/aedisluna/rexton-diagnostics/releases/download/v0.10.1/RextonDiagnostics-0.10.1-debug.apk) · [Интерфейс и проверка](docs/UI_SIMPLIFICATION_0_8_2.md) · [Проверки DTC](verification/dtc-0.6.0.json) · [Порядок загрузки](docs/APK_PUBLISHING.md)
+[Скачать debug APK 0.11.0](https://github.com/aedisluna/rexton-diagnostics/releases/download/v0.11.0/RextonDiagnostics-0.11.0-debug.apk) · [Интерфейс и проверка](docs/UI_SIMPLIFICATION_0_8_2.md) · [Проверки DTC](verification/dtc-0.6.0.json) · [Порядок загрузки](docs/APK_PUBLISHING.md)
 
 Приложение для диагностики SsangYong Rexton 2008, дизель 2.7 D27DT, АКПП и ELM-совместимого Vgate iCar Pro 2S. По пользовательским логам подтверждены четыре успешных K-line-прохода B0/B1 через два BLE-канала; [полевая проверка](docs/FIELD_TEST_0_3_0.md). В 0.5.0 доступны восемь предварительных показаний B0/B1, быстрый опрос и фактическая частота на панели.
 
@@ -28,6 +28,8 @@ Kotlin · Compose · Material 3 · MVVM · Coroutines/Flow. Модули: `core`
 Начиная с 0.10.0, **Проверить K-line** запрашивает `21B2` после успешного чтения B0/B1. В обычном опросе B2 обновляется примерно раз в секунду после первого успешного ответа. Сырые ответы видны в диагностике соединения и сохраняются в экспорте сессии.
 
 В 0.10.1 **Расшифровки K-line** сгруппированы по B0, B1 и B2. Нажатие на плитку открывает исходные байты, формулу и источники. Для B2 показаны предполагаемые названия полей и сырые значения.
+
+В 0.11.0 раздел **Связь → ECU Local Identifier Discovery** проверяет `B3–BF` или весь диапазон `00–FF` (начиная с `B3–BF`) по одному запросу `21 XX` в активной K-line-сессии. При `NO DATA` контрольное чтение `21B0` проверяет, доступен ли ECU. После поиска обычный опрос можно возобновить вручную. В экспорте сессии события `kwp_local_discovery_*` содержат результат, NRC, payload, длину и время обмена. Полный TX/RX сохраняется в событиях `wire` с тем же `scan_id` и `command_id`. Если обнаружены блоки вне B0–B2, ZIP дополнительно содержит `kwp-unknown-*.json` с их исходными положительными ответами. [Карта доказательств D27DT C2I](docs/research/D27DT_C2I_KWP_EVIDENCE_2026_12_05.md)
 
 ## Автопауза и офлайн-анализ
 

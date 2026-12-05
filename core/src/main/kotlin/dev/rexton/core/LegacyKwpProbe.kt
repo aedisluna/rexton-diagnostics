@@ -4,7 +4,7 @@ import kotlinx.coroutines.delay
 
 // Source: Car Scanner 2.2.42 profile 601; applicability to the user's ECU is unverified.
 // 1081 selects a diagnostic session; 3E is tester-present. No ECU write, clear,
-// security-access, reset, coding, actuator or arbitrary identifier commands exist here.
+// security-access, reset, coding or actuator commands are sent by this probe.
 enum class LegacyKwpCommand(override val wire: String, override val timeoutMs: Long = 7000) : ElmRequest {
     PROTOCOL("ATSP5"), LONG_MESSAGES("ATAL"), HEADER("ATSH8110F1"),
     RESPONSE_TIME("ATST32"), NO_AUTO_WAKEUP("ATSW00"), BAUD("ATIB10"),

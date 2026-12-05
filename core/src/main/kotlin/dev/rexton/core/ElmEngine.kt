@@ -118,14 +118,22 @@ class ElmEngine(
             record(WireEvent(sentAt, sentNanos, id, "TX", bytes.copyOf()))
             fun timing(prompt: TimedPrompt?) = ExchangeTime(sentAt,sentNanos,prompt?.timestamp,prompt?.nanos)
             try { transport.write(bytes) } catch (e: Exception) { poison(); throw e }
+            val parts = mutableListOf<TimedPrompt>()
             val prompts = try { withTimeoutOrNull(timeoutOverrideMs ?: command.timeoutMs) {
-                val parts = mutableListOf(receive(id))
+                parts += receive(id)
                 while(command.responsePendingService != null && KwpDtcParser.pendingOnly(ElmText.clean(parts.joinToString("\n"){it.frame.body},command),command.responsePendingService!!)) {
                     parts += receive(id)
                 }
                 parts
             } } catch(e: CancellationException) { poison(); throw e }
             if (prompts == null) {
+                if (command is KwpLocalRead) {
+                    // Preserve any pending reply and its command id. No later request can own a late prompt.
+                    poisoned = true
+                    activeId = null
+                    val clean = ElmText.clean(parts.joinToString("\n") { it.frame.body }, command)
+                    return@withLock ElmReply(command, clean, ReplyStatus.TIMEOUT, attempt+1, id, timing(parts.lastOrNull()))
+                }
                 if(command is StartPidRequest) {
                     val late = try { withTimeoutOrNull(resyncMs) {
                         var prompt=receive(id)

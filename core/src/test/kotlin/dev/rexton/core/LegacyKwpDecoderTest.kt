@@ -26,6 +26,34 @@ class LegacyKwpDecoderTest {
             }
         }
     }
+    @Test fun historicalPccarFramesReplayWithoutChangingTheDecoder() {
+        // algama, 01.02.2012 02:54, ECUEMU connected to Multitronics:
+        // https://pccar.ru/archive/index.php/t-16704.html
+        val b0 = "9EF11061B04E4E6866000000181867676A6A3D3D32311990552900010008FF0C4044"
+        val b1 = "AFF11061B1900010184B6A3D66671928CC8800280000917F150C80808080FF501880808080FF02010207020802080207FFFFB4"
+        val expected = mapOf("speed" to 0.0, "coolant" to 56.0, "intake_air" to 11.0,
+            "fuel" to 28.0, "voltage" to 14.4, "rpm" to 768.0, "rail_pressure" to 250.0,
+            "calculated_torque" to 50.0)
+        val frames = listOf("21B0" to b0, "21B1" to b1)
+        val values = frames.flatMap { (command, raw) ->
+            val response = reply(command, raw)
+            assertEquals("RAW_RECEIVED", KwpResponses.parse(response).status)
+            LegacyKwpDecoder.decode(response, "pccar-historical-fixture")
+        }
+        assertEquals(expected, values.associate { it.metric.id to it.value })
+
+        val pressure = KwpFieldInspector.inspectResponse(reply("21B0", b0))
+            .single { it.id == KwpResearchProfile.ACTUAL_RAIL }
+        assertEquals(240.0, pressure.value!!, 0.0)
+        val tail = KwpFieldInspector.inspectResponse(reply("21B1", b1)).filter { it.id.startsWith("b1_word_") }
+        assertEquals(listOf(35, 37, 39, 41, 43), tail.map { it.byteOffset })
+        assertTrue(tail.all { it.value == null })
+
+        // The original thread also shows these same responses with the next TX attached.
+        assertTrue(LegacyKwpDecoder.decode(reply("21B0", b0 + "8210F121B155"), "t").all { it.value == null })
+        assertTrue(LegacyKwpDecoder.decode(reply("21B1", b1 + "8210F121B054"), "t").all { it.value == null })
+    }
+
     @Test fun validZeroAndNegativeTemperatureAreNotMissing() {
         val b0=LegacyKwpDecoder.decode(reply("21B0",frame(List(28){0})),"t").associateBy{it.metric.id}
         assertEquals(0.0,b0.getValue("speed").value!!,0.0)

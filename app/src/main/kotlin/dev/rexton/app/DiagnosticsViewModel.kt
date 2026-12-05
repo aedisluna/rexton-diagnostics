@@ -7,6 +7,25 @@ import dev.rexton.transport.*
 
 data class Reading(val ecu: String?, val pid: Int, val title: String, val value: Double?, val unit: String, val status: String, val updated: String)
 data class Support(val ecu: String?, val base: Int, val supported: Set<Int>)
+data class LocalDiscoveryProgress(
+    val id: String,
+    val range: KwpLocalRange,
+    val end: KwpLocalEnd = KwpLocalEnd.RUNNING,
+    val stopRequested: Boolean = false,
+    val currentIdentifier: Int? = null,
+    val requestStartedNanos: Long? = null,
+    val attempted: Int = 0,
+    val supported: List<Int> = emptyList(),
+    val negatives: Int = 0,
+    val noData: Int = 0
+) {
+    val running: Boolean get() = end == KwpLocalEnd.RUNNING
+}
+
+internal val DiagnosticState.hasLocalDiscoverySession: Boolean get() =
+    connected && legacyProfile && protocolNumber == 5 && dataSource != "recording" &&
+        kwpBlocks.any { KwpResponses.baseCommand(it.reply.command) == LegacyKwpCommand.BLOCK_B0 && it.status == "RAW_RECEIVED" }
+
 data class DiagnosticState(
     val vehicleProfile:VehicleProfile=VehicleProfile(),val profileSaving:Boolean=false,val profileStatus:String?=null,val profileError:String?=null,
     val ecuRecovering: Boolean = false,val dtcWatchSeconds: Int = 15,val dtcWatchStatus: String = "Ожидает опроса K-line",
@@ -36,6 +55,7 @@ data class DiagnosticState(
     val backgroundRequested: Boolean = false, val backgroundActive: Boolean = false, val backgroundError: String? = null, val appVisible: Boolean = false, val commandInFlight: Boolean = false,
     val exporting: Boolean = false, val exportStatus: String? = null, val exportError: String? = null,
     val sessions: List<SavedSession> = emptyList(), val error: String? = null, val manualVariant: String = "UNKNOWN", val manualEcu: String? = null,
+    val localDiscovery: LocalDiscoveryProgress? = null,
     val inventoryRunning: Boolean = false, val inventoryPhase: String = "", val inventoryCompleted: Int = 0,
     val inventoryTotal: Int = 0, val inventoryPid: Int? = null, val inventorySamples: List<InventorySample> = emptyList()
 )

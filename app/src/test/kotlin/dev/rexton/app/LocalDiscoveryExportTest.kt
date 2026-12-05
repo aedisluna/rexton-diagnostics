@@ -1,0 +1,79 @@
+package dev.rexton.app
+
+import dev.rexton.core.*
+import java.io.ByteArrayOutputStream
+import java.io.StringWriter
+import java.nio.file.Files
+import java.util.zip.ZipInputStream
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+
+class LocalDiscoveryExportTest {
+    @Test fun zipAlsoExportsOnlyUnmappedPositiveResponsesInASeparateFile() {
+        val dir = Files.createTempDirectory("rexton-unknown-local-ids").toFile()
+        val store = SessionStore(dir)
+        val session = store.start("test", 4, "synthetic")
+        try {
+            fun row(id: String, status: String, role: String = "DISCOVERY"): JSONObject =
+                JSONObject().put("type", LOCAL_DISCOVERY_RESULT).put("status", status)
+                    .put("scan_role", role).put("local_identifier", id).put("raw_hex", "84F11061${id}1234")
+
+            store.append(row("B3", "SUPPORTED"), 4)
+            store.append(row("B3", "SUPPORTED"), 4)
+            store.append(row("B4", "NEGATIVE_RESPONSE"), 4)
+            store.append(row("B0", "SUPPORTED"), 4)
+            store.append(row("B0", "SUPPORTED", "LIVENESS"), 4)
+            val output = ByteArrayOutputStream()
+            store.exportZip(session, false, output)
+            ZipInputStream(output.toByteArray().inputStream()).use { zip ->
+                assertEquals("rexton-$session.csv", zip.nextEntry.name)
+                assertTrue(zip.readBytes().decodeToString().contains("NEGATIVE_RESPONSE"))
+                assertEquals("kwp-unknown-$session.json", zip.nextEntry.name)
+                val unknown = JSONObject(zip.readBytes().decodeToString()).getJSONArray("events")
+                assertEquals(2, unknown.length())
+                repeat(unknown.length()) { n ->
+                    val event = unknown.getJSONObject(n)
+                    assertEquals("B3", event.getString("local_identifier"))
+                    assertEquals("84F11061B31234", event.getString("raw_hex"))
+                    assertEquals(session, event.getString("session_id"))
+                }
+                assertNull(zip.nextEntry)
+            }
+        } finally { store.finish() }
+    }
+
+    @Test fun scanMetadataAndRawEventsSurviveJsonAndCsv() {
+        val request = KwpLocalRead(0xBF)
+        val frame = ObdMessage("10", listOf(0x7F, 0x21, 0x31), "83F1107F213155")
+        val reply = ElmReply(request, frame.rawHex, ReplyStatus.OK, 1, 7,
+            ExchangeTime("sent", 0, "received", 12_500_000))
+        val exchange = KwpLocalExchange(request, reply, KwpLocalStatus.NEGATIVE_RESPONSE,
+            listOf(frame), listOf(0x31), 12.5, emptyList())
+        val result = JSONObject().put("type", "kwp_local_discovery_result").put("scan_id", "scan-a")
+            .localDiscoveryExchange(exchange, false)
+        val raw = JSONObject().put("type", "wire").put("scan_id", "scan-a").put("direction", "TX")
+            .put("command_id", 7).put("raw_hex", "323142460D")
+        fun export(json: Boolean): String = StringWriter().also { output ->
+            output.buffered().use { writer -> SessionExport.write(writer, json) { emit -> emit(raw); emit(result) } }
+        }.toString()
+
+        val events = JSONObject(export(true)).getJSONArray("events")
+        val wire = events.getJSONObject(0)
+        val row = events.getJSONObject(1)
+        assertEquals(wire.getString("scan_id"), row.getString("scan_id"))
+        assertEquals(wire.getLong("command_id"), row.getLong("command_id"))
+        assertEquals("323142460D", wire.getString("raw_hex"))
+        assertEquals("21BF", row.getString("command"))
+        assertEquals("7F2131", row.getString("obd_payload_hex"))
+        assertEquals(3, row.getInt("response_length_bytes"))
+        assertEquals(12.5, row.getDouble("latency_ms"), 0.001)
+        assertEquals(0x31, row.getInt("negative_response_code"))
+        assertEquals(frame.rawHex, row.getJSONArray("frames").getJSONObject(0).getString("raw_hex"))
+        val csv = export(false)
+        assertTrue(csv.contains("local_identifier,adapter_status,response_length_bytes,latency_ms,negative_response_code"))
+        assertTrue(csv.contains("\"DISCOVERY\""))
+        assertTrue(csv.contains("\"323142460D\""))
+        assertTrue(csv.contains("\"7F2131\""))
+    }
+}

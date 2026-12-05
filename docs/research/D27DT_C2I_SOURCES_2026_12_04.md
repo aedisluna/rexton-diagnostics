@@ -14,6 +14,8 @@
 
 ## HobDrive
 
+Обновление 05.12. Точный профиль найден в официальном архиве Win32 1.5.45. В карте доказательств приведены наследуемые определения `21DF`, `1A80` и `1A81`, контрольные суммы и отличия от других профилей. [Карта доказательств](D27DT_C2I_KWP_EVIDENCE_2026_12_05.md)
+
 Официальный changelog v1.5.45 от 13.03.2019 явно включает профиль `SY DSLD27DT(C2I) E3 KWP`. В v1.6.0 от 03.12.2019 для него указано добавление активной проверки. Запись v1.5.31 отдельно перечисляет варианты Diesel E4 KWP. Журнал подтверждает наличие профиля нужного семейства, но не раскрывает его команды идентификации. [Официальный changelog](https://hobdrive.ru/docs/en/changelog_en.html).
 
 В публичном DEMO `hobdrive/hobd` проверена ревизия `12dc6c1cbc085e5dda7c4f2d82fe2cd8d433be26`. В полном дереве из 170 записей нет путей `SsangYong`, `D27DT` или `D20DT`. Его открытые ECUXML и код показывают, как хранятся команды и как читаются ответы. Современная спецификация описывает `header`, `init-string`, `disable-obd2`, извлечение из raw-ответа и каталог `ecu/SsangYong/`. Сам каталог с профилем D27DT C2I в проверенных открытых материалах организации и в дереве `hobdrive-docs` (`9f1ad9f634d9dfc7f46e20ceee8896d6f3529023`, 199 записей) не найден. Публичный формат и наличие коммерческого профиля не раскрывают его содержимое. [Организация](https://github.com/hobdrive), [DEMO-дерево](https://api.github.com/repos/hobdrive/hobd/git/trees/12dc6c1cbc085e5dda7c4f2d82fe2cd8d433be26?recursive=1), [дерево документации](https://api.github.com/repos/hobdrive/hobdrive-docs/git/trees/9f1ad9f634d9dfc7f46e20ceee8896d6f3529023?recursive=1), [ECUXML](https://hobdrive.com/docs/en/ecuxml_spec.html), [разбор ядра](HOBDRIVE_OPEN_CORE.md).

@@ -202,6 +202,11 @@ private val sessionIdsSaver=listSaver<List<String>,String>(save={it},restore={it
                 if(block.issues.isNotEmpty())Text(block.issues.joinToString("; "),style=MaterialTheme.typography.bodySmall)
             }
         }
+        if (s.legacyProfile || s.localDiscovery != null) {
+            TechnicalDetails("local-discovery", "ECU Local Identifier Discovery") {
+                LocalDiscoveryControls(s, m)
+            }
+        }
         TechnicalDetails("simulation","Без автомобиля") {
             Text("Симулятор не передаёт команды в автомобиль. Записи воспроизводят прошлый обмен.",style=MaterialTheme.typography.bodySmall)
         OutlinedButton(onClick={m.replay("kwp")},enabled=canConnect){Text("Запись Rexton: K-line")}
@@ -216,6 +221,57 @@ private val sessionIdsSaver=listSaver<List<String>,String>(save={it},restore={it
         Spacer(Modifier.height(16.dp))
     }
 }
+@Composable
+private fun LocalDiscoveryControls(state: DiagnosticState, actions: DiagnosticsActions) {
+    val progress = state.localDiscovery
+    val enabled = state.hasLocalDiscoverySession && !state.busy
+    Text("Экспериментальный поиск блоков через K-line. Опрос панели останется на паузе после поиска.",
+        style = MaterialTheme.typography.bodySmall)
+    if (!state.hasLocalDiscoverySession && progress == null) {
+        Text("Сначала получите ответ ECU через «Проверить K-line».", style = MaterialTheme.typography.bodySmall)
+    }
+    ActionGroup {
+        OutlinedButton(onClick = { actions.scanLocalIdentifiers(KwpLocalRange.PRIORITY) }, enabled = enabled) {
+            Text("Проверить B3–BF")
+        }
+        TextButton(onClick = { actions.scanLocalIdentifiers(KwpLocalRange.FULL) }, enabled = enabled) {
+            Text("Проверить 00–FF")
+        }
+    }
+    if (progress != null) {
+        val status = when (progress.end) {
+            KwpLocalEnd.RUNNING -> if (progress.stopRequested) "Остановка после текущего ответа" else "Поиск идёт"
+            KwpLocalEnd.COMPLETED -> "Поиск завершён"
+            KwpLocalEnd.STOPPED -> "Поиск остановлен"
+            KwpLocalEnd.ECU_UNREACHABLE -> "Поиск остановлен: ECU не подтвердил связь"
+            KwpLocalEnd.ADAPTER_TIMEOUT -> "Поиск остановлен: таймаут ELM"
+            KwpLocalEnd.ADAPTER_ERROR -> "Поиск остановлен: ошибка ELM"
+            KwpLocalEnd.CONNECTION_LOST -> "Поиск остановлен: связь прервана"
+        }
+        Text("${progress.range.label} · $status", style = MaterialTheme.typography.titleSmall)
+        if (progress.running) {
+            LinearProgressIndicator(
+                progress = { progress.attempted.toFloat() / progress.range.identifiers.size },
+                modifier = Modifier.fillMaxWidth()
+            )
+            progress.currentIdentifier?.let {
+                Text("Текущий запрос: 21%02X".format(it), style = MaterialTheme.typography.bodySmall)
+            }
+            TextButton(onClick = actions::stopLocalDiscovery, enabled = !progress.stopRequested) {
+                Text("Остановить поиск")
+            }
+        }
+        Text("Проверено ${progress.attempted} из ${progress.range.identifiers.size} · найдено ${progress.supported.size}",
+            style = MaterialTheme.typography.bodyMedium)
+        Text("Отрицательные ответы: ${progress.negatives} · NO DATA: ${progress.noData}",
+            style = MaterialTheme.typography.bodySmall)
+        if (progress.supported.isNotEmpty()) {
+            Text(progress.supported.joinToString(" · ") { "21%02X".format(it) },
+                fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
 @Composable private fun DtcScreen(s:DiagnosticState,m:DiagnosticsViewModel,onConnection:()->Unit){
     val recordingStart=s.coldStart && s.polling
     var confirmClear by remember(s.connected,s.transport,s.recording,s.dtcs,s.kwpDtcRead?.valid,recordingStart){mutableStateOf(false)}

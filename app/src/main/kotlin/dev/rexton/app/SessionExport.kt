@@ -22,6 +22,8 @@ internal object SessionExport {
         "pressure_role", "request_sent_at", "request_sent_monotonic_ns", "response_received_at", "response_received_monotonic_ns", "request_duration_ms",
         "sample_hz", "phase", "phase_confidence", "comparison_status", "oem_command_id", "oem_raw_hex",
         "oem_rpm", "observation_delta_ms", "rpm_min_step", "rpm_non_multiple_of_32", "bitmap_supported_pids", "mode01_comparison",
+        "scan_id", "scan_range", "scan_role", "scan_total", "scan_attempted", "local_identifier",
+        "adapter_status", "response_length_bytes", "latency_ms", "negative_response_code", "negative_response_codes",
     )
 
     fun write(writer: BufferedWriter, json: Boolean, readEvents: ((JSONObject) -> Unit) -> Unit) {

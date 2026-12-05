@@ -127,9 +127,25 @@ class SessionStore(private val directory: File,private val vehicleProfile:()->Ve
                 val writer = zip.bufferedWriter(Charsets.UTF_8)
                 for (source in sources) {
                     zip.putNextEntry(ZipEntry("rexton-${source.id}.$extension"))
-                    SessionExport.write(writer, json) { consume -> eachEvent(source, consume = consume) }
+                    var hasUnmappedResponses = false
+                    SessionExport.write(writer, json) { consume ->
+                        eachEvent(source) { row ->
+                            if (!hasUnmappedResponses && row.isUnmappedLocalResponse()) hasUnmappedResponses = true
+                            consume(row)
+                        }
+                    }
                     writer.flush()
                     zip.closeEntry()
+                    if (hasUnmappedResponses) {
+                        zip.putNextEntry(ZipEntry("kwp-unknown-${source.id}.json"))
+                        SessionExport.write(writer, json = true) { consume ->
+                            eachEvent(source, types = setOf(LOCAL_DISCOVERY_RESULT)) { row ->
+                                if (row.isUnmappedLocalResponse()) consume(row)
+                            }
+                        }
+                        writer.flush()
+                        zip.closeEntry()
+                    }
                 }
             }
         }

@@ -112,7 +112,12 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
     private fun wire(e: WireEvent, owner: Long) {
         if(owner != generation) return
         val text=e.bytes.toString(Charsets.ISO_8859_1)
-        store.append(event("wire").put("timestamp",e.timestamp).put("monotonic_nanos",e.monotonicNanos).put("command_id",e.commandId ?: JSONObject.NULL).put("direction",e.direction).put("raw_layer",if(state.value.dataSource=="vehicle")"bluetooth_bytes"else"elm_test_bytes").put("raw_hex",e.bytes.hex()).put("raw_text",text),owner)
+        val row = event("wire").put("timestamp",e.timestamp).put("monotonic_nanos",e.monotonicNanos).put("command_id",e.commandId ?: JSONObject.NULL).put("direction",e.direction).put("raw_layer",if(state.value.dataSource=="vehicle")"bluetooth_bytes"else"elm_test_bytes").put("raw_hex",e.bytes.hex()).put("raw_text",text)
+        state.value.localDiscovery?.takeIf { it.running }?.let { scan ->
+            row.put("scan_id", scan.id)
+            scan.currentIdentifier?.let { row.put("local_identifier", "%02X".format(it)) }
+        }
+        store.append(row,owner)
         val label=e.timestamp.substringAfter('T').removeSuffix("Z").take(12)+" ${e.direction} #${e.commandId ?: "-"} "+text.replace("\r","\\r").replace("\n","\\n")
         state.update { it.copy(logs=(it.logs+label).takeLast(300)) }
     }
@@ -174,6 +179,7 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
             val resume=previous.polling && previous.legacyProfile && (!previous.busy || previous.ecuRecovering)
             val intent=pollingIntentVersion
             val clearUnknown=clearInFlight || unresolvedClear
+            finishLocalDiscovery(KwpLocalEnd.CONNECTION_LOST, reason)
             marker("connection_lost",reason)
             if(clearInFlight)marker("dtc_clear_result","OUTCOME_UNKNOWN: связь прервана; повтор CLEAR не выполняется",dtcMarkerId)
             clearInFlight=false;unresolvedClear=clearUnknown
@@ -526,7 +532,7 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
         diagnostic(if(readingAllowed())"Экран приложения скрыт; фоновая запись продолжается"else"Экран приложения скрыт; опрос приостановлен")
     }
     private fun readingAllowed()=RecordingPolicy.canRead(appInForeground,state.value.backgroundRequested)
-    private fun pauseForBackground() { legacyStop.set(true);pausePolling();stopInventory();stopLegacy();cancelRecovery("Восстановление остановлено: фоновая запись выключена") }
+    private fun pauseForBackground() { legacyStop.set(true);pausePolling();stopInventory();stopLegacy();stopLocalDiscovery();cancelRecovery("Восстановление остановлено: фоновая запись выключена") }
     override fun acknowledgeBackgroundPermissions(connectionId: Long) {
         state.update{if(it.connectionId==connectionId)it.copy(backgroundPermissionsPending=false)else it}
     }
@@ -566,6 +572,86 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
         if(!appInForeground)pauseForBackground()
     }
     internal fun onUiOwnerCleared() { if(!state.value.backgroundRequested)disconnect() }
+
+    override fun scanLocalIdentifiers(range: KwpLocalRange) {
+        val before = state.value
+        if (!before.hasLocalDiscoverySession || before.busy || !appInForeground) return
+        perform("Поиск идентификаторов ECU · ${range.label}") {
+            // Keep scan transitions ordered with disconnect, Bluetooth loss and manual stop.
+            withContext(Dispatchers.Main.immediate) {
+                val owner = generation
+                val bound = engine ?: return@withContext
+                val current = state.value
+                if (!current.hasLocalDiscoverySession || !readingAllowed()) return@withContext
+                val id = java.util.UUID.randomUUID().toString()
+                val recording = store.active ?: store.start(current.transport, owner, current.dataSource)
+                val progress = LocalDiscoveryProgress(id, range)
+                store.append(event("kwp_local_discovery_start").localDiscovery(progress), owner, recording)
+                state.update { it.copy(recording = recording, localDiscovery = progress) }
+                fun allowed(): Boolean {
+                    val snapshot = state.value
+                    val scan = snapshot.localDiscovery
+                    return owner == generation && snapshot.connected && store.active == recording && readingAllowed() &&
+                        scan?.id == id && scan.running && !scan.stopRequested
+                }
+
+                val end = KwpLocalDiscovery.scan(range, ::allowed, query = { request ->
+                    val started = System.nanoTime()
+                    state.update {
+                        it.copy(localDiscovery = it.localDiscovery?.copy(
+                            currentIdentifier = request.identifier, requestStartedNanos = started
+                        ))
+                    }
+                    withContext(Dispatchers.IO) { query(request, owner, bound) }
+                }, save = { exchange, liveness ->
+                    val scan = state.value.localDiscovery
+                    if (owner == generation && scan?.id == id && scan.running) {
+                        val row = event(LOCAL_DISCOVERY_RESULT).put("scan_id", id)
+                            .localDiscoveryExchange(exchange, liveness)
+                        store.append(row, owner, recording)
+                        val updated = if (liveness) scan else scan.copy(
+                            attempted = scan.attempted + 1,
+                            supported = if (exchange.status == KwpLocalStatus.SUPPORTED)
+                                scan.supported + exchange.request.identifier else scan.supported,
+                            negatives = scan.negatives + if (exchange.status == KwpLocalStatus.NEGATIVE_RESPONSE) 1 else 0,
+                            noData = scan.noData + if (exchange.status == KwpLocalStatus.NO_DATA) 1 else 0
+                        )
+                        state.update { it.copy(localDiscovery = updated.copy(currentIdentifier = null, requestStartedNanos = null)) }
+                    }
+                })
+                if (owner == generation) {
+                    finishLocalDiscovery(end)
+                    if (end == KwpLocalEnd.ADAPTER_TIMEOUT) lost(owner, "Поиск ECU: ELM не вернул приглашение")
+                }
+            }
+        }
+    }
+
+    override fun stopLocalDiscovery() {
+        state.update { snapshot ->
+            val scan = snapshot.localDiscovery
+            if (scan?.running == true) snapshot.copy(localDiscovery = scan.copy(stopRequested = true)) else snapshot
+        }
+    }
+
+    private fun JSONObject.localDiscovery(scan: LocalDiscoveryProgress): JSONObject =
+        put("scan_id", scan.id).put("scan_range", scan.range.name)
+            .put("scan_total", scan.range.identifiers.size).put("scan_attempted", scan.attempted)
+            .put("local_identifier", scan.currentIdentifier?.let { "%02X".format(it) } ?: JSONObject.NULL)
+
+    private fun finishLocalDiscovery(end: KwpLocalEnd, detail: String? = null) {
+        val scan = state.value.localDiscovery?.takeIf { it.running } ?: return
+        val error = runCatching {
+            val row = event("kwp_local_discovery_end").localDiscovery(scan).put("status", end.name)
+                .put("detail", detail ?: JSONObject.NULL)
+            scan.requestStartedNanos?.let { row.put("latency_ms", (System.nanoTime() - it) / 1_000_000.0) }
+            store.append(row, generation)
+        }.exceptionOrNull()
+        state.update {
+            it.copy(localDiscovery = scan.copy(end = end),
+                error = error?.let { e -> "Не удалось сохранить итог поиска: ${e.message}" } ?: it.error)
+        }
+    }
 
     override fun legacyProbe() = perform("Проверка K-line…") { runLegacyProbe(includeB2 = true) }
     private suspend fun runLegacyProbe(newSession: Boolean = true,owner: Long = generation,includeB2: Boolean = false): KwpProbeReport {
@@ -1128,6 +1214,7 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
     }
     override fun exportResult(error: String?){state.update { it.copy(error=error,status=error ?: "Экспорт сохранён") }}
     override fun disconnect() {
+        finishLocalDiscovery(KwpLocalEnd.STOPPED, "Адаптер отключён")
         dtcWatch.reset()
         recoverySequence++;recoveryJob?.cancel();recoveryJob=null;recoveryTarget=null;pendingBleAddress=null;clearInFlight=false;unresolvedClear=false;dtcFollowup=null
         setBackgroundRecording(false)

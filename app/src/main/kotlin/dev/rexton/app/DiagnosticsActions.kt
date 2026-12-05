@@ -33,6 +33,8 @@ interface DiagnosticsActions {
     fun discoverStartPids()
     fun startColdStart(compareMode01: Boolean)
     fun legacyProbe()
+    fun scanLocalIdentifiers(range: KwpLocalRange)
+    fun stopLocalDiscovery()
     fun setKwpPollingMode(mode: KwpPollingMode)
     fun stopLegacy()
     fun restoreStandard()

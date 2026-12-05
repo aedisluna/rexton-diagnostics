@@ -113,7 +113,14 @@ class ElmSimulator(private val scope: CoroutineScope, private val scenario: Scen
                 kwp(listOf(0x61,0xB1)+data)
             }else"BUS INIT: ERROR"
             "21B2" -> if (legacySession) kwp(listOf(0x61, 0xB2) + List(26) { (it + legacySamples) % 2 }) else "BUS INIT: ERROR"
-            else -> if(command.startsWith("AT"))"OK"else"SEARCHING...\rUNABLE TO CONNECT"
+            "21B3" -> if (legacySession) kwp(listOf(0x61, 0xB3, 0x12, 0x34)) else "NO DATA"
+            "21B4" -> "NO DATA"
+            else -> when {
+                command.startsWith("AT") -> "OK"
+                legacySession && command.length == 4 && command.startsWith("21") &&
+                    command.drop(2).toIntOrNull(16) != null -> kwp(listOf(0x7F, 0x21, 0x31))
+                else -> "SEARCHING...\rUNABLE TO CONNECT"
+            }
         }
     }
     private fun inventoryReply(command: String): String {
