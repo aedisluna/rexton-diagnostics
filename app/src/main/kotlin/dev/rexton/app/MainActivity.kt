@@ -51,6 +51,7 @@ private val sessionIdsSaver=listSaver<List<String>,String>(save={it},restore={it
 @Composable fun RextonApp(model: DiagnosticsViewModel) {
     val state by model.ui.collectAsStateWithLifecycle()
     val devices by model.discovery.devices.collectAsStateWithLifecycle()
+    val logReplay by model.logReplay.collectAsStateWithLifecycle()
     var page by rememberSaveable { mutableIntStateOf(0) }
     var exportIds by rememberSaveable(stateSaver=sessionIdsSaver) { mutableStateOf(emptyList<String>()) }
     var selectedSessions by rememberSaveable(stateSaver=sessionIdsSaver) { mutableStateOf(emptyList<String>()) }
@@ -64,6 +65,9 @@ private val sessionIdsSaver=listSaver<List<String>,String>(save={it},restore={it
     val jsonExport=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")){ export(it,true) }
     val csvExport=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")){ export(it,false) }
     val zipExport=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")){ export(it,zipJson,true) }
+    val replayImport = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) model.openLogFile(uri)
+    }
     val permissions=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted -> if(granted.values.all { it }) model.scan() else model.exportResult("Разрешения Bluetooth не предоставлены. Симулятор остаётся доступен") }
     val enableBluetooth=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()){model.refreshBonded()}
     var backgroundPermissionOwner by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -96,6 +100,9 @@ private val sessionIdsSaver=listSaver<List<String>,String>(save={it},restore={it
     fun selectPage(value:Int){page=value;if(value==5)model.refreshSessions()}
     BackHandler(enabled=page in listOf(3,4,6)){selectPage(0)}
     DiagnosticTheme {
+        logReplay?.let { player ->
+            LogReplayDialog(player, state.appVisible, model::chooseLogMember, model::showLogMembers, model::closeLogReplay)
+        }
         if(blackScreen && state.connected && state.recording!=null)BlackRecordingScreen(state){blackScreen=false}
         else BoxWithConstraints(Modifier.fillMaxSize()) {
             val wide=maxWidth>=600.dp
@@ -121,7 +128,8 @@ private val sessionIdsSaver=listSaver<List<String>,String>(save={it},restore={it
                                     3 -> PidScreen(state,model){selectPage(0)}
                                     4 -> LogScreen(state)
                                     6 -> VehicleProfileScreen(state,model)
-                                    5 -> SessionScreen(state,model,selectedSessions,onSelectionChange={selectedSessions=it.toList()}) { ids,json,compressed ->
+                                    5 -> SessionScreen(state,model,selectedSessions,onSelectionChange={selectedSessions=it.toList()},
+                                        onOpenLog={replayImport.launch(arrayOf("*/*"))}) { ids,json,compressed ->
                                         exportIds=ids.toList()
                                         if(compressed) {
                                             zipJson=json
@@ -436,7 +444,7 @@ private fun sessionSize(bytes: Long): String=when {
     bytes>=1_000_000L->String.format(java.util.Locale.ROOT,"%.1f МБ",bytes/1_000_000.0)
     else->"${bytes/1000} КБ"
 }
-@Composable private fun SessionScreen(s:DiagnosticState,m:DiagnosticsViewModel,selection:List<String>,onSelectionChange:(List<String>)->Unit,onExport:(List<String>,Boolean,Boolean)->Unit){
+@Composable private fun SessionScreen(s:DiagnosticState,m:DiagnosticsViewModel,selection:List<String>,onSelectionChange:(List<String>)->Unit,onOpenLog:()->Unit,onExport:(List<String>,Boolean,Boolean)->Unit){
     var historyId by rememberSaveable{mutableStateOf<String?>(null)}
     var startReportId by rememberSaveable{mutableStateOf<String?>(null)}
     var selecting by rememberSaveable{mutableStateOf(false)}
@@ -479,6 +487,7 @@ private fun sessionSize(bytes: Long): String=when {
                     }
                     if(!selectionActive && s.sessions.isNotEmpty())TextButton(onClick={selecting=true}){Text("Выбрать")}
                 }
+                if (!selectionActive) OutlinedButton(onClick = onOpenLog) { Text("Открыть лог · JSON/ZIP") }
                 if(s.recording!=null && !selectionActive) {
                     OutlinedButton(onClick={m.toggleRecording()},enabled=!recordingLocked){Text("Завершить запись")}
                     if(s.legacyProfile && s.polling)Text("Чтобы завершить запись, сначала поставьте опрос на паузу.",
@@ -502,6 +511,9 @@ private fun sessionSize(bytes: Long): String=when {
                             TextButton(onClick = { startReportId = session.id }) { Text("Запуски") }
                         }
                         TextButton(onClick={historyId=session.id}){Text("Графики")}
+                        if (s.recording != session.id) {
+                            TextButton(onClick = { m.openLogReplay(session.id) }) { Text("Воспроизвести") }
+                        }
                         TextButton(onClick={pendingExport=listOf(session.id)},enabled=exportAllowed){Text("Экспорт")}
                     }
                     HorizontalDivider()

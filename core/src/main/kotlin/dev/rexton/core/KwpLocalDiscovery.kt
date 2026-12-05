@@ -177,7 +177,7 @@ object KwpLocalDiscovery {
         else -> null
     }
 
-    internal fun interpret(request: KwpExplorerRead, reply: ElmReply, elapsedMs: Double): KwpLocalExchange {
+    fun interpret(request: KwpExplorerRead, reply: ElmReply, elapsedMs: Double): KwpLocalExchange {
         val parsed = ObdParser.parse(reply.body, 5)
         val valid = parsed.messages.filter(KwpResponses::fromTarget)
         val negativePrefix = listOf(0x7F, request.service)

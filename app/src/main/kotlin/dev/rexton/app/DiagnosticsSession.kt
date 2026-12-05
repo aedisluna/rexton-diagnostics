@@ -1303,6 +1303,11 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
             val context = currentCoroutineContext()
             store.history(id, end, focus, whole, viewport) { context.ensureActive() }
         }
+    internal suspend fun loadLogReplay(id: String): LogReplayTrack = withContext(Dispatchers.IO) {
+        val context = currentCoroutineContext()
+        store.replay(id) { context.ensureActive() }
+    }
+
     internal suspend fun loadStartReport(id: String): StartReport = withContext(Dispatchers.IO) {
         val context = currentCoroutineContext()
         store.startReport(id) { context.ensureActive() }

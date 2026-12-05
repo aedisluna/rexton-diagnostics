@@ -114,6 +114,13 @@ class SessionStore(private val directory: File,private val vehicleProfile:()->Ve
             eachEvent(source, SessionHistory.historyTypes, check, consume = consume)
         }
     }
+    internal fun replay(id: String, check: () -> Unit): LogReplayTrack = withSnapshots(listOf(id)) { sources ->
+        require(id != active) { "Сначала завершите запись сессии" }
+        val builder = LogReplayBuilder(sessionLabel(id))
+        eachEvent(sources.single(), replayEventTypes, check) { row -> builder.accept(row) }
+        builder.build()
+    }
+
     internal fun startReport(id: String, check: () -> Unit): StartReport = withSnapshots(listOf(id)) { sources ->
         StartReport.read(id) { consume -> eachEvent(sources.single(), StartReport.eventTypes, check, consume = consume) }
     }

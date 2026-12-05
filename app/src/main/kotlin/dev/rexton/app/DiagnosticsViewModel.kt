@@ -1,7 +1,14 @@
 package dev.rexton.app
 
 import android.app.Application
+import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import java.io.File
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import dev.rexton.core.*
 import dev.rexton.transport.*
 
@@ -70,7 +77,89 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
     internal suspend fun saveStartReport(report: StartReport, destination: android.net.Uri) =
         session.saveStartReport(report, destination)
 
+    private val logReplayState = MutableStateFlow<LogReplayUiState?>(null)
+    internal val logReplay = logReplayState.asStateFlow()
+    private var replayAction: Job? = null
+    private var replayFile: File? = null
+
+    internal fun openLogReplay(id: String) {
+        closeLogReplay()
+        loadReplay { LogReplayUiState(loading = false, track = session.loadLogReplay(id)) }
+    }
+
+    internal fun openLogFile(uri: Uri) {
+        closeLogReplay()
+        loadReplay {
+            val app = getApplication<Application>()
+            val temporary = File.createTempFile("rexton-playback-", ".tmp", app.cacheDir)
+            try {
+                val catalog = withContext(Dispatchers.IO) {
+                    val context = currentCoroutineContext()
+                    val resolver = app.contentResolver
+                    val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                        if (it.moveToFirst()) it.getString(0) else null
+                    }?.take(160) ?: "Журнал Rexton"
+                    val input = resolver.openInputStream(uri) ?: error("Не удалось открыть журнал")
+                    LogReplayInput.copy(input, temporary) { context.ensureActive() }
+                    val members = LogReplayInput.members(temporary)
+                    val track = if (members.size <= 1) LogReplayInput.load(temporary, name, members.singleOrNull()) {
+                        context.ensureActive()
+                    } else null
+                    LogReplayUiState(false, members, track)
+                }
+                if (catalog.members.size > 1) replayFile = temporary
+                catalog
+            } finally {
+                if (replayFile != temporary) temporary.delete()
+            }
+        }
+    }
+
+    internal fun chooseLogMember(member: String) {
+        val file = replayFile ?: return
+        val members = logReplayState.value?.members.orEmpty()
+        if (member !in members || logReplayState.value?.loading != false) return
+        loadReplay(members) {
+            withContext(Dispatchers.IO) {
+                val context = currentCoroutineContext()
+                val track = LogReplayInput.load(file, member, member) { context.ensureActive() }
+                LogReplayUiState(false, members, track)
+            }
+        }
+    }
+
+    internal fun showLogMembers() {
+        val current = logReplayState.value ?: return
+        logReplayState.value = current.copy(track = null, error = null)
+    }
+
+    private fun loadReplay(members: List<String> = emptyList(), load: suspend () -> LogReplayUiState) {
+        replayAction?.cancel()
+        logReplayState.value = LogReplayUiState(members = members)
+        replayAction = viewModelScope.launch {
+            try {
+                val result = load()
+                ensureActive()
+                logReplayState.value = result
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logReplayState.value = LogReplayUiState(false, members,
+                    error = "Не удалось воспроизвести журнал. ${e.message.orEmpty().take(240)}")
+            }
+        }
+    }
+
+    internal fun closeLogReplay() {
+        replayAction?.cancel()
+        replayAction = null
+        replayFile?.delete()
+        replayFile = null
+        logReplayState.value = null
+    }
+
     override fun onCleared() {
+        closeLogReplay()
         session.onUiOwnerCleared()
         super.onCleared()
     }

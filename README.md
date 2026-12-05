@@ -1,6 +1,6 @@
 # Rexton Diagnostics
 
-[Скачать debug APK 0.14.0](https://github.com/aedisluna/rexton-diagnostics/releases/download/v0.14.0/RextonDiagnostics-0.14.0-debug.apk) · [Интерфейс и проверка](docs/UI_SIMPLIFICATION_0_8_2.md) · [Проверки DTC](verification/dtc-0.6.0.json) · [Порядок загрузки](docs/APK_PUBLISHING.md)
+[Скачать debug APK 0.15.0](https://github.com/aedisluna/rexton-diagnostics/releases/download/v0.15.0/RextonDiagnostics-0.15.0-debug.apk) · [Интерфейс и проверка](docs/UI_SIMPLIFICATION_0_8_2.md) · [Проверки DTC](verification/dtc-0.6.0.json) · [Порядок загрузки](docs/APK_PUBLISHING.md)
 
 Приложение для диагностики SsangYong Rexton 2008, дизель 2.7 D27DT, АКПП и ELM-совместимого Vgate iCar Pro 2S. По пользовательским логам подтверждены четыре успешных K-line-прохода B0/B1 через два BLE-канала; [полевая проверка](docs/FIELD_TEST_0_3_0.md). В 0.5.0 доступны восемь предварительных показаний B0/B1, быстрый опрос и фактическая частота на панели.
 

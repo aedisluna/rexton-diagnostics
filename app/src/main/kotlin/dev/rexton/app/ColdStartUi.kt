@@ -75,7 +75,7 @@ internal fun ColdStartControls(s: DiagnosticState,m: DiagnosticsActions) {
     }
 }
 
-private fun formatValue(value: Double) = String.format(Locale.US,"%.3f",value).trimEnd('0').trimEnd('.')
+internal fun formatValue(value: Double) = String.format(Locale.US,"%.3f",value).trimEnd('0').trimEnd('.')
 private fun ageText(now: Long, received: Long) =
     " · "+((now-received).coerceAtLeast(0L)/1_000_000_000L)+" с назад"
 
