@@ -113,6 +113,9 @@ private fun kwpValueStatus(status: String)=when(status) {
             MetricTile(shortTitle(r.metric.id,r.metric.title),kwpTileValue(r,liveReadings,playback),r.metric.unit,notice){selected=r.metric.id}
         }
         item(span={GridItemSpan(maxLineSpan)}) { TimelineControls(s,m) }
+        if (!playback) item(key = "passive-monitor", span = { GridItemSpan(maxLineSpan) }) {
+            PassiveDiagnosticsControls(s, m)
+        }
         if(s.dataSource!="recording")item(span={GridItemSpan(maxLineSpan)}) {
             TechnicalDetails("start-pids","Стандартные параметры Mode 01") { StartPidControls(s,m) }
         }

@@ -31,6 +31,9 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
     private var transport: ElmTransport? = null
     private var action: Job? = null
     private var poll: Job? = null
+    private val passiveLock = Any()
+    private data class PassiveRun(val id: String, val owner: Long, val recording: String, val monitor: PassiveMonitor)
+    @Volatile private var passiveRun: PassiveRun? = null
     private val archiveRequests=Channel<Unit>(Channel.CONFLATED)
     private val dtcWatch=DtcWatch()
     private data class Mode01Key(val ecu: String, val protocol: Int?, val adapter: String,
@@ -180,6 +183,7 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
             val intent=pollingIntentVersion
             val clearUnknown=clearInFlight || unresolvedClear
             finishLocalDiscovery(KwpLocalEnd.CONNECTION_LOST, reason)
+            finishPassiveDiagnostics("CONNECTION_LOST")
             marker("connection_lost",reason)
             if(clearInFlight)marker("dtc_clear_result","OUTCOME_UNKNOWN: связь прервана; повтор CLEAR не выполняется",dtcMarkerId)
             clearInFlight=false;unresolvedClear=clearUnknown
@@ -657,13 +661,78 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
         }
     }
 
+    override fun startPassiveDiagnostics(scenario: PassiveScenario) {
+        synchronized(passiveLock) {
+            val current = state.value
+            val recording = store.active ?: return
+            val owner = generation
+            if (passiveRun != null || !current.connected || !current.legacyProfile || !current.polling ||
+                current.busy || current.dataSource == "recording") return
+
+            val run = PassiveRun(java.util.UUID.randomUUID().toString(), owner, recording, PassiveMonitor(scenario))
+            try {
+                store.append(event("passive_diagnostics_start").passiveRun(run), owner, recording)
+            } catch (e: Exception) {
+                state.update { it.copy(error = "Не удалось начать наблюдение: ${e.message}") }
+                return
+            }
+            passiveRun = run
+            state.update { it.copy(passiveDiagnostics = PassiveUiState(scenario, active = true)) }
+        }
+    }
+
+    override fun stopPassiveDiagnostics() { finishPassiveDiagnostics("USER_STOP") }
+
+    private fun JSONObject.passiveRun(run: PassiveRun): JSONObject =
+        put("passive_run_id", run.id).put("passive_scenario", run.monitor.scenario.name)
+
+    private fun finishPassiveDiagnostics(reason: String) {
+        synchronized(passiveLock) {
+            val run = passiveRun ?: return
+            passiveRun = null
+            val error = runCatching {
+                val row = event("passive_diagnostics_end").passiveRun(run).put("status", reason)
+                    .put("count", state.value.passiveDiagnostics?.count ?: 0)
+                store.append(row, run.owner, run.recording)
+            }.exceptionOrNull()
+            state.update { it.copy(passiveDiagnostics = it.passiveDiagnostics?.copy(active = false, lastStatus = reason),
+                error = error?.let { e -> "Не удалось сохранить итог наблюдения: ${e.message}" } ?: it.error) }
+        }
+    }
+
+    private fun observePassive(
+        owner: Long, row: (PassiveMonitor) -> JSONObject?
+    ) {
+        synchronized(passiveLock) {
+            val run = passiveRun
+            if (run == null || owner != generation || owner != run.owner || store.active != run.recording) return
+            try {
+                val sample = row(run.monitor) ?: return
+                store.append(sample.passiveRun(run), owner, run.recording)
+                state.update {
+                    it.copy(passiveDiagnostics = it.passiveDiagnostics?.let { status ->
+                        status.copy(count = status.count + 1, lastStatus = sample.optString("status"),
+                            lastRequest = sample.optString("command"))
+                    })
+                }
+            } catch (e: Exception) {
+                passiveRun = null
+                state.update { it.copy(passiveDiagnostics = it.passiveDiagnostics?.copy(active = false,
+                    lastStatus = "Ошибка записи"), error = "Не удалось сохранить отсчёт: ${e.message}") }
+            }
+        }
+    }
+
     override fun legacyProbe() = perform("Проверка K-line…") { runLegacyProbe(includeB2 = true) }
     private suspend fun runLegacyProbe(newSession: Boolean = true,owner: Long = generation,includeB2: Boolean = false): KwpProbeReport {
         if(owner!=generation)return KwpProbeReport(false,"Соединение заменено",emptyList())
         if(!readingAllowed()){state.update{it.copy(status="Опрос не начат: фоновая служба выключена")};return KwpProbeReport(false,"Опрос не начат: фоновая служба выключена",emptyList())}
         legacyStop.set(false)
         val previousManualEcu=state.value.manualEcu.takeIf{state.value.legacyProfile && it=="10"}
-        if(newSession || store.active==null){store.start(state.value.transport,owner,state.value.dataSource);maintainStorage()}
+        if(newSession || store.active==null){
+            finishPassiveDiagnostics("SESSION_REPLACED")
+            store.start(state.value.transport,owner,state.value.dataSource);maintainStorage()
+        }
         state.update { it.copy(legacyProfile=true,legacyRunning=true,kwpDtcRead=null,dtcClearStatus=null,kwpCycleMs=null,kwpBlocks=emptyList(),kwpReadings=LegacyKwpDecoder.unavailable(Instant.now().toString(),"AWAITING_DATA"),inventorySamples=emptyList(),inventoryPhase="",inventoryCompleted=0,inventoryTotal=0,inventoryPid=null,ecuStatus="Ответ K-line ECU ещё не получен",protocol="KWP fast init: выбран профиль, ECU не подтверждён",protocolNumber=5,support=emptyList(),readings=emptyList(),dtcs=emptyList(),dtcStatus=emptyMap(),manualEcu=previousManualEcu,recording=store.active,sessions=store.list()) }
         store.append(event("kwp_probe_start").put("validation",LegacyKwpDecoder.VALIDATION).put("ecu_target","10").put("read_requests",JSONArray(listOf("21B0","21B1"))).put("decoder_id",LegacyKwpDecoder.ID).put("decoded_values","candidate"),owner)
         try {
@@ -694,6 +763,9 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
             kwpReadings=(it.kwpReadings.filterNot{v->v.metric.request==KwpResponses.baseCommand(block.reply.command)}+values).sortedBy{v->LegacyKwpDecoder.metrics.indexOf(v.metric)}) }
         val frames=JSONArray(block.messages.map{m->JSONObject().put("raw_hex",m.rawHex).put("obd_payload_hex",m.payload.joinToString(""){"%02X".format(it)}).put("payload_boundary_known",m.payloadBoundaryKnown)})
         store.append(event("kwp_block").put("command",block.reply.command.wire).put("command_id",block.reply.commandId).put("status",block.status).put("ecu",if(block.messages.map{it.ecu}.distinct()==listOf("10"))"10"else JSONObject.NULL).put("raw_layer","obd_frame").put("raw_text",block.reply.body).put("raw_hex",block.messages.joinToString("\n"){it.rawHex}).put("obd_payload_hex",block.messages.joinToString(" | "){m->m.payload.joinToString(""){"%02X".format(it)}}).put("frames",frames).put("value",JSONObject.NULL).put("unit",JSONObject.NULL).put("detail",block.issues.joinToString("; ")).exchangeTime(block.reply.timing),owner)
+        if (passiveRun != null) observePassive(owner) { monitor ->
+            monitor.observe(block)?.let { event("passive_diagnostics_sample").passiveSample(it) }
+        }
         val rates=values.associate { reading ->
             val rate=tracker?.sampleRate(reading.metric.id,reading.timing?.receivedNanos,reading.value!=null)
             val row=KwpReadingExport.event(event("kwp_reading"),reading,block.reply.commandId,block.reply.command)
@@ -941,6 +1013,7 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
 
     override fun stopLegacy() { if(state.value.legacyRunning){legacyStop.set(true);state.update{it.copy(status="Остановка K-line после текущего ответа…")}} }
     override fun restoreStandard() = perform("Возврат стандартного OBD-профиля…") {
+        finishPassiveDiagnostics("PROFILE_CHANGED")
         store.start(state.value.transport,generation,state.value.dataSource);maintainStorage()
         state.update { it.copy(recording=store.active,sessions=store.list()) }
         state.update{it.copy(coldStart=false,coldRates=emptyMap(),coldMode01=emptyMap(),coldPhase=null)}
@@ -1034,6 +1107,15 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
             }
         }
         store.append(event("dtc_result").put("command",KwpDtcCommand.READ.wire).put("command_id",read.reply.commandId).put("category","kwp-by-status").put("ecu",if(read.valid)"10"else JSONObject.NULL).put("status",read.status).put("count",if(read.valid)read.codes.size else JSONObject.NULL).put("raw_layer","obd_frame").put("raw_hex",read.frames.joinToString("\n"){it.rawHex}).put("raw_text",read.reply.body).put("detail",read.detail),owner)
+        if (passiveRun != null) observePassive(owner) { monitor ->
+            if (monitor.scenario != PassiveScenario.DTC_RECORDER) null else
+                event("passive_diagnostics_sample").put("command", read.reply.command.wire)
+                    .put("command_id", read.reply.commandId).put("status", read.status)
+                    .put("raw_hex", read.frames.joinToString("\n") { it.rawHex }).put("raw_text", read.reply.body)
+                    .put("passive_values", if (read.valid) JSONArray(read.codes.map { dtc ->
+                        JSONObject().put("code", dtc.code).put("dtc_status_byte", dtc.statusByte ?: JSONObject.NULL)
+                    }) else JSONObject.NULL).exchangeTime(read.reply.timing)
+        }
         for(dtc in read.codes) {
             val definition=description(dtc.code,dtc.ecu)
             store.append(event("dtc").put("code",dtc.code).put("category",dtc.category).put("ecu",dtc.ecu).put("dtc_status_byte",dtc.statusByte).put("command",KwpDtcCommand.READ.wire).put("command_id",read.reply.commandId).put("raw_layer","obd_frame").put("raw_hex",read.frames.joinToString("\n"){it.rawHex}).put("description",definition?.description ?: JSONObject.NULL).put("manual",definition?.manual ?: JSONObject.NULL).put("manual_page",definition?.page ?: JSONObject.NULL).put("source_url",definition?.sourceUrl ?: JSONObject.NULL),owner)
@@ -1170,6 +1252,7 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
     }
     override fun toggleRecording() {
         if(state.value.busy || state.value.inventoryRunning || state.value.legacyRunning || (state.value.legacyProfile && state.value.polling)){diagnostic("Сначала остановите проход: его raw-журнал должен сохраняться");return}
+        if (store.active != null) finishPassiveDiagnostics("RECORDING_ENDED")
         try { if(store.active!=null) store.finish() else if(state.value.connected) store.start(state.value.transport,generation,state.value.dataSource) } catch(e:Exception){fail(e)}
         state.update { it.copy(recording=store.active,sessions=store.list()) }
         if(store.active==null)setBackgroundRecording(false)
@@ -1219,6 +1302,7 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
     override fun exportResult(error: String?){state.update { it.copy(error=error,status=error ?: "Экспорт сохранён") }}
     override fun disconnect() {
         finishLocalDiscovery(KwpLocalEnd.STOPPED, "Адаптер отключён")
+        finishPassiveDiagnostics("DISCONNECTED")
         dtcWatch.reset()
         recoverySequence++;recoveryJob?.cancel();recoveryJob=null;recoveryTarget=null;pendingBleAddress=null;clearInFlight=false;unresolvedClear=false;dtcFollowup=null
         setBackgroundRecording(false)

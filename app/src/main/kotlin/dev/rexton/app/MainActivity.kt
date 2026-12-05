@@ -206,6 +206,10 @@ private val sessionIdsSaver=listSaver<List<String>,String>(save={it},restore={it
             TechnicalDetails("local-discovery", "ECU Explorer") {
                 LocalDiscoveryControls(s, m)
             }
+            TechnicalDetails("active-tests", "Активные тесты") {
+                Text("Подтверждённых определений для этого ЭБУ: ${ActiveTestAvailability.verifiedVehicleDefinitions.size}.",
+                    style = MaterialTheme.typography.bodySmall)
+            }
         }
         TechnicalDetails("simulation","Без автомобиля") {
             Text("Симулятор не передаёт команды в автомобиль. Записи воспроизводят прошлый обмен.",style=MaterialTheme.typography.bodySmall)

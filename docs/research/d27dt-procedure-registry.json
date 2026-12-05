@@ -1,0 +1,386 @@
+{
+  "schema_version": 1,
+  "scope": "Реестр доказательств. Стандартизованный SID, меню сканера и проверенный обмен имеют разные уровни доверия.",
+  "sources": {
+    "factory": "https://farmasos.com/manuals/SSangYong/Rexton%20Service%20Manual.pdf#page=400",
+    "leak": "https://farmasos.com/manuals/SSangYong/Rexton%20Service%20Manual.pdf#page=407",
+    "scandoc": "https://scandoc.online/last/0/70/17/0",
+    "kwp": "D27DT_PROCEDURE_SOURCES_2026_12_05.md",
+    "vehicle": "D27DT_C2I_KWP_EVIDENCE_2026_12_05.md",
+    "historical": "https://pccar.ru/archive/index.php/t-16704.html",
+    "hobdrive": "https://hobdrive.com/download/hobd/hobd-1.5.45.win32.zip"
+  },
+  "services": [
+    {
+      "sid": "81",
+      "positive_sid": "C1",
+      "name": "StartCommunication",
+      "confidence": "protocol_documented",
+      "evidence": [
+        "kwp",
+        "historical"
+      ],
+      "note": "Исторический ECUEMU показал C1 после 81. Функция текущего ECU отдельно не подтверждена."
+    },
+    {
+      "sid": "82",
+      "positive_sid": "C2",
+      "name": "StopCommunication",
+      "confidence": "protocol_documented",
+      "evidence": [
+        "kwp"
+      ],
+      "note": "Пара SID из стандарта. Подтверждённого ответа этого ECU нет."
+    },
+    {
+      "sid": "10",
+      "positive_sid": "50",
+      "name": "StartDiagnosticSession",
+      "confidence": "vehicle_exchange_verified",
+      "evidence": [
+        "kwp",
+        "vehicle"
+      ],
+      "note": "Обмен 10 81 → 50 81 отмечен в полевых сеансах."
+    },
+    {
+      "sid": "20",
+      "positive_sid": "60",
+      "name": "StopDiagnosticSession",
+      "confidence": "protocol_documented",
+      "evidence": [
+        "kwp"
+      ],
+      "note": "Подтверждённого 60 от этого ECU нет."
+    },
+    {
+      "sid": "3E",
+      "positive_sid": "7E",
+      "name": "TesterPresent",
+      "confidence": "vehicle_exchange_verified",
+      "evidence": [
+        "kwp",
+        "vehicle"
+      ],
+      "note": "В инициализации полевых сессий видны 3E и 7E."
+    },
+    {
+      "sid": "30",
+      "positive_sid": "70",
+      "name": "InputOutputControlByLocalIdentifier",
+      "confidence": "protocol_documented",
+      "evidence": [
+        "kwp",
+        "factory"
+      ],
+      "note": "Идентификаторы и параметры D27DT неизвестны."
+    },
+    {
+      "sid": "2F",
+      "positive_sid": "6F",
+      "name": "InputOutputControlByCommonIdentifier",
+      "confidence": "protocol_documented",
+      "evidence": [
+        "kwp"
+      ],
+      "note": "Применимость к целевому ECU не подтверждена."
+    },
+    {
+      "sid": "31",
+      "positive_sid": "71",
+      "name": "StartRoutineByLocalIdentifier",
+      "confidence": "protocol_documented",
+      "evidence": [
+        "kwp",
+        "leak"
+      ],
+      "note": "Нужна запись начала с положительным ответом от идентифицированного ECU."
+    },
+    {
+      "sid": "32",
+      "positive_sid": "72",
+      "name": "StopRoutineByLocalIdentifier",
+      "confidence": "protocol_documented",
+      "evidence": [
+        "kwp",
+        "leak"
+      ],
+      "note": "Нужна отдельная запись остановки той же процедуры."
+    },
+    {
+      "sid": "33",
+      "positive_sid": "73",
+      "name": "RequestRoutineResultsByLocalIdentifier",
+      "confidence": "protocol_documented",
+      "evidence": [
+        "kwp",
+        "leak"
+      ],
+      "note": "Тип результата и наличие запроса для целевого ECU открыты."
+    },
+    {
+      "sid": "1A",
+      "positive_sid": "5A",
+      "name": "ReadECUIdentification",
+      "confidence": "static_definition",
+      "evidence": [
+        "kwp",
+        "hobdrive"
+      ],
+      "note": "Документированы варианты, подтверждённого полевого 5A пока нет."
+    }
+  ],
+  "verified_vehicle_exchanges": [
+    {
+      "request": "1081",
+      "positive_response": "5081",
+      "ecu": "10",
+      "confidence": "vehicle_exchange_verified"
+    },
+    {
+      "request": "3E",
+      "positive_response": "7E",
+      "ecu": "10",
+      "confidence": "vehicle_exchange_verified"
+    }
+  ],
+  "menu_evidence": [
+    {
+      "name": "EGR VALVE",
+      "menu_position": 1,
+      "evidence": [
+        "factory"
+      ],
+      "confidence": "factory_ui",
+      "ecu_family": "D27DT Delphi C2I (working hypothesis)",
+      "software_version": null,
+      "verified_start": null,
+      "verified_stop": null,
+      "live_enabled": false
+    },
+    {
+      "name": "GLOW PLUG",
+      "menu_position": 2,
+      "evidence": [
+        "factory"
+      ],
+      "confidence": "factory_ui",
+      "ecu_family": "D27DT Delphi C2I (working hypothesis)",
+      "software_version": null,
+      "verified_start": null,
+      "verified_stop": null,
+      "live_enabled": false
+    },
+    {
+      "name": "IMV VALVE",
+      "menu_position": 3,
+      "evidence": [
+        "factory"
+      ],
+      "confidence": "factory_ui",
+      "ecu_family": "D27DT Delphi C2I (working hypothesis)",
+      "software_version": null,
+      "verified_start": null,
+      "verified_stop": null,
+      "live_enabled": false
+    },
+    {
+      "name": "VGT VALVE",
+      "menu_position": 4,
+      "evidence": [
+        "factory"
+      ],
+      "confidence": "factory_ui",
+      "ecu_family": "D27DT Delphi C2I (working hypothesis)",
+      "software_version": null,
+      "verified_start": null,
+      "verified_stop": null,
+      "live_enabled": false
+    },
+    {
+      "name": "FAN LOW",
+      "menu_position": 5,
+      "evidence": [
+        "factory"
+      ],
+      "confidence": "factory_ui",
+      "ecu_family": "D27DT Delphi C2I (working hypothesis)",
+      "software_version": null,
+      "verified_start": null,
+      "verified_stop": null,
+      "live_enabled": false
+    },
+    {
+      "name": "FAN HIGH",
+      "menu_position": 6,
+      "evidence": [
+        "factory"
+      ],
+      "confidence": "factory_ui",
+      "ecu_family": "D27DT Delphi C2I (working hypothesis)",
+      "software_version": null,
+      "verified_start": null,
+      "verified_stop": null,
+      "live_enabled": false
+    },
+    {
+      "name": "POWER RELAY",
+      "menu_position": 7,
+      "evidence": [
+        "factory"
+      ],
+      "confidence": "factory_ui",
+      "ecu_family": "D27DT Delphi C2I (working hypothesis)",
+      "software_version": null,
+      "verified_start": null,
+      "verified_stop": null,
+      "live_enabled": false
+    },
+    {
+      "name": "ENG CHECK LAMP",
+      "menu_position": 8,
+      "evidence": [
+        "factory"
+      ],
+      "confidence": "factory_ui",
+      "ecu_family": "D27DT Delphi C2I (working hypothesis)",
+      "software_version": null,
+      "verified_start": null,
+      "verified_stop": null,
+      "live_enabled": false
+    },
+    {
+      "name": "GLOW PLUG LAMP",
+      "menu_position": 9,
+      "evidence": [
+        "factory"
+      ],
+      "confidence": "factory_ui",
+      "ecu_family": "D27DT Delphi C2I (working hypothesis)",
+      "software_version": null,
+      "verified_start": null,
+      "verified_stop": null,
+      "live_enabled": false
+    },
+    {
+      "name": "IMMO LAMP",
+      "menu_position": 10,
+      "evidence": [
+        "factory"
+      ],
+      "confidence": "factory_ui",
+      "ecu_family": "D27DT Delphi C2I (working hypothesis)",
+      "software_version": null,
+      "verified_start": null,
+      "verified_stop": null,
+      "live_enabled": false
+    },
+    {
+      "name": "A/C RELAY",
+      "menu_position": 11,
+      "evidence": [
+        "factory"
+      ],
+      "confidence": "factory_ui",
+      "ecu_family": "D27DT Delphi C2I (working hypothesis)",
+      "software_version": null,
+      "verified_start": null,
+      "verified_stop": null,
+      "live_enabled": false
+    },
+    {
+      "name": "PTC RELAY 2",
+      "menu_position": 12,
+      "evidence": [
+        "factory"
+      ],
+      "confidence": "factory_ui",
+      "ecu_family": "D27DT Delphi C2I (working hypothesis)",
+      "software_version": null,
+      "verified_start": null,
+      "verified_stop": null,
+      "live_enabled": false
+    },
+    {
+      "name": "PTC RELAY 1",
+      "menu_position": 13,
+      "evidence": [
+        "factory"
+      ],
+      "confidence": "factory_ui",
+      "ecu_family": "D27DT Delphi C2I (working hypothesis)",
+      "software_version": null,
+      "verified_start": null,
+      "verified_stop": null,
+      "live_enabled": false
+    },
+    {
+      "name": "FUEL FILTER",
+      "menu_position": 14,
+      "evidence": [
+        "factory"
+      ],
+      "confidence": "factory_ui",
+      "ecu_family": "D27DT Delphi C2I (working hypothesis)",
+      "software_version": null,
+      "verified_start": null,
+      "verified_stop": null,
+      "live_enabled": false
+    },
+    {
+      "name": "Injectors",
+      "menu_position": null,
+      "evidence": [
+        "scandoc"
+      ],
+      "confidence": "third_party_ui",
+      "ecu_family": "D27DT Delphi C2I (working hypothesis)",
+      "software_version": null,
+      "verified_start": null,
+      "verified_stop": null,
+      "live_enabled": false
+    },
+    {
+      "name": "Fuel Leakage Check",
+      "menu_position": null,
+      "evidence": [
+        "factory",
+        "leak",
+        "scandoc"
+      ],
+      "confidence": "third_party_ui",
+      "ecu_family": "D27DT Delphi C2I (working hypothesis)",
+      "software_version": null,
+      "verified_start": null,
+      "verified_stop": null,
+      "live_enabled": false
+    },
+    {
+      "name": "Fuel Correction Table",
+      "menu_position": null,
+      "evidence": [
+        "scandoc"
+      ],
+      "confidence": "third_party_ui",
+      "ecu_family": "D27DT Delphi C2I (working hypothesis)",
+      "software_version": null,
+      "verified_start": null,
+      "verified_stop": null,
+      "live_enabled": false
+    },
+    {
+      "name": "ECU Identification",
+      "menu_position": null,
+      "evidence": [
+        "scandoc"
+      ],
+      "confidence": "third_party_ui",
+      "ecu_family": "D27DT Delphi C2I (working hypothesis)",
+      "software_version": null,
+      "verified_start": null,
+      "verified_stop": null,
+      "live_enabled": false
+    }
+  ],
+  "verified_active_definitions": []
+}

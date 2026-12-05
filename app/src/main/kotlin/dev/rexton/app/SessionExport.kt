@@ -26,6 +26,7 @@ internal object SessionExport {
         "adapter_status", "response_length_bytes", "latency_ms", "negative_response_code", "negative_response_codes",
         "diagnostic_service", "identification_option", "diagnostic_session", "response_header_hex", "response_data_length_bytes",
         "vehicle_speed_kmh", "speed_observed_at", "speed_command_id", "engine_state", "engine_state_observed_at", "engine_state_command_id",
+        "passive_run_id", "passive_scenario", "passive_values", "passive_derived",
     )
 
     fun write(writer: BufferedWriter, json: Boolean, readEvents: ((JSONObject) -> Unit) -> Unit) {

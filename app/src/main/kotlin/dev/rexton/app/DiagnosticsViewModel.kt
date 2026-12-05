@@ -57,6 +57,7 @@ data class DiagnosticState(
     val exporting: Boolean = false, val exportStatus: String? = null, val exportError: String? = null,
     val sessions: List<SavedSession> = emptyList(), val error: String? = null, val manualVariant: String = "UNKNOWN", val manualEcu: String? = null,
     val localDiscovery: LocalDiscoveryProgress? = null,
+    val passiveDiagnostics: PassiveUiState? = null,
     val inventoryRunning: Boolean = false, val inventoryPhase: String = "", val inventoryCompleted: Int = 0,
     val inventoryTotal: Int = 0, val inventoryPid: Int? = null, val inventorySamples: List<InventorySample> = emptyList()
 )

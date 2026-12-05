@@ -34,6 +34,8 @@ interface DiagnosticsActions {
     fun startColdStart(compareMode01: Boolean)
     fun legacyProbe()
     fun exploreEcu(plan: KwpExplorerPlan)
+    fun startPassiveDiagnostics(scenario: PassiveScenario)
+    fun stopPassiveDiagnostics()
     fun stopLocalDiscovery()
     fun setKwpPollingMode(mode: KwpPollingMode)
     fun stopLegacy()

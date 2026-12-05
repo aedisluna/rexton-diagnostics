@@ -1,6 +1,6 @@
 # Rexton Diagnostics
 
-[Скачать debug APK 0.12.0](https://github.com/aedisluna/rexton-diagnostics/releases/download/v0.12.0/RextonDiagnostics-0.12.0-debug.apk) · [Интерфейс и проверка](docs/UI_SIMPLIFICATION_0_8_2.md) · [Проверки DTC](verification/dtc-0.6.0.json) · [Порядок загрузки](docs/APK_PUBLISHING.md)
+[Скачать debug APK 0.13.0](https://github.com/aedisluna/rexton-diagnostics/releases/download/v0.13.0/RextonDiagnostics-0.13.0-debug.apk) · [Интерфейс и проверка](docs/UI_SIMPLIFICATION_0_8_2.md) · [Проверки DTC](verification/dtc-0.6.0.json) · [Порядок загрузки](docs/APK_PUBLISHING.md)
 
 Приложение для диагностики SsangYong Rexton 2008, дизель 2.7 D27DT, АКПП и ELM-совместимого Vgate iCar Pro 2S. По пользовательским логам подтверждены четыре успешных K-line-прохода B0/B1 через два BLE-канала; [полевая проверка](docs/FIELD_TEST_0_3_0.md). В 0.5.0 доступны восемь предварительных показаний B0/B1, быстрый опрос и фактическая частота на панели.
 
@@ -30,6 +30,8 @@ Kotlin · Compose · Material 3 · MVVM · Coroutines/Flow. Модули: `core`
 В 0.10.1 **Расшифровки K-line** сгруппированы по B0, B1 и B2. Нажатие на плитку открывает исходные байты, формулу и источники. Для B2 показаны предполагаемые названия полей и сырые значения.
 
 На вкладке **Связь → ECU Explorer** доступны одиночный `21 XX`, диапазоны `B3–BF` и `00–FF`, а также исследовательское чтение `1A80/81/90/91/9A`. Неподвижность проверяется по свежему B0. Эксперимент останавливается при движении, неподтверждённой скорости, потере связи или тайм-ауте адаптера. Этапы, NRC, состояние двигателя, KWP-заголовки, payload, длина и latency сохраняются вместе с полным TX/RX. ZIP добавляет `kwp-unknown-*.json` с положительными ответами новых локальных идентификаторов. По окончании основной опрос можно возобновить вручную.
+
+В 0.13.0 доступны **Панель → Пассивные проверки** и импорт HobDrive TRACE, Android BTSnoop и Wireshark JSON/PDML на ПК. Раздел **Связь → Активные тесты** показывает каталог подтверждённых определений. [Инструкция и форматы отчёта](docs/research/PROTOCOL_CAPTURE_AND_PASSIVE_DIAGNOSTICS.md) · [Реестр процедур](docs/research/d27dt-procedure-registry.json)
 
 [Реестр D27DT](docs/research/d27dt-kwp-registry.json) · [Карта доказательств](docs/research/D27DT_C2I_KWP_EVIDENCE_2026_12_05.md) · [Старые сканеры и D-Card](docs/research/D27DT_LEGACY_TOOLS_2026_12_05.md) · [Virtual ECU для архивов](docs/research/VIRTUAL_ECU.md)
 
