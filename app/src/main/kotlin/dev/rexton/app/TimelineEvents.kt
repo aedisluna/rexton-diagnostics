@@ -7,7 +7,7 @@ import java.util.UUID
 data class TimelineMarker(val id:String,val kind:String,val title:String,val timestamp:String,val detail:String,val snapshot:String)
 object TimelineEvents {
     fun fieldJson(f:KwpFieldCandidate)=JSONObject().put("metric_id",f.id).put("title",f.title).put("command",f.request)
-        .put("decoder_id",KwpFieldInspector.ID).put("role_candidate",f.roleCandidate).put("role_confirmed",false)
+        .put("decoder_id",f.decoderId).put("role_candidate",f.roleCandidate).put("role_confirmed",false)
         .put("confidence",f.confidence.name).put("candidate_label",f.label ?: JSONObject.NULL)
         .put("definition_source",f.supportingSources.firstOrNull() ?: JSONObject.NULL)
         .put("interpretation_note",f.interpretationNote ?: JSONObject.NULL)
@@ -20,8 +20,10 @@ object TimelineEvents {
         s.readings.forEach{telemetry.put(JSONObject().put("pid",it.pid).put("title",it.title).put("ecu",it.ecu ?: JSONObject.NULL).put("value",if(it.status.startsWith("Устарело"))JSONObject.NULL else it.value ?: JSONObject.NULL).put("unit",it.unit).put("status",it.status).put("timestamp",it.updated))}
         return base.put("marker_id",UUID.randomUUID().toString()).put("marker_kind",kind).put("detail",detail.take(200)).put("related_marker_id",related ?: JSONObject.NULL)
             .put("telemetry",telemetry).put("candidate_fields",JSONArray(if(s.connected || s.dataSource=="recording")s.kwpBlocks.flatMap{block->
-                val sample=s.kwpReadings.firstOrNull{it.metric.request==KwpResponses.baseCommand(block.reply.command) && it.rawHex==block.messages.firstOrNull()?.rawHex}
-                KwpFieldInspector.inspect(block).map{fieldJson(it).put("timestamp",sample?.updated ?: JSONObject.NULL).put("command_id",block.reply.commandId).put("connection_epoch",if(sample!=null)s.connectionId else JSONObject.NULL)}
+                val request = KwpResponses.baseCommand(block.reply.command)
+                val sample=s.kwpReadings.firstOrNull{it.metric.request==request && it.rawHex==block.messages.firstOrNull()?.rawHex}
+                val capturedAt = if (request == LegacyKwpCommand.BLOCK_B2) block.reply.timing?.receivedAt else sample?.updated
+                KwpFieldInspector.inspect(block).map{fieldJson(it).put("timestamp",capturedAt ?: JSONObject.NULL).put("command_id",block.reply.commandId).put("connection_epoch",if(capturedAt!=null)s.connectionId else JSONObject.NULL)}
             }else emptyList<JSONObject>()))
             .put("known_dtcs",JSONArray(s.dtcs.map{JSONObject().put("code",it.code).put("ecu",it.ecu ?: JSONObject.NULL).put("status_byte",it.statusByte ?: JSONObject.NULL)}))
             .put("dtc_snapshot_status",when { s.kwpDtcRead?.valid==true -> "LAST_READ_VALID";s.dtcs.isNotEmpty()->"LAST_KNOWN_UNCONFIRMED";else->"NO_VALID_READ" }).put("related_command_ids",JSONArray(if(s.connected || s.dataSource=="recording")s.kwpBlocks.map{it.reply.commandId}else emptyList<Long>()))

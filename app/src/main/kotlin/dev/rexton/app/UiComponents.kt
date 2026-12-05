@@ -71,13 +71,41 @@ private val DayColors=lightColorScheme(
 @Composable internal fun TechnicalDetails(id: String, title: String = "Технические данные", content: @Composable ()->Unit) {
     var expanded by rememberSaveable(id){mutableStateOf(false)}
     Column {
-        TextButton(onClick={expanded=!expanded},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).semantics{stateDescription=if(expanded)"Развёрнуто"else"Свёрнуто"},contentPadding=PaddingValues(horizontal=0.dp,vertical=8.dp)) {
-            Text(title,Modifier.weight(1f),style=MaterialTheme.typography.labelLarge)
-            Icon(painterResource(R.drawable.ic_expand),contentDescription=null,modifier=Modifier.rotate(if(expanded)180f else 0f))
-        }
+        TechnicalDetailsHeader(title, expanded, { expanded = !expanded }, Modifier.fillMaxWidth())
         if(expanded)SelectionContainer{Column(Modifier.fillMaxWidth().padding(bottom=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){content()}}
     }
 }
+
+@Composable internal fun TechnicalDetailsHeader(
+    title: String, expanded: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier
+) {
+    TextButton(
+        onClick = onToggle,
+        modifier = modifier.heightIn(min = 48.dp).semantics {
+            stateDescription = if (expanded) "Развёрнуто" else "Свёрнуто"
+        },
+        contentPadding = PaddingValues(vertical = 8.dp)
+    ) {
+        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+        Icon(painterResource(R.drawable.ic_expand), null, Modifier.rotate(if (expanded) 180f else 0f))
+    }
+}
+
+@Composable internal fun DiagnosticTile(
+    title: String, onDetails: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit
+) {
+    Card(
+        onClick = onDetails,
+        modifier = modifier.heightIn(min = 88.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, Modifier.heightIn(min = 20.dp), style = MaterialTheme.typography.labelLarge)
+            content()
+        }
+    }
+}
+
 @Composable internal fun StatusPanel(status: String, error: String?, busy: Boolean) {
     var expanded by remember(status,error){mutableStateOf(false)}
     val message=error?.let(::diagnosticErrorText) ?: status

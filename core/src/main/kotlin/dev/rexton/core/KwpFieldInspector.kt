@@ -8,11 +8,13 @@ data class KwpFieldCandidate(val id:String,val title:String,val request:String,v
     val byteOffsets:List<Int> = raw.indices.map{byteOffset+it},
     val confidence: MeasurementConfidence = MeasurementConfidence.HYPOTHESIS,
     val label: String? = null) {
+    val decoderId: String get() = if (request == LegacyKwpCommand.BLOCK_B2.wire) KwpFieldInspector.B2_ID else KwpFieldInspector.ID
     val sourceUrl:String? get()=sourceLine?.let{KwpFieldInspector.tableSource(it)}
     val sources:List<String> get()=(listOfNotNull(sourceUrl)+supportingSources).distinct()
 }
 object KwpFieldInspector {
     const val ID=KwpResearchProfile.ID
+    const val B2_ID = "d27dt-b2-900044-candidate-v1"
     const val TRAINING="https://ppt-online.org/362214"
     const val SCANDOC="https://scandoc.online/last/0/70/9/1?lng=en"
     fun tableSource(line:Int)="https://github.com/youngqqcn/SsangYongTool/blob/77ab25a82af3f062914d07a7c2dc72e5b83c2dc5/txt/DS_Info.txt#L$line"
@@ -21,16 +23,53 @@ object KwpFieldInspector {
 
     fun inspectResponse(reply: ElmReply): List<KwpFieldCandidate> {
         val request = KwpResponses.baseCommand(reply.command) ?: return emptyList()
+        val verified = KwpResponses.parse(reply)
+        if (verified.status != "RAW_RECEIVED") return emptyList()
+        val data = verified.messages.firstOrNull()?.payload?.drop(2) ?: return emptyList()
+        if (request == LegacyKwpCommand.BLOCK_B2) return inspectB2(data)
         val expectedLength = when (request) {
             LegacyKwpCommand.BLOCK_B0 -> KwpResearchProfile.fingerprint.b0DataBytes
             LegacyKwpCommand.BLOCK_B1 -> KwpResearchProfile.fingerprint.b1DataBytes
             else -> return emptyList()
         }
-        val verified = KwpResponses.parse(reply)
-        if(verified.status!="RAW_RECEIVED")return emptyList()
-        val data=verified.messages.firstOrNull()?.payload?.drop(2) ?: return emptyList()
         if(data.size!=expectedLength)return emptyList()
         return inspectData(request, data)
+    }
+
+    private data class B2Field(val offset: Int, val title: String, val sourceLine: Int)
+
+    // SsangYongTool Rexton 2.7 C2I (900044), with candidate offset CtrlByte - 6.
+    private val b2Fields = listOf(
+        B2Field(1, "Выключатель сцепления", 816),
+        B2Field(2, "Выключатель стоп-сигнала", 817),
+        B2Field(3, "Контрольный выключатель тормоза", 818),
+        B2Field(4, "Выключатель тормоза", 819),
+        B2Field(5, "Выключатель кондиционера", 820),
+        B2Field(6, "Вход давления кондиционера", 821),
+        B2Field(11, "Управление кондиционером", 824),
+        B2Field(12, "Главное реле питания", 825),
+        B2Field(13, "Управление свечами накала", 826),
+        B2Field(14, "Реле PTC № 1", 827),
+        B2Field(15, "Реле PTC № 2", 828),
+        B2Field(16, "Выключение круиз-контроля", 829),
+        B2Field(17, "Контрольный сигнал круиз-контроля", 830),
+        B2Field(18, "Увеличение скорости круиз-контроля", 831),
+        B2Field(19, "Уменьшение скорости круиз-контроля", 832),
+        B2Field(20, "Возобновление круиз-контроля", 833),
+        B2Field(22, "Вход заднего вентилятора", 834),
+        B2Field(23, "Индикатор свечей накала", 835),
+        B2Field(24, "Индикатор Check Engine", 836),
+        B2Field(25, "Индикатор воды в топливном фильтре", 837)
+    )
+
+    private fun inspectB2(data: List<Int>): List<KwpFieldCandidate> = b2Fields.mapNotNull { field ->
+        val raw = data.getOrNull(field.offset) ?: return@mapNotNull null
+        KwpFieldCandidate(
+            id = "b2_state_${field.offset}", title = field.title, request = LegacyKwpCommand.BLOCK_B2.wire,
+            byteOffset = field.offset, raw = listOf(raw), value = null, unit = null, formula = null,
+            sourceLine = field.sourceLine, status = "RAW_BYTE_ONLY", roleCandidate = "SWITCH_OR_OUTPUT_CANDIDATE",
+            interpretationNote = "Название из профиля Rexton 2.7 C2I. Смещение, расшифровка состояния и полярность на машине ещё не проверены."
+        )
     }
 
     /** Saved raw_hex contains full frames, unlike raw_text which can include adapter messages. */

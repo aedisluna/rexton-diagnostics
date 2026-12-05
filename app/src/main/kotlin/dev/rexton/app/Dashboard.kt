@@ -11,7 +11,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.rexton.core.*
 
@@ -40,13 +39,9 @@ import dev.rexton.core.*
 @Composable private fun dashboardColumns()=GridCells.Adaptive(if(LocalDensity.current.fontScale>1.2f)220.dp else 160.dp)
 
 @Composable private fun MetricTile(title: String,value: Double?,unit: String,notice: String?,onDetails:()->Unit) {
-    Card(onClick=onDetails,modifier=Modifier.fillMaxWidth().heightIn(min=88.dp),
-        colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceContainerHigh)) {
-        Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
-            Text(title,Modifier.heightIn(min=20.dp),style=MaterialTheme.typography.labelLarge,maxLines=2,overflow=TextOverflow.Ellipsis)
-            ValueAndUnit(value,unit)
-            notice?.let{Text(it,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.tertiary)}
-        }
+    DiagnosticTile(title, onDetails, Modifier.fillMaxWidth()) {
+        ValueAndUnit(value,unit)
+        notice?.let{Text(it,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.tertiary)}
     }
 }
 
@@ -63,6 +58,23 @@ private fun kwpValueStatus(status: String)=when(status) {
     val playback = s.dataSource == "recording"
     val liveReadings = s.connected && !s.reconnecting && !s.ecuRecovering
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    var fieldsExpanded by rememberSaveable { mutableStateOf(false) }
+    var selectedFieldId by rememberSaveable { mutableStateOf<String?>(null) }
+    val showFields = fieldsExpanded && (liveReadings || playback)
+    val fields = remember(s.kwpBlocks, showFields) {
+        if (showFields) s.kwpBlocks.flatMap(KwpFieldInspector::inspect).sortedBy { it.byteOffset } else emptyList()
+    }
+    val b2Status = s.kwpBlocks.firstOrNull { it.reply.command == LegacyKwpCommand.BLOCK_B2 }?.status
+    val b2EmptyMessage = when {
+        !showFields || b2Status == null -> "Пока нет текущего ответа."
+        b2Status == "RAW_RECEIVED" -> "В ответе нет байтов по предполагаемым смещениям."
+        b2Status == "NEGATIVE_RESPONSE" -> "ЭБУ отклонил запрос."
+        b2Status == "UNVERIFIED_RESPONSE" -> "Ответ не прошёл проверку."
+        else -> kwpValueStatus(b2Status)
+    }
+    fields.firstOrNull { it.id == selectedFieldId }?.let { field ->
+        KwpFieldDialog(field) { selectedFieldId = null }
+    }
     s.kwpReadings.firstOrNull{it.metric.id==selected}?.let { reading ->
         val status = if (liveReadings || playback) kwpValueStatus(reading.status) else kwpDashboardSummary(s).status
         val timestamp = reading.updated.takeIf {
@@ -104,7 +116,10 @@ private fun kwpValueStatus(status: String)=when(status) {
         if(s.dataSource!="recording")item(span={GridItemSpan(maxLineSpan)}) {
             TechnicalDetails("start-pids","Стандартные параметры Mode 01") { StartPidControls(s,m) }
         }
-        item(span={GridItemSpan(maxLineSpan)}) { KwpFieldsPanel(s) }
+        item(key = "kwp-raw-bytes", span = { GridItemSpan(maxLineSpan) }) { KwpRawPanel(s) }
+        kwpFieldItems(fields, b2EmptyMessage, fieldsExpanded, { fieldsExpanded = !fieldsExpanded }) {
+            selectedFieldId = it
+        }
         item(span={GridItemSpan(maxLineSpan)}) { EcuComparisonPanel(s) }
         item(span={GridItemSpan(maxLineSpan)}) { TechnicalDetails("dashboard-settings","Настройки опроса") {
             OutlinedButton(onClick={m.legacyProbe()},enabled=s.connected&&!s.busy&&!s.polling&&s.dataSource!="recording"){Text("Снять один снимок")}

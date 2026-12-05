@@ -1,7 +1,11 @@
 package dev.rexton.app
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -86,7 +90,7 @@ import org.json.JSONObject
     graphSession?.let{id->SessionHistoryDialog(id,m,graphFocus,graphEvent){graphSession=null;graphFocus=null;graphEvent=null}}
 }
 
-@Composable internal fun KwpFieldsPanel(s:DiagnosticState) {
+@Composable internal fun KwpRawPanel(s: DiagnosticState) {
     TechnicalDetails("kwp-raw-bytes", "Сырые байты K-line") {
         val blocks = remember(s.kwpBlocks) {
             s.kwpBlocks.filter { it.status == "RAW_RECEIVED" }.mapNotNull { block ->
@@ -104,26 +108,78 @@ import org.json.JSONObject
             }
         }
     }
-    TechnicalDetails("kwp-field-inspector","Рампа, наддув и впрыск · разбор полей") {
-        Text("Предварительная расшифровка по источникам; привязка и физическая точность на машине ещё не подтверждены. Расчётные порции не являются независимым замером впрыска. Номера слов MDP не означают номера цилиндров.",style=MaterialTheme.typography.bodySmall)
-        val fields=remember(s.kwpBlocks,s.connected,s.dataSource){if(s.connected || s.dataSource=="recording")s.kwpBlocks.flatMap{KwpFieldInspector.inspect(it)}.sortedWith(compareBy({it.request},{it.byteOffset}))else emptyList()}
-        if(fields.isEmpty())Text("Нет текущих проверенных блоков B0/B1. Прежние raw остаются в журнале.")
-        fields.forEach { field ->
-            HorizontalDivider(Modifier.padding(vertical=6.dp))
-            Text(field.title,style=MaterialTheme.typography.labelLarge)
-            Text("${field.request} · data[${field.byteOffsets.joinToString(",")}] · raw ${field.raw.joinToString(" "){"%02X".format(it)}}",fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.bodySmall)
-            if(field.bigEndian!=null)Text("BE ${field.bigEndian} / LE ${field.littleEndian}; порядок не установлен",style=MaterialTheme.typography.bodySmall)
-            else Text(field.label ?: field.value?.let { "${displayValue(it)} ${field.unit.orEmpty()}" }
-                ?: "Значение не определено", style=MaterialTheme.typography.bodyMedium)
-            field.formula?.let{Text(it,fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.bodySmall)}
-            TechnicalDetails("kwp-definition-${field.id}","Назначение и источники") {
-                Text(field.confidence.name, style = MaterialTheme.typography.bodySmall)
-                field.interpretationNote?.let{Text(it,style=MaterialTheme.typography.bodySmall)}
-                field.sourceLine?.let{Text("SsangYongTool · DS_Info, строка $it",style=MaterialTheme.typography.bodySmall)}
-                field.sources.forEach{Text(it,style=MaterialTheme.typography.bodySmall)}
+}
+
+internal fun LazyGridScope.kwpFieldItems(
+    fields: List<KwpFieldCandidate>, b2EmptyMessage: String, expanded: Boolean,
+    onToggle: () -> Unit, onSelect: (String) -> Unit
+) {
+    item(key = "kwp-field-inspector", span = { GridItemSpan(maxLineSpan) }) {
+        TechnicalDetailsHeader("Расшифровки K-line", expanded, onToggle, Modifier.fillMaxWidth())
+    }
+    if (!expanded) return
+
+    item(key = "kwp-field-note", span = { GridItemSpan(maxLineSpan) }) {
+        Text(
+            "Предварительные значения. Нажмите на плитку, чтобы увидеть исходные байты, формулу и источник.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+    val byRequest = fields.groupBy { it.request }
+    byRequest.toSortedMap().forEach { (request, group) ->
+        item(key = "kwp-group-$request", span = { GridItemSpan(maxLineSpan) }) {
+            val suffix = if (request == LegacyKwpCommand.BLOCK_B2.wire) " · сырые состояния" else ""
+            Text(request + suffix, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall)
+        }
+        items(group, key = { "kwp-field-${it.id}" }) { field ->
+            DiagnosticTile(field.title, { onSelect(field.id) }, Modifier.fillMaxWidth()) {
+                KwpFieldValue(field)
+                Text(fieldPosition(field), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
+    if (LegacyKwpCommand.BLOCK_B2.wire !in byRequest) {
+        item(key = "kwp-b2-empty", span = { GridItemSpan(maxLineSpan) }) {
+            Text("21B2 · $b2EmptyMessage", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable private fun KwpFieldValue(field: KwpFieldCandidate) {
+    val label = field.label
+    when {
+        label != null -> Text(label, style = MaterialTheme.typography.titleMedium)
+        field.value != null -> ValueAndUnit(field.value, field.unit.orEmpty())
+        else -> Text(
+            field.raw.joinToString(" ") { "0x%02X".format(it) },
+            style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Monospace
+        )
+    }
+}
+
+private fun fieldPosition(field: KwpFieldCandidate) =
+    "${field.request.takeLast(2)}[${field.byteOffsets.joinToString(", ")}]"
+
+@Composable internal fun KwpFieldDialog(field: KwpFieldCandidate, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(field.title) },
+        text = {
+            SelectionContainer {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    KwpFieldValue(field)
+                    Text("${fieldPosition(field)} · ${field.raw.joinToString(" ") { "%02X".format(it) }}", fontFamily = FontFamily.Monospace)
+                    if (field.bigEndian != null) Text("BE ${field.bigEndian} / LE ${field.littleEndian}. Порядок байтов не установлен.")
+                    field.formula?.let { Text(it, fontFamily = FontFamily.Monospace) }
+                    Text(field.confidence.name, style = MaterialTheme.typography.labelMedium)
+                    field.interpretationNote?.let { Text(it) }
+                    field.sourceLine?.let { Text("SsangYongTool · DS_Info, строка $it", style = MaterialTheme.typography.bodySmall) }
+                    field.sources.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Закрыть") } }
+    )
 }
 
 @Composable internal fun EcuComparisonPanel(s:DiagnosticState) {
