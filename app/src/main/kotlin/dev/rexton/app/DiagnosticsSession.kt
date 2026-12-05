@@ -115,7 +115,7 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
         val row = event("wire").put("timestamp",e.timestamp).put("monotonic_nanos",e.monotonicNanos).put("command_id",e.commandId ?: JSONObject.NULL).put("direction",e.direction).put("raw_layer",if(state.value.dataSource=="vehicle")"bluetooth_bytes"else"elm_test_bytes").put("raw_hex",e.bytes.hex()).put("raw_text",text)
         state.value.localDiscovery?.takeIf { it.running }?.let { scan ->
             row.put("scan_id", scan.id)
-            scan.currentIdentifier?.let { row.put("local_identifier", "%02X".format(it)) }
+            scan.currentRequest?.let { row.explorerRequest(it) }
         }
         store.append(row,owner)
         val label=e.timestamp.substringAfter('T').removeSuffix("Z").take(12)+" ${e.direction} #${e.commandId ?: "-"} "+text.replace("\r","\\r").replace("\n","\\n")
@@ -573,50 +573,53 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
     }
     internal fun onUiOwnerCleared() { if(!state.value.backgroundRequested)disconnect() }
 
-    override fun scanLocalIdentifiers(range: KwpLocalRange) {
+    override fun exploreEcu(plan: KwpExplorerPlan) {
         val before = state.value
         if (!before.hasLocalDiscoverySession || before.busy || !appInForeground) return
-        perform("Поиск идентификаторов ECU · ${range.label}") {
+        perform("ECU Explorer · ${plan.label}") {
             // Keep scan transitions ordered with disconnect, Bluetooth loss and manual stop.
             withContext(Dispatchers.Main.immediate) {
                 val owner = generation
                 val bound = engine ?: return@withContext
                 val current = state.value
-                if (!current.hasLocalDiscoverySession || !readingAllowed()) return@withContext
+                if (!current.hasLocalDiscoverySession || !appInForeground) return@withContext
                 val id = java.util.UUID.randomUUID().toString()
                 val recording = store.active ?: store.start(current.transport, owner, current.dataSource)
-                val progress = LocalDiscoveryProgress(id, range)
+                val progress = LocalDiscoveryProgress(id, plan)
                 store.append(event("kwp_local_discovery_start").localDiscovery(progress), owner, recording)
                 state.update { it.copy(recording = recording, localDiscovery = progress) }
                 fun allowed(): Boolean {
                     val snapshot = state.value
                     val scan = snapshot.localDiscovery
-                    return owner == generation && snapshot.connected && store.active == recording && readingAllowed() &&
+                    return owner == generation && snapshot.connected && store.active == recording && appInForeground &&
                         scan?.id == id && scan.running && !scan.stopRequested
                 }
 
-                val end = KwpLocalDiscovery.scan(range, ::allowed, query = { request ->
+                val end = KwpLocalDiscovery.scan(plan, ::allowed, query = { request ->
                     val started = System.nanoTime()
                     state.update {
                         it.copy(localDiscovery = it.localDiscovery?.copy(
-                            currentIdentifier = request.identifier, requestStartedNanos = started
+                            currentRequest = request, requestStartedNanos = started
                         ))
                     }
                     withContext(Dispatchers.IO) { query(request, owner, bound) }
-                }, save = { exchange, liveness ->
+                }, save = { exchange, role, observation ->
                     val scan = state.value.localDiscovery
                     if (owner == generation && scan?.id == id && scan.running) {
                         val row = event(LOCAL_DISCOVERY_RESULT).put("scan_id", id)
-                            .localDiscoveryExchange(exchange, liveness)
+                            .localDiscoveryExchange(exchange, role, observation)
                         store.append(row, owner, recording)
-                        val updated = if (liveness) scan else scan.copy(
+                        val requested = role == KwpExplorerRole.DISCOVERY || role == KwpExplorerRole.IDENTIFICATION
+                        val updated = if (!requested) scan else scan.copy(
                             attempted = scan.attempted + 1,
                             supported = if (exchange.status == KwpLocalStatus.SUPPORTED)
-                                scan.supported + exchange.request.identifier else scan.supported,
+                                scan.supported + exchange.request.wire else scan.supported,
                             negatives = scan.negatives + if (exchange.status == KwpLocalStatus.NEGATIVE_RESPONSE) 1 else 0,
                             noData = scan.noData + if (exchange.status == KwpLocalStatus.NO_DATA) 1 else 0
                         )
-                        state.update { it.copy(localDiscovery = updated.copy(currentIdentifier = null, requestStartedNanos = null)) }
+                        state.update { it.copy(localDiscovery = updated.copy(
+                            currentRequest = null, requestStartedNanos = null, observation = observation
+                        )) }
                     }
                 })
                 if (owner == generation) {
@@ -635,9 +638,10 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
     }
 
     private fun JSONObject.localDiscovery(scan: LocalDiscoveryProgress): JSONObject =
-        put("scan_id", scan.id).put("scan_range", scan.range.name)
-            .put("scan_total", scan.range.identifiers.size).put("scan_attempted", scan.attempted)
-            .put("local_identifier", scan.currentIdentifier?.let { "%02X".format(it) } ?: JSONObject.NULL)
+        put("scan_id", scan.id).put("scan_range", scan.plan.kind)
+            .put("scan_total", scan.plan.requests.size).put("scan_attempted", scan.attempted)
+            .explorerObservation(scan.observation)
+            .apply { scan.currentRequest?.let { explorerRequest(it) } }
 
     private fun finishLocalDiscovery(end: KwpLocalEnd, detail: String? = null) {
         val scan = state.value.localDiscovery?.takeIf { it.running } ?: return

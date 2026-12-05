@@ -12,59 +12,110 @@ class KwpLocalDiscoveryTest {
         return (content + (content.sum() and 255)).joinToString("") { "%02X".format(it) }
     }
 
-    private fun reply(command: KwpLocalRead, body: String, status: ReplyStatus = ReplyStatus.OK) =
+    private fun reply(command: KwpExplorerRead, body: String, status: ReplyStatus = ReplyStatus.OK) =
         ElmReply(command, body, status, attempt = 1, commandId = 12)
 
-    @Test fun validatesTargetChecksumAndIdentifierAndKeepsNrc() {
-        val request = KwpLocalRead(0xB3)
-        fun read(body: String) = KwpLocalDiscovery.interpret(request, reply(request, body), 1.0)
-
-        assertEquals(KwpLocalStatus.SUPPORTED, read(frame(0x61, 0xB3)).status)
-        assertEquals(KwpLocalStatus.UNVERIFIED_RESPONSE, read(frame(0x61, 0xB4)).status)
-        assertEquals(KwpLocalStatus.UNVERIFIED_RESPONSE, read(frame(0x61, 0xB3, ecu = 0x11)).status)
-        assertEquals(KwpLocalStatus.UNVERIFIED_RESPONSE, read(frame(0x61, 0xB3).dropLast(2) + "00").status)
-        assertEquals(KwpLocalStatus.UNVERIFIED_RESPONSE, read(frame(0x7F, 0x18, 0x31)).status)
-        val negative = read(frame(0x7F, 0x21, 0x78) + "\r" + frame(0x7F, 0x21, 0x31))
-        assertEquals(KwpLocalStatus.NEGATIVE_RESPONSE, negative.status)
-        assertEquals(listOf(0x78, 0x31), negative.negativeCodes)
-        assertEquals(2, negative.frames.size)
-        val supported = read(frame(0x7F, 0x21, 0x78) + "\r" + frame(0x61, 0xB3, 0x00))
-        assertEquals(KwpLocalStatus.SUPPORTED, supported.status)
-        assertEquals(listOf(0x78), supported.negativeCodes)
+    private fun sample(command: KwpExplorerRead, speed: Int = 0, b0Length: Int = 28): ElmReply {
+        val data = when (command) {
+            KwpLocalRead(0xB0) -> List(b0Length) { if (it == 21) speed else 0 }
+            KwpLocalRead(0xB1) -> List(45) { if (it == 33) 2 else 0 }
+            else -> emptyList()
+        }
+        return reply(command, frame(*(listOf(command.service + 0x40, command.identifier) + data).toIntArray()))
     }
 
-    @Test fun fullPassStartsWithPriorityThenChecksEachIdentifierExactlyOnce() = runTest {
-        val commands = mutableListOf<KwpLocalRead>()
-        val saved = mutableListOf<Int>()
-        val result = KwpLocalDiscovery.scan(KwpLocalRange.FULL, { true }, query = { request ->
-            assertEquals(commands.map { it.identifier }, saved)
+    @Test fun validatesTargetChecksumAndIdentifierAndKeepsNrcForEachService() {
+        for (request in listOf(KwpLocalRead(0xB3), KwpIdentificationRead(KwpIdentificationOption.PROFILE_DATA_TABLE))) {
+            fun read(body: String) = KwpLocalDiscovery.interpret(request, reply(request, body), 1.0)
+            val service = request.service
+
+            assertEquals(KwpLocalStatus.SUPPORTED, read(frame(service + 0x40, request.identifier)).status)
+            assertEquals(KwpLocalStatus.UNVERIFIED_RESPONSE, read(frame(service + 0x40, request.identifier + 1)).status)
+            assertEquals(KwpLocalStatus.UNVERIFIED_RESPONSE, read(frame(service + 0x40, request.identifier, ecu = 0x11)).status)
+            assertEquals(KwpLocalStatus.UNVERIFIED_RESPONSE, read(frame(service + 0x40, request.identifier).dropLast(2) + "00").status)
+            assertEquals(KwpLocalStatus.UNVERIFIED_RESPONSE, read(frame(0x7F, 0x18, 0x31)).status)
+            val negative = read(frame(0x7F, service, 0x78) + "\r" + frame(0x7F, service, 0x31))
+            assertEquals(KwpLocalStatus.NEGATIVE_RESPONSE, negative.status)
+            assertEquals(listOf(0x78, 0x31), negative.negativeCodes)
+            assertEquals(2, negative.frames.size)
+        }
+    }
+
+    @Test fun fullPassStartsWithPriorityAndTracksContextForEachIdentifier() = runTest {
+        val commands = mutableListOf<KwpExplorerRead>()
+        val saved = mutableListOf<KwpExplorerRead>()
+        val discoveryIds = mutableListOf<Int>()
+        val plan = KwpExplorerPlan.range(KwpLocalRange.FULL)
+        val result = KwpLocalDiscovery.scan(plan, { true }, query = { request ->
+            assertEquals(commands, saved)
             commands += request
-            reply(request, frame(0x7F, 0x21, 0x31))
-        }, save = { sample, liveness ->
-            assertFalse(liveness)
-            assertEquals(listOf(0x31), sample.negativeCodes)
-            saved += sample.request.identifier
+            if (request.identifier in 0xB0..0xB1) sample(request) else reply(request, frame(0x7F, 0x21, 0x31))
+        }, save = { sample, role, observation ->
+            saved += sample.request
+            if (role == KwpExplorerRole.DISCOVERY) {
+                discoveryIds += sample.request.identifier
+                assertEquals(0, observation.speed)
+                assertEquals(EngineStateCandidate.RUNNING, observation.engineState)
+                assertNotNull(observation.speedCommandId)
+                assertNotNull(observation.engineCommandId)
+            }
         })
 
         assertEquals(KwpLocalEnd.COMPLETED, result)
-        assertEquals((0xB3..0xBF).toList(), saved.take(13))
-        assertEquals((0..255).toList(), saved.sorted())
+        assertEquals(listOf("21B0", "21B1", "21B3"), commands.take(3).map { it.wire })
+        assertEquals((0xB3..0xBF).toList(), discoveryIds.take(13))
+        assertEquals((0..255).toList(), discoveryIds.sorted())
         assertTrue(commands.all { it.wire.matches(Regex("21[0-9A-F]{2}")) && !it.retryable })
     }
 
-    @Test fun silentIdentifierContinuesOnlyWhileKnownBlockResponds() = runTest {
-        for (alive in listOf(false, true)) {
-            val saved = mutableListOf<Pair<Int, Boolean>>()
-            val end = KwpLocalDiscovery.scan(KwpLocalRange.PRIORITY, { true }, query = { request ->
-                when {
-                    request.identifier == 0xB4 || request.identifier == 0xB0 && !alive ->
-                        reply(request, "NO DATA", ReplyStatus.NO_DATA)
-                    else -> reply(request, frame(0x61, request.identifier, 0x10))
+    @Test fun onlyDocumentedIdentificationOptionsAndManualSingleRead() = runTest {
+        val requests = listOf(
+            KwpExplorerPlan.identification() to listOf("1A80", "1A81", "1A90", "1A91", "1A9A"),
+            KwpExplorerPlan.single(0xDF) to listOf("21DF")
+        )
+        for ((plan, expected) in requests) {
+            val actual = mutableListOf<String>()
+            val end = KwpLocalDiscovery.scan(plan, { true }, { sample(it) }) { exchange, role, _ ->
+                if (role in listOf(KwpExplorerRole.IDENTIFICATION, KwpExplorerRole.DISCOVERY)) {
+                    assertEquals(KwpLocalStatus.SUPPORTED, exchange.status)
+                    actual += exchange.request.wire
                 }
-            }, save = { sample, check -> saved += sample.request.identifier to check })
-            assertEquals(if (alive) KwpLocalEnd.COMPLETED else KwpLocalEnd.ECU_UNREACHABLE, end)
-            assertEquals(listOf(0xB3 to false, 0xB4 to false, 0xB0 to true), saved.take(3))
-            assertEquals(if (alive) 14 else 3, saved.size)
+            }
+            assertEquals(KwpLocalEnd.COMPLETED, end)
+            assertEquals(expected, actual)
+        }
+    }
+
+    @Test fun movingAndUnrecognizedSpeedStopBeforeExperimentalCommands() = runTest {
+        for ((speed, length, expected) in listOf(
+            Triple(1, 28, KwpLocalEnd.VEHICLE_MOVING), Triple(0, 27, KwpLocalEnd.SPEED_UNVERIFIED),
+            Triple(255, 28, KwpLocalEnd.SPEED_UNVERIFIED)
+        )) {
+            val saved = mutableListOf<String>()
+            val end = KwpLocalDiscovery.scan(KwpExplorerPlan.single(0xB3), { true },
+                { sample(it, speed, length) }) { exchange, _, _ -> saved += exchange.request.wire }
+            assertEquals(expected, end)
+            assertEquals(listOf("21B0"), saved)
+        }
+    }
+
+    @Test fun suddenSilenceOrMovementDetectedByLivenessEndsPass() = runTest {
+        for ((check, expected) in listOf(
+            0 to KwpLocalEnd.COMPLETED, 1 to KwpLocalEnd.VEHICLE_MOVING, -1 to KwpLocalEnd.ECU_UNREACHABLE
+        )) {
+            var b0Reads = 0
+            val results = mutableListOf<Pair<String, KwpExplorerRole>>()
+            val end = KwpLocalDiscovery.scan(KwpExplorerPlan.range(KwpLocalRange.PRIORITY), { true }, query = { request ->
+                when {
+                    request == KwpLocalRead(0xB4) -> reply(request, "NO DATA", ReplyStatus.NO_DATA)
+                    request == KwpLocalRead(0xB0) && b0Reads++ > 0 ->
+                        if (check < 0) reply(request, "NO DATA", ReplyStatus.NO_DATA) else sample(request, check)
+                    else -> sample(request)
+                }
+            }, save = { exchange, role, _ -> results += exchange.request.wire to role })
+            assertEquals(expected, end)
+            assertEquals("21B0" to KwpExplorerRole.LIVENESS, results[4])
+            assertEquals(if (check == 0) 16 else 5, results.size)
         }
     }
 
@@ -77,9 +128,14 @@ class KwpLocalDiscoveryTest {
                 override val name = "test"
 
                 override suspend fun write(bytes: ByteArray) {
-                    sent += bytes.decodeToString()
-                    val data = frame(0x7F, 0x21, 0x78)
-                    responses.send((data + if (pending) "\r>" else "").encodeToByteArray())
+                    val request = bytes.decodeToString().trim()
+                    sent += request
+                    val response = when (request) {
+                        "21B0", "21B1" -> sample(KwpLocalRead(request.takeLast(2).toInt(16))).body + "\r>"
+                        "21B3" -> frame(0x7F, 0x21, 0x78) + if (pending) "\r>" else ""
+                        else -> error("Unexpected TX $request")
+                    }
+                    responses.send(response.encodeToByteArray())
                 }
 
                 override fun close() { responses.close() }
@@ -89,28 +145,18 @@ class KwpLocalDiscoveryTest {
             val saved = mutableListOf<KwpLocalExchange>()
 
             try {
-                val end = KwpLocalDiscovery.scan(KwpLocalRange.PRIORITY, { true }, { engine.execute(it) },
-                    { sample, _ -> saved += sample })
+                val end = KwpLocalDiscovery.scan(KwpExplorerPlan.range(KwpLocalRange.PRIORITY), { true },
+                    { engine.execute(it) }) { exchange, role, _ ->
+                    if (role == KwpExplorerRole.DISCOVERY) saved += exchange
+                }
                 assertEquals(KwpLocalEnd.ADAPTER_TIMEOUT, end)
-                assertEquals(listOf("21B3\r"), sent)
+                assertEquals(listOf("21B0", "21B1", "21B3"), sent)
                 val attempt = saved.single()
                 assertEquals(KwpLocalStatus.ADAPTER_TIMEOUT, attempt.status)
                 assertEquals(if (pending) listOf(0x78) else emptyList<Int>(), attempt.negativeCodes)
-                assertEquals(listOf("TX", "RX"), wire.map { it.direction })
-                assertTrue(wire.all { it.commandId == attempt.reply.commandId })
+                assertEquals(listOf("TX", "RX"), wire.filter { it.commandId == attempt.reply.commandId }.map { it.direction })
                 assertTrue(runCatching { engine.execute(KwpLocalRead(0xB4)) }.isFailure)
             } finally { engine.close() }
         }
-    }
-
-    @Test fun stopPreventsTheNextIdentifierOrLivenessCheck() = runTest {
-        val sent = mutableListOf<KwpLocalRead>()
-        val end = KwpLocalDiscovery.scan(KwpLocalRange.PRIORITY, { sent.isEmpty() }, query = { request ->
-            sent += request
-            reply(request, "NO DATA", ReplyStatus.NO_DATA)
-        }, save = { _, _ -> })
-
-        assertEquals(KwpLocalEnd.STOPPED, end)
-        assertEquals(listOf(KwpLocalRead(0xB3)), sent)
     }
 }

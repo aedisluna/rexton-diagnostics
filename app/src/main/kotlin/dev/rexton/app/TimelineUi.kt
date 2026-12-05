@@ -128,7 +128,7 @@ internal fun LazyGridScope.kwpFieldItems(
     val byRequest = fields.groupBy { it.request }
     byRequest.toSortedMap().forEach { (request, group) ->
         item(key = "kwp-group-$request", span = { GridItemSpan(maxLineSpan) }) {
-            val suffix = if (request == LegacyKwpCommand.BLOCK_B2.wire) " · сырые состояния" else ""
+            val suffix = if (request == LegacyKwpCommand.BLOCK_B2.wire) " · напряжение и состояния" else ""
             Text(request + suffix, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall)
         }
         items(group, key = { "kwp-field-${it.id}" }) { field ->

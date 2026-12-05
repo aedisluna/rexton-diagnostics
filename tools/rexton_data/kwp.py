@@ -4,13 +4,9 @@ import re
 _FUEL_OFFSETS = (2, 19, 20)
 
 
-def frame(raw_hex):
-    """Require a complete physical KWP frame, source 10, destination F1, checksum."""
-    compact = re.sub(r"\s+", "", raw_hex).upper()
-    if not re.fullmatch(r"(?:[0-9A-F]{2})+", compact):
-        raise ValueError("invalid_hex")
-    raw = bytes.fromhex(compact)
-    if len(raw) < 7 or raw[0] & 0xC0 != 0x80 or raw[1:3] != bytes([0xF1, 0x10]):
+def physical_payload(raw):
+    """Validate a physical response from ECU 10 to tester F1 and return the KWP payload."""
+    if len(raw) < 5 or raw[0] & 0xC0 != 0x80 or raw[1:3] != bytes([0xF1, 0x10]):
         raise ValueError("unverified_header_or_address")
     size = raw[0] & 0x3F
     header = 3
@@ -21,7 +17,15 @@ def frame(raw_hex):
         raise ValueError("length_mismatch")
     if sum(raw[:-1]) & 255 != raw[-1]:
         raise ValueError("checksum_mismatch")
-    payload = raw[header:-1]
+    return raw[header:-1]
+
+
+def frame(raw_hex):
+    """Require a verified complete B0/B1 frame."""
+    compact = re.sub(r"\s+", "", raw_hex).upper()
+    if not re.fullmatch(r"(?:[0-9A-F]{2})+", compact):
+        raise ValueError("invalid_hex")
+    payload = physical_payload(bytes.fromhex(compact))
     if len(payload) < 3 or payload[:2] not in (b"\x61\xb0", b"\x61\xb1"):
         raise ValueError("unexpected_service_or_empty_data")
     return f"{payload[1]:02X}", payload[2:]

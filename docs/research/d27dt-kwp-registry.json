@@ -1,0 +1,2909 @@
+{
+  "schema_version": 1,
+  "description": "payload_length — число байтов данных после положительного SID и идентификатора. Смещения отсчитываются от первого байта данных. valid_range — подтверждённый эксплуатационный диапазон. null означает отсутствие сведений. Имена ECU и версия ПО уточняются только по идентификации, а не по размерам B0/B1/B2.",
+  "known_responses": [
+    {
+      "service": "21",
+      "identifier": "B0",
+      "payload_length": 28
+    },
+    {
+      "service": "21",
+      "identifier": "B1",
+      "payload_length": 45
+    },
+    {
+      "service": "21",
+      "identifier": "B2",
+      "payload_length": 26
+    }
+  ],
+  "sources": {
+    "v": "D27DT_C2I_KWP_EVIDENCE_2026_12_05.md",
+    "h": "https://hobdrive.com/download/hobd/hobd-1.5.45.win32.zip",
+    "s": "https://scandoc.online/last/0/70/17/0",
+    "t": "https://github.com/youngqqcn/SsangYongTool/blob/77ab25a82af3f062914d07a7c2dc72e5b83c2dc5/txt/DS_Info.txt",
+    "f": "https://farmasos.com/manuals/SSangYong/Rexton%20Service%20Manual.pdf",
+    "p": "https://pccar.ru/archive/index.php/t-16704.html",
+    "m": "D27DT_LEGACY_TOOLS_2026_12_05.md",
+    "l": "KWP_HISTORICAL_REPLAY_2026_12_04.md",
+    "k": "https://netcult.ch/elmue/HUD%20ECU%20Hacker/ISO%2014230-3.pdf",
+    "e": "../../tools/virtual_ecu.py"
+  },
+  "entries": [
+    {
+      "id": "fuel_temp",
+      "name": "Температура топлива",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B0",
+      "payload_length": 28,
+      "byte_offset": 1,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 1,
+      "offset": -50,
+      "unit": "°C",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Строки 900044.",
+          "fragment": "#L785-L823"
+        },
+        {
+          "source": "v",
+          "kind": "vehicle_observed",
+          "note": "Это соответствие поддерживается полевыми кадрами и существующими проверками декодера."
+        }
+      ],
+      "confidence": "empirically_supported",
+      "verification_procedure": "Сверить этот байт и одноимённый параметр в одном сеансе при разных устойчивых состояниях."
+    },
+    {
+      "id": "boost_pressure",
+      "name": "Давление наддува",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B0",
+      "payload_length": 28,
+      "byte_offset": 3,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 0.01,
+      "offset": 0,
+      "unit": "bar",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Строки 900044.",
+          "fragment": "#L785-L823"
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сверить этот байт и одноимённый параметр в одном сеансе при разных устойчивых состояниях."
+    },
+    {
+      "id": "pedal_4",
+      "name": "Педаль, канал B0[4]",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B0",
+      "payload_length": 28,
+      "byte_offset": 4,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 0.39176,
+      "offset": 0,
+      "unit": "%",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Строки 900044.",
+          "fragment": "#L785-L823"
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сверить этот байт и одноимённый параметр в одном сеансе при разных устойчивых состояниях."
+    },
+    {
+      "id": "pedal_5",
+      "name": "Педаль, канал B0[5]",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B0",
+      "payload_length": 28,
+      "byte_offset": 5,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 0.39176,
+      "offset": 0,
+      "unit": "%",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Строки 900044.",
+          "fragment": "#L785-L823"
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сверить этот байт и одноимённый параметр в одном сеансе при разных устойчивых состояниях."
+    },
+    {
+      "id": "pedal_6",
+      "name": "Педаль, канал B0[6]",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B0",
+      "payload_length": 28,
+      "byte_offset": 6,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 0.39176,
+      "offset": 0,
+      "unit": "%",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Строки 900044.",
+          "fragment": "#L785-L823"
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сверить этот байт и одноимённый параметр в одном сеансе при разных устойчивых состояниях."
+    },
+    {
+      "id": "baro",
+      "name": "Атмосферное давление",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B0",
+      "payload_length": 28,
+      "byte_offset": 10,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 0.01,
+      "offset": 0,
+      "unit": "bar",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Строки 900044.",
+          "fragment": "#L785-L823"
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сверить этот байт и одноимённый параметр в одном сеансе при разных устойчивых состояниях."
+    },
+    {
+      "id": "coolant",
+      "name": "Температура ОЖ",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B0",
+      "payload_length": 28,
+      "byte_offset": 12,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 1,
+      "offset": -50,
+      "unit": "°C",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Строки 900044.",
+          "fragment": "#L785-L823"
+        },
+        {
+          "source": "v",
+          "kind": "vehicle_observed",
+          "note": "Это соответствие поддерживается полевыми кадрами и существующими проверками декодера."
+        }
+      ],
+      "confidence": "empirically_supported",
+      "verification_procedure": "Сверить этот байт и одноимённый параметр в одном сеансе при разных устойчивых состояниях."
+    },
+    {
+      "id": "intake_air",
+      "name": "Температура воздуха",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B0",
+      "payload_length": 28,
+      "byte_offset": 14,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 1,
+      "offset": -50,
+      "unit": "°C",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Строки 900044.",
+          "fragment": "#L785-L823"
+        },
+        {
+          "source": "v",
+          "kind": "vehicle_observed",
+          "note": "Это соответствие поддерживается полевыми кадрами и существующими проверками декодера."
+        }
+      ],
+      "confidence": "empirically_supported",
+      "verification_procedure": "Сверить этот байт и одноимённый параметр в одном сеансе при разных устойчивых состояниях."
+    },
+    {
+      "id": "voltage_b0",
+      "name": "Напряжение ECU",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B0",
+      "payload_length": 28,
+      "byte_offset": 18,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 0.1,
+      "offset": 0,
+      "unit": "V",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Строки 900044.",
+          "fragment": "#L785-L823"
+        },
+        {
+          "source": "v",
+          "kind": "vehicle_observed",
+          "note": "Это соответствие поддерживается полевыми кадрами и существующими проверками декодера."
+        }
+      ],
+      "confidence": "empirically_supported",
+      "verification_procedure": "Сверить этот байт и одноимённый параметр в одном сеансе при разных устойчивых состояниях."
+    },
+    {
+      "id": "maf",
+      "name": "Массовый расход воздуха",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B0",
+      "payload_length": 28,
+      "byte_offset": 20,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 10,
+      "offset": 0,
+      "unit": "mg/stroke",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Строки 900044.",
+          "fragment": "#L785-L823"
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сверить этот байт и одноимённый параметр в одном сеансе при разных устойчивых состояниях."
+    },
+    {
+      "id": "speed",
+      "name": "Скорость автомобиля",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B0",
+      "payload_length": 28,
+      "byte_offset": 21,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 1,
+      "offset": 0,
+      "unit": "km/h",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Строки 900044.",
+          "fragment": "#L785-L823"
+        },
+        {
+          "source": "v",
+          "kind": "vehicle_observed",
+          "note": "Это соответствие поддерживается полевыми кадрами и существующими проверками декодера."
+        }
+      ],
+      "confidence": "empirically_supported",
+      "verification_procedure": "Сверить этот байт и одноимённый параметр в одном сеансе при разных устойчивых состояниях."
+    },
+    {
+      "id": "knock_1",
+      "name": "Сигнал шума двигателя 1",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B0",
+      "payload_length": 28,
+      "byte_offset": 24,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 4,
+      "offset": 0,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Строки 900044.",
+          "fragment": "#L785-L823"
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сверить этот байт и одноимённый параметр в одном сеансе при разных устойчивых состояниях."
+    },
+    {
+      "id": "knock_2",
+      "name": "Сигнал шума двигателя 2",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B0",
+      "payload_length": 28,
+      "byte_offset": 25,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 4,
+      "offset": 0,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Строки 900044.",
+          "fragment": "#L785-L823"
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сверить этот байт и одноимённый параметр в одном сеансе при разных устойчивых состояниях."
+    },
+    {
+      "id": "rail_b0_7",
+      "name": "Давление рампы B0[7]",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B0",
+      "payload_length": 28,
+      "byte_offset": 7,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 10,
+      "offset": 0,
+      "unit": "bar",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "v",
+          "kind": "vehicle_observed",
+          "note": "Байты 7 и 8 совпали в 12 064 кадрах от 05.12."
+        },
+        {
+          "source": "l",
+          "kind": "hypothesis",
+          "note": "Связанный сигнал. Независимое назначение B0[7] остаётся открытым."
+        }
+      ],
+      "confidence": "empirically_supported",
+      "verification_procedure": "Сверить две позиции с показанием фактического давления ScanDoc."
+    },
+    {
+      "id": "rail_b0_8",
+      "name": "Давление рампы B0[8]",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B0",
+      "payload_length": 28,
+      "byte_offset": 8,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 10,
+      "offset": 0,
+      "unit": "bar",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "v",
+          "kind": "vehicle_observed",
+          "note": "Байты 7 и 8 совпали в 12 064 кадрах от 05.12."
+        },
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Строки 900044.",
+          "fragment": "#L793"
+        },
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "FuelRailPressure_diesel B0[8]. Этот же байт задаётся и для положения педали."
+        }
+      ],
+      "confidence": "empirically_supported",
+      "verification_procedure": "Сверить две позиции с показанием фактического давления ScanDoc."
+    },
+    {
+      "id": "gear",
+      "name": "Передача",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B0",
+      "payload_length": 28,
+      "byte_offset": 23,
+      "data_type": "enum_u8",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Маска 0x0F.",
+          "fragment": "#L799"
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сопоставить со штатной индикацией P/N и передач."
+    },
+    {
+      "id": "fuel_total",
+      "name": "Суммарная порция топлива",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B1",
+      "payload_length": 45,
+      "byte_offset": 2,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 0.5,
+      "offset": 0,
+      "unit": "mg/stroke",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Строки 900044.",
+          "fragment": "#L788-L815"
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сверить этот байт и одноимённый параметр в одном сеансе при разных устойчивых состояниях."
+    },
+    {
+      "id": "rpm",
+      "name": "Обороты двигателя",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B1",
+      "payload_length": 45,
+      "byte_offset": 3,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 32,
+      "offset": 0,
+      "unit": "rpm",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Строки 900044.",
+          "fragment": "#L788-L815"
+        },
+        {
+          "source": "v",
+          "kind": "vehicle_observed",
+          "note": "Это соответствие поддерживается полевыми кадрами и существующими проверками декодера."
+        }
+      ],
+      "confidence": "empirically_supported",
+      "verification_procedure": "Сверить этот байт и одноимённый параметр в одном сеансе при разных устойчивых состояниях."
+    },
+    {
+      "id": "torque",
+      "name": "Расчётный момент",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B1",
+      "payload_length": 45,
+      "byte_offset": 4,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 2,
+      "offset": -100,
+      "unit": "N·m",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Строки 900044.",
+          "fragment": "#L788-L815"
+        },
+        {
+          "source": "v",
+          "kind": "vehicle_observed",
+          "note": "Это соответствие поддерживается полевыми кадрами и существующими проверками декодера."
+        }
+      ],
+      "confidence": "empirically_supported",
+      "verification_procedure": "Сверить этот байт и одноимённый параметр в одном сеансе при разных устойчивых состояниях."
+    },
+    {
+      "id": "boost_target",
+      "name": "Давление наддува по карте",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B1",
+      "payload_length": 45,
+      "byte_offset": 7,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 0.01,
+      "offset": 0,
+      "unit": "bar",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Строки 900044.",
+          "fragment": "#L788-L815"
+        },
+        {
+          "source": "s",
+          "kind": "third_party_ui",
+          "note": "Пример 1,078 бар несовместим с шагом 0,01 бар."
+        }
+      ],
+      "confidence": "static_conflict",
+      "verification_procedure": "Сверить этот байт и одноимённый параметр в одном сеансе при разных устойчивых состояниях."
+    },
+    {
+      "id": "rail_target",
+      "name": "Давление рампы по карте",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B1",
+      "payload_length": 45,
+      "byte_offset": 9,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 10,
+      "offset": 0,
+      "unit": "bar",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Строки 900044.",
+          "fragment": "#L788-L815"
+        },
+        {
+          "source": "v",
+          "kind": "vehicle_observed",
+          "note": "Это соответствие поддерживается полевыми кадрами и существующими проверками декодера."
+        }
+      ],
+      "confidence": "empirically_supported",
+      "verification_procedure": "Сверить этот байт и одноимённый параметр в одном сеансе при разных устойчивых состояниях."
+    },
+    {
+      "id": "turbo_duty",
+      "name": "Скважность клапана турбины",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B1",
+      "payload_length": 45,
+      "byte_offset": 11,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 0.39176,
+      "offset": 0,
+      "unit": "%",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Строки 900044.",
+          "fragment": "#L788-L815"
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сверить этот байт и одноимённый параметр в одном сеансе при разных устойчивых состояниях."
+    },
+    {
+      "id": "egr_duty",
+      "name": "Скважность EGR",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B1",
+      "payload_length": 45,
+      "byte_offset": 12,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 0.39176,
+      "offset": 0,
+      "unit": "%",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Строки 900044.",
+          "fragment": "#L788-L815"
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сверить этот байт и одноимённый параметр в одном сеансе при разных устойчивых состояниях."
+    },
+    {
+      "id": "egr_demand",
+      "name": "Запрос EGR по карте",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B1",
+      "payload_length": 45,
+      "byte_offset": 14,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 10,
+      "offset": 0,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Строки 900044.",
+          "fragment": "#L788-L815"
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сверить этот байт и одноимённый параметр в одном сеансе при разных устойчивых состояниях."
+    },
+    {
+      "id": "pilot_angle",
+      "name": "Угол пилотного впрыска",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B1",
+      "payload_length": 45,
+      "byte_offset": 17,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 1.4098,
+      "offset": -180,
+      "unit": "°",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Строки 900044.",
+          "fragment": "#L788-L815"
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сверить этот байт и одноимённый параметр в одном сеансе при разных устойчивых состояниях."
+    },
+    {
+      "id": "main_angle",
+      "name": "Угол основного впрыска",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B1",
+      "payload_length": 45,
+      "byte_offset": 18,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 1.4098,
+      "offset": -180,
+      "unit": "°",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Строки 900044.",
+          "fragment": "#L788-L815"
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сверить этот байт и одноимённый параметр в одном сеансе при разных устойчивых состояниях."
+    },
+    {
+      "id": "pilot_fuel",
+      "name": "Пилотная порция",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B1",
+      "payload_length": 45,
+      "byte_offset": 19,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 0.1,
+      "offset": 0,
+      "unit": "mg/stroke",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Строки 900044.",
+          "fragment": "#L788-L815"
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сверить этот байт и одноимённый параметр в одном сеансе при разных устойчивых состояниях."
+    },
+    {
+      "id": "main_fuel",
+      "name": "Основная порция",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B1",
+      "payload_length": 45,
+      "byte_offset": 20,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 0.5,
+      "offset": 0,
+      "unit": "mg/stroke",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Строки 900044.",
+          "fragment": "#L788-L815"
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сверить этот байт и одноимённый параметр в одном сеансе при разных устойчивых состояниях."
+    },
+    {
+      "id": "inlet_valve",
+      "name": "Скважность входного клапана",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B1",
+      "payload_length": 45,
+      "byte_offset": 26,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 0.39176,
+      "offset": 0,
+      "unit": "%",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Строки 900044.",
+          "fragment": "#L788-L815"
+        },
+        {
+          "source": "m",
+          "kind": "third_party_definition",
+          "note": "CASCADE подтверждает название. Фактический ток IMV и его позиция неизвестны."
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сверить этот байт и одноимённый параметр в одном сеансе при разных устойчивых состояниях."
+    },
+    {
+      "id": "target_idle",
+      "name": "Заданный холостой ход",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B1",
+      "payload_length": 45,
+      "byte_offset": 27,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 32,
+      "offset": 0,
+      "unit": "rpm",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Строки 900044.",
+          "fragment": "#L788-L815"
+        },
+        {
+          "source": "v",
+          "kind": "vehicle_observed",
+          "note": "Это соответствие поддерживается полевыми кадрами и существующими проверками декодера."
+        }
+      ],
+      "confidence": "empirically_supported",
+      "verification_procedure": "Сверить этот байт и одноимённый параметр в одном сеансе при разных устойчивых состояниях."
+    },
+    {
+      "id": "engine_state",
+      "name": "Состояние двигателя",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B1",
+      "payload_length": 45,
+      "byte_offset": 33,
+      "data_type": "enum_u8",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Строки 900044.",
+          "fragment": "#L814-L815"
+        },
+        {
+          "source": "v",
+          "kind": "vehicle_observed",
+          "note": "Кандидат фаз подтверждается последовательностью пуска и остановки."
+        }
+      ],
+      "confidence": "empirically_supported",
+      "verification_procedure": "Сопоставить с зафиксированными фазами запуска и показаниями ScanDoc."
+    },
+    {
+      "id": "start_enable",
+      "name": "Разрешение запуска",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B1",
+      "payload_length": 45,
+      "byte_offset": 34,
+      "data_type": "bit0",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Строки 900044.",
+          "fragment": "#L814-L815"
+        },
+        {
+          "source": "v",
+          "kind": "vehicle_observed",
+          "note": "В архиве бит 0 постоянно равен 1."
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сопоставить с зафиксированными фазами запуска и показаниями ScanDoc."
+    },
+    {
+      "id": "mdp_1",
+      "name": "Счётчик MDP, позиция 1",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B1",
+      "payload_length": 45,
+      "byte_offset": 35,
+      "data_type": "u16",
+      "byte_order": "unverified",
+      "scale": null,
+      "offset": null,
+      "unit": "count",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "900044 даёт цилиндр 1.",
+          "fragment": "#L838-L842"
+        },
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "HobDrive даёт цилиндр 1, слово BE."
+        },
+        {
+          "source": "s",
+          "kind": "third_party_ui",
+          "note": "Порядок 1, 2, 4, 5, 3. Все примеры равны 48."
+        },
+        {
+          "source": "f",
+          "kind": "factory_documentation",
+          "note": "Условия обучения DI08-21.",
+          "fragment": "#page=365"
+        },
+        {
+          "source": "p",
+          "kind": "historical_exchange",
+          "note": "Повторы и FF FF не различают позиции."
+        },
+        {
+          "source": "m",
+          "kind": "vehicle_observed",
+          "note": "Два цикла 05.12 удовлетворили критериям-кандидатам. Все пять слов 00 6B, смены значения в этом окне не было."
+        }
+      ],
+      "confidence": "static_conflict",
+      "verification_procedure": "Снять пять различных слов и одновременные показания ScanDoc до и после штатного цикла обучения."
+    },
+    {
+      "id": "mdp_2",
+      "name": "Счётчик MDP, позиция 2",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B1",
+      "payload_length": 45,
+      "byte_offset": 37,
+      "data_type": "u16",
+      "byte_order": "unverified",
+      "scale": null,
+      "offset": null,
+      "unit": "count",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "900044 даёт цилиндр 2.",
+          "fragment": "#L838-L842"
+        },
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "HobDrive даёт цилиндр 2, слово BE."
+        },
+        {
+          "source": "s",
+          "kind": "third_party_ui",
+          "note": "Порядок 1, 2, 4, 5, 3. Все примеры равны 48."
+        },
+        {
+          "source": "f",
+          "kind": "factory_documentation",
+          "note": "Условия обучения DI08-21.",
+          "fragment": "#page=365"
+        },
+        {
+          "source": "p",
+          "kind": "historical_exchange",
+          "note": "Повторы и FF FF не различают позиции."
+        },
+        {
+          "source": "m",
+          "kind": "vehicle_observed",
+          "note": "Два цикла 05.12 удовлетворили критериям-кандидатам. Все пять слов 00 6B, смены значения в этом окне не было."
+        }
+      ],
+      "confidence": "static_conflict",
+      "verification_procedure": "Снять пять различных слов и одновременные показания ScanDoc до и после штатного цикла обучения."
+    },
+    {
+      "id": "mdp_3",
+      "name": "Счётчик MDP, позиция 3",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B1",
+      "payload_length": 45,
+      "byte_offset": 39,
+      "data_type": "u16",
+      "byte_order": "unverified",
+      "scale": null,
+      "offset": null,
+      "unit": "count",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "900044 даёт цилиндр 4.",
+          "fragment": "#L838-L842"
+        },
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "HobDrive даёт цилиндр 3, слово BE."
+        },
+        {
+          "source": "s",
+          "kind": "third_party_ui",
+          "note": "Порядок 1, 2, 4, 5, 3. Все примеры равны 48."
+        },
+        {
+          "source": "f",
+          "kind": "factory_documentation",
+          "note": "Условия обучения DI08-21.",
+          "fragment": "#page=365"
+        },
+        {
+          "source": "p",
+          "kind": "historical_exchange",
+          "note": "Повторы и FF FF не различают позиции."
+        },
+        {
+          "source": "m",
+          "kind": "vehicle_observed",
+          "note": "Два цикла 05.12 удовлетворили критериям-кандидатам. Все пять слов 00 6B, смены значения в этом окне не было."
+        }
+      ],
+      "confidence": "static_conflict",
+      "verification_procedure": "Снять пять различных слов и одновременные показания ScanDoc до и после штатного цикла обучения."
+    },
+    {
+      "id": "mdp_4",
+      "name": "Счётчик MDP, позиция 4",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B1",
+      "payload_length": 45,
+      "byte_offset": 41,
+      "data_type": "u16",
+      "byte_order": "unverified",
+      "scale": null,
+      "offset": null,
+      "unit": "count",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "900044 даёт цилиндр 5.",
+          "fragment": "#L838-L842"
+        },
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "HobDrive даёт цилиндр 4, слово BE."
+        },
+        {
+          "source": "s",
+          "kind": "third_party_ui",
+          "note": "Порядок 1, 2, 4, 5, 3. Все примеры равны 48."
+        },
+        {
+          "source": "f",
+          "kind": "factory_documentation",
+          "note": "Условия обучения DI08-21.",
+          "fragment": "#page=365"
+        },
+        {
+          "source": "p",
+          "kind": "historical_exchange",
+          "note": "Повторы и FF FF не различают позиции."
+        },
+        {
+          "source": "m",
+          "kind": "vehicle_observed",
+          "note": "Два цикла 05.12 удовлетворили критериям-кандидатам. Все пять слов 00 6B, смены значения в этом окне не было."
+        }
+      ],
+      "confidence": "static_conflict",
+      "verification_procedure": "Снять пять различных слов и одновременные показания ScanDoc до и после штатного цикла обучения."
+    },
+    {
+      "id": "mdp_5",
+      "name": "Счётчик MDP, позиция 5",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B1",
+      "payload_length": 45,
+      "byte_offset": 43,
+      "data_type": "u16",
+      "byte_order": "unverified",
+      "scale": null,
+      "offset": null,
+      "unit": "count",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "900044 даёт цилиндр 3.",
+          "fragment": "#L838-L842"
+        },
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "HobDrive даёт цилиндр 5, слово BE."
+        },
+        {
+          "source": "s",
+          "kind": "third_party_ui",
+          "note": "Порядок 1, 2, 4, 5, 3. Все примеры равны 48."
+        },
+        {
+          "source": "f",
+          "kind": "factory_documentation",
+          "note": "Условия обучения DI08-21.",
+          "fragment": "#page=365"
+        },
+        {
+          "source": "p",
+          "kind": "historical_exchange",
+          "note": "Повторы и FF FF не различают позиции."
+        },
+        {
+          "source": "m",
+          "kind": "vehicle_observed",
+          "note": "Два цикла 05.12 удовлетворили критериям-кандидатам. Все пять слов 00 6B, смены значения в этом окне не было."
+        }
+      ],
+      "confidence": "static_conflict",
+      "verification_procedure": "Снять пять различных слов и одновременные показания ScanDoc до и после штатного цикла обучения."
+    },
+    {
+      "id": "voltage_b2",
+      "name": "Напряжение ECU",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B2",
+      "payload_length": 26,
+      "byte_offset": 0,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 0.1,
+      "offset": 0,
+      "unit": "V",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "v",
+          "kind": "vehicle_observed",
+          "note": "2959/3204 равны B0, 3200/3204 в пределах 0,1 В."
+        },
+        {
+          "source": "e",
+          "kind": "emulation",
+          "note": "Подмена B2[0] проверяет формулу отображения отдельно от применимости к автомобилю."
+        }
+      ],
+      "confidence": "empirically_supported",
+      "verification_procedure": "Синхронно сравнить с B0 и измерением напряжения."
+    },
+    {
+      "id": "b2_1",
+      "name": "Сцепление / статус",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B2",
+      "payload_length": 26,
+      "byte_offset": 1,
+      "data_type": "u8_status",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Маска 0x01.",
+          "fragment": "#L816-L837"
+        },
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "Позиция в точном XML E3."
+        },
+        {
+          "source": "v",
+          "kind": "vehicle_observed",
+          "note": "На АКПП байт имеет 00/01/02."
+        }
+      ],
+      "confidence": "static_conflict",
+      "verification_procedure": "Сверить одновременную штатную индикацию и изменение входа."
+    },
+    {
+      "id": "b2_2",
+      "name": "Стоп-сигнал",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B2",
+      "payload_length": 26,
+      "byte_offset": 2,
+      "data_type": "u8_status",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Маска 0x01.",
+          "fragment": "#L816-L837"
+        },
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "Позиция в точном XML E3."
+        },
+        {
+          "source": "v",
+          "kind": "vehicle_observed",
+          "note": "Коррелирует с торможением; [2] и [4] пока неразличимы."
+        }
+      ],
+      "confidence": "empirically_supported",
+      "verification_procedure": "Сверить одновременную штатную индикацию и изменение входа."
+    },
+    {
+      "id": "b2_3",
+      "name": "Контрольный контакт тормоза",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B2",
+      "payload_length": 26,
+      "byte_offset": 3,
+      "data_type": "u8_status",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Маска 0x01.",
+          "fragment": "#L816-L837"
+        },
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "Позиция в точном XML E3."
+        },
+        {
+          "source": "v",
+          "kind": "vehicle_observed",
+          "note": "Коррелирует с торможением; [2] и [4] пока неразличимы."
+        }
+      ],
+      "confidence": "empirically_supported",
+      "verification_procedure": "Сверить одновременную штатную индикацию и изменение входа."
+    },
+    {
+      "id": "b2_4",
+      "name": "Тормоз",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B2",
+      "payload_length": 26,
+      "byte_offset": 4,
+      "data_type": "u8_status",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Маска 0x01.",
+          "fragment": "#L816-L837"
+        },
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "Позиция в точном XML E3."
+        },
+        {
+          "source": "v",
+          "kind": "vehicle_observed",
+          "note": "Коррелирует с торможением; [2] и [4] пока неразличимы."
+        }
+      ],
+      "confidence": "empirically_supported",
+      "verification_procedure": "Сверить одновременную штатную индикацию и изменение входа."
+    },
+    {
+      "id": "b2_5",
+      "name": "Кондиционер A",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B2",
+      "payload_length": 26,
+      "byte_offset": 5,
+      "data_type": "u8_status",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Маска 0x01.",
+          "fragment": "#L816-L837"
+        },
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "Порядок сигналов A/C обратен 900044."
+        },
+        {
+          "source": "v",
+          "kind": "vehicle_observed",
+          "note": "Оба байта 00 во всех 3204 ответах."
+        }
+      ],
+      "confidence": "static_conflict",
+      "verification_procedure": "Раздельно наблюдать кнопку A/C и сигнал давления штатным сканером."
+    },
+    {
+      "id": "b2_6",
+      "name": "Кондиционер B",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B2",
+      "payload_length": 26,
+      "byte_offset": 6,
+      "data_type": "u8_status",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Маска 0x01.",
+          "fragment": "#L816-L837"
+        },
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "Порядок сигналов A/C обратен 900044."
+        },
+        {
+          "source": "v",
+          "kind": "vehicle_observed",
+          "note": "Оба байта 00 во всех 3204 ответах."
+        }
+      ],
+      "confidence": "static_conflict",
+      "verification_procedure": "Раздельно наблюдать кнопку A/C и сигнал давления штатным сканером."
+    },
+    {
+      "id": "b2_11",
+      "name": "Управление A/C",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B2",
+      "payload_length": 26,
+      "byte_offset": 11,
+      "data_type": "u8_status",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Маска 0x01.",
+          "fragment": "#L816-L837"
+        },
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "Позиция в точном XML E3."
+        },
+        {
+          "source": "v",
+          "kind": "vehicle_observed",
+          "note": "Подпись и полярность дополнительно не сверены."
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сверить одновременную штатную индикацию и изменение входа."
+    },
+    {
+      "id": "b2_12",
+      "name": "Главное реле",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B2",
+      "payload_length": 26,
+      "byte_offset": 12,
+      "data_type": "u8_status",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Маска 0x01.",
+          "fragment": "#L816-L837"
+        },
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "Позиция в точном XML E3."
+        },
+        {
+          "source": "v",
+          "kind": "vehicle_observed",
+          "note": "Подпись и полярность дополнительно не сверены."
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сверить одновременную штатную индикацию и изменение входа."
+    },
+    {
+      "id": "b2_13",
+      "name": "Управление накалом",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B2",
+      "payload_length": 26,
+      "byte_offset": 13,
+      "data_type": "u8_status",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Маска 0x01.",
+          "fragment": "#L816-L837"
+        },
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "Позиция в точном XML E3."
+        },
+        {
+          "source": "v",
+          "kind": "vehicle_observed",
+          "note": "Подпись и полярность дополнительно не сверены."
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сверить одновременную штатную индикацию и изменение входа."
+    },
+    {
+      "id": "b2_14",
+      "name": "Реле PTC 1",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B2",
+      "payload_length": 26,
+      "byte_offset": 14,
+      "data_type": "u8_status",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Маска 0x01.",
+          "fragment": "#L816-L837"
+        },
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "Позиция в точном XML E3."
+        },
+        {
+          "source": "v",
+          "kind": "vehicle_observed",
+          "note": "01 наблюдалось только при ОЖ 51–65 °C."
+        }
+      ],
+      "confidence": "high_empirical",
+      "verification_procedure": "Сверить одновременную штатную индикацию и изменение входа."
+    },
+    {
+      "id": "b2_15",
+      "name": "Реле PTC 2",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B2",
+      "payload_length": 26,
+      "byte_offset": 15,
+      "data_type": "u8_status",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Маска 0x01.",
+          "fragment": "#L816-L837"
+        },
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "Позиция в точном XML E3."
+        },
+        {
+          "source": "v",
+          "kind": "vehicle_observed",
+          "note": "01 наблюдалось только при ОЖ 51–65 °C."
+        }
+      ],
+      "confidence": "high_empirical",
+      "verification_procedure": "Сверить одновременную штатную индикацию и изменение входа."
+    },
+    {
+      "id": "b2_16",
+      "name": "Круиз, выкл.",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B2",
+      "payload_length": 26,
+      "byte_offset": 16,
+      "data_type": "u8_status",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Маска 0x01.",
+          "fragment": "#L816-L837"
+        },
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "Позиция в точном XML E3."
+        },
+        {
+          "source": "v",
+          "kind": "vehicle_observed",
+          "note": "Подпись и полярность дополнительно не сверены."
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сверить одновременную штатную индикацию и изменение входа."
+    },
+    {
+      "id": "b2_17",
+      "name": "Круиз, контроль",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B2",
+      "payload_length": 26,
+      "byte_offset": 17,
+      "data_type": "u8_status",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Маска 0x01.",
+          "fragment": "#L816-L837"
+        },
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "Позиция в точном XML E3."
+        },
+        {
+          "source": "v",
+          "kind": "vehicle_observed",
+          "note": "Подпись и полярность дополнительно не сверены."
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сверить одновременную штатную индикацию и изменение входа."
+    },
+    {
+      "id": "b2_18",
+      "name": "Круиз, увеличение",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B2",
+      "payload_length": 26,
+      "byte_offset": 18,
+      "data_type": "u8_status",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Маска 0x01.",
+          "fragment": "#L816-L837"
+        },
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "Позиция в точном XML E3."
+        },
+        {
+          "source": "v",
+          "kind": "vehicle_observed",
+          "note": "Подпись и полярность дополнительно не сверены."
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сверить одновременную штатную индикацию и изменение входа."
+    },
+    {
+      "id": "b2_19",
+      "name": "Круиз, уменьшение",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B2",
+      "payload_length": 26,
+      "byte_offset": 19,
+      "data_type": "u8_status",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Маска 0x01.",
+          "fragment": "#L816-L837"
+        },
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "Позиция в точном XML E3."
+        },
+        {
+          "source": "v",
+          "kind": "vehicle_observed",
+          "note": "Подпись и полярность дополнительно не сверены."
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сверить одновременную штатную индикацию и изменение входа."
+    },
+    {
+      "id": "b2_20",
+      "name": "Круиз, возобновление",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B2",
+      "payload_length": 26,
+      "byte_offset": 20,
+      "data_type": "u8_status",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Маска 0x01.",
+          "fragment": "#L816-L837"
+        },
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "Позиция в точном XML E3."
+        },
+        {
+          "source": "v",
+          "kind": "vehicle_observed",
+          "note": "Подпись и полярность дополнительно не сверены."
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сверить одновременную штатную индикацию и изменение входа."
+    },
+    {
+      "id": "b2_22",
+      "name": "Вентилятор / статус",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B2",
+      "payload_length": 26,
+      "byte_offset": 22,
+      "data_type": "u8_status",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Маска 0x01.",
+          "fragment": "#L816-L837"
+        },
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "Позиция в точном XML E3."
+        },
+        {
+          "source": "v",
+          "kind": "vehicle_observed",
+          "note": "3202 близких пар совпали с B0[22], одно совместное переключение."
+        }
+      ],
+      "confidence": "static_conflict",
+      "verification_procedure": "Сверить одновременную штатную индикацию и изменение входа."
+    },
+    {
+      "id": "b2_23",
+      "name": "Лампа накала",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B2",
+      "payload_length": 26,
+      "byte_offset": 23,
+      "data_type": "u8_status",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Маска 0x01.",
+          "fragment": "#L816-L837"
+        },
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "Позиция в точном XML E3."
+        },
+        {
+          "source": "v",
+          "kind": "vehicle_observed",
+          "note": "Подпись и полярность дополнительно не сверены."
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сверить одновременную штатную индикацию и изменение входа."
+    },
+    {
+      "id": "b2_24",
+      "name": "MIL",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B2",
+      "payload_length": 26,
+      "byte_offset": 24,
+      "data_type": "u8_status",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Маска 0x01.",
+          "fragment": "#L816-L837"
+        },
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "Позиция в точном XML E3."
+        },
+        {
+          "source": "v",
+          "kind": "vehicle_observed",
+          "note": "Переключался с P1235 0x60; при P1235 0x40 оставался 0."
+        }
+      ],
+      "confidence": "high_empirical",
+      "verification_procedure": "Сверить одновременную штатную индикацию и изменение входа."
+    },
+    {
+      "id": "b2_25",
+      "name": "Вода в топливе",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B2",
+      "payload_length": 26,
+      "byte_offset": 25,
+      "data_type": "u8_status",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "t",
+          "kind": "third_party_definition",
+          "note": "Маска 0x01.",
+          "fragment": "#L816-L837"
+        },
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "Позиция в точном XML E3."
+        },
+        {
+          "source": "v",
+          "kind": "vehicle_observed",
+          "note": "Подпись и полярность дополнительно не сверены."
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сверить одновременную штатную индикацию и изменение входа."
+    },
+    {
+      "id": "c2i_0",
+      "name": "Дата программирования",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "DF",
+      "payload_length": null,
+      "byte_offset": 0,
+      "data_type": "bytes3",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "Разметка 21DF и экран ecu-SY.layout."
+        },
+        {
+          "source": "f",
+          "kind": "factory_documentation",
+          "note": "Просмотр текущих кодов.",
+          "fragment": "#page=405"
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Получить 61 DF и сопоставить поля с экраном штатного средства чтения.",
+      "minimum_payload_length": 47
+    },
+    {
+      "id": "c2i_1",
+      "name": "Сигнатура инструмента",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "DF",
+      "payload_length": null,
+      "byte_offset": 3,
+      "data_type": "bytes3",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "Разметка 21DF и экран ecu-SY.layout."
+        },
+        {
+          "source": "f",
+          "kind": "factory_documentation",
+          "note": "Просмотр текущих кодов.",
+          "fragment": "#page=405"
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Получить 61 DF и сопоставить поля с экраном штатного средства чтения.",
+      "minimum_payload_length": 47
+    },
+    {
+      "id": "c2i_2",
+      "name": "Признак программирования",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "DF",
+      "payload_length": null,
+      "byte_offset": 6,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "Разметка 21DF и экран ecu-SY.layout."
+        },
+        {
+          "source": "f",
+          "kind": "factory_documentation",
+          "note": "Просмотр текущих кодов.",
+          "fragment": "#page=405"
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Получить 61 DF и сопоставить поля с экраном штатного средства чтения.",
+      "minimum_payload_length": 47
+    },
+    {
+      "id": "c2i_3",
+      "name": "Код форсунки 1",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "DF",
+      "payload_length": null,
+      "byte_offset": 7,
+      "data_type": "bytes8",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "Разметка 21DF и экран ecu-SY.layout."
+        },
+        {
+          "source": "f",
+          "kind": "factory_documentation",
+          "note": "Просмотр текущих кодов.",
+          "fragment": "#page=405"
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Получить 61 DF и сопоставить поля с экраном штатного средства чтения.",
+      "minimum_payload_length": 47
+    },
+    {
+      "id": "c2i_4",
+      "name": "Код форсунки 2",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "DF",
+      "payload_length": null,
+      "byte_offset": 15,
+      "data_type": "bytes8",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "Разметка 21DF и экран ecu-SY.layout."
+        },
+        {
+          "source": "f",
+          "kind": "factory_documentation",
+          "note": "Просмотр текущих кодов.",
+          "fragment": "#page=405"
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Получить 61 DF и сопоставить поля с экраном штатного средства чтения.",
+      "minimum_payload_length": 47
+    },
+    {
+      "id": "c2i_5",
+      "name": "Код форсунки 3",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "DF",
+      "payload_length": null,
+      "byte_offset": 23,
+      "data_type": "bytes8",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "Разметка 21DF и экран ecu-SY.layout."
+        },
+        {
+          "source": "f",
+          "kind": "factory_documentation",
+          "note": "Просмотр текущих кодов.",
+          "fragment": "#page=405"
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Получить 61 DF и сопоставить поля с экраном штатного средства чтения.",
+      "minimum_payload_length": 47
+    },
+    {
+      "id": "c2i_6",
+      "name": "Код форсунки 4",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "DF",
+      "payload_length": null,
+      "byte_offset": 31,
+      "data_type": "bytes8",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "Разметка 21DF и экран ecu-SY.layout."
+        },
+        {
+          "source": "f",
+          "kind": "factory_documentation",
+          "note": "Просмотр текущих кодов.",
+          "fragment": "#page=405"
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Получить 61 DF и сопоставить поля с экраном штатного средства чтения.",
+      "minimum_payload_length": 47
+    },
+    {
+      "id": "c2i_7",
+      "name": "Код форсунки 5",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "DF",
+      "payload_length": null,
+      "byte_offset": 39,
+      "data_type": "bytes8",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "Разметка 21DF и экран ecu-SY.layout."
+        },
+        {
+          "source": "f",
+          "kind": "factory_documentation",
+          "note": "Просмотр текущих кодов.",
+          "fragment": "#page=405"
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Получить 61 DF и сопоставить поля с экраном штатного средства чтения.",
+      "minimum_payload_length": 47
+    },
+    {
+      "id": "identification_80",
+      "name": "Таблица идентификации / данных",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "1A",
+      "local_identifier": null,
+      "payload_length": null,
+      "byte_offset": null,
+      "data_type": "raw",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "Core1A80"
+        },
+        {
+          "source": "k",
+          "kind": "protocol_specification",
+          "note": "Стандартный ответ 5A <вариант>.",
+          "fragment": "#page=49"
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сохранить raw 5A или NRC с ECU 10 и сверить с ECU Identification штатного прибора.",
+      "identification_option": "80"
+    },
+    {
+      "id": "identification_81",
+      "name": "Таблица масштабов",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "1A",
+      "local_identifier": null,
+      "payload_length": null,
+      "byte_offset": null,
+      "data_type": "raw",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "Core1A81"
+        },
+        {
+          "source": "k",
+          "kind": "protocol_specification",
+          "note": "Стандартный ответ 5A <вариант>.",
+          "fragment": "#page=49"
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сохранить raw 5A или NRC с ECU 10 и сверить с ECU Identification штатного прибора.",
+      "identification_option": "81"
+    },
+    {
+      "id": "identification_90",
+      "name": "VIN",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "1A",
+      "local_identifier": null,
+      "payload_length": null,
+      "byte_offset": null,
+      "data_type": "raw",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "VIN, общий include"
+        },
+        {
+          "source": "k",
+          "kind": "protocol_specification",
+          "note": "Стандартный ответ 5A <вариант>.",
+          "fragment": "#page=49"
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сохранить raw 5A или NRC с ECU 10 и сверить с ECU Identification штатного прибора.",
+      "identification_option": "90"
+    },
+    {
+      "id": "identification_91",
+      "name": "Название ECU",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "1A",
+      "local_identifier": null,
+      "payload_length": null,
+      "byte_offset": null,
+      "data_type": "raw",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "ECUName, общий include"
+        },
+        {
+          "source": "k",
+          "kind": "protocol_specification",
+          "note": "Стандартный ответ 5A <вариант>.",
+          "fragment": "#page=49"
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сохранить raw 5A или NRC с ECU 10 и сверить с ECU Identification штатного прибора.",
+      "identification_option": "91"
+    },
+    {
+      "id": "identification_9A",
+      "name": "Идентификатор калибровки",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "1A",
+      "local_identifier": null,
+      "payload_length": null,
+      "byte_offset": null,
+      "data_type": "raw",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "CalibrationID, общий include"
+        },
+        {
+          "source": "k",
+          "kind": "protocol_specification",
+          "note": "Стандартный ответ 5A <вариант>.",
+          "fragment": "#page=49"
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сохранить raw 5A или NRC с ECU 10 и сверить с ECU Identification штатного прибора.",
+      "identification_option": "9A"
+    },
+    {
+      "id": "freeze_frame",
+      "name": "Стоп-кадр выбранного DTC",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": null,
+      "local_identifier": null,
+      "payload_length": null,
+      "byte_offset": null,
+      "data_type": "unknown",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "f",
+          "kind": "factory_documentation",
+          "note": "Просмотр Freeze Frame у выбранного DTC.",
+          "fragment": "#page=398"
+        },
+        {
+          "source": "k",
+          "kind": "protocol_specification",
+          "note": "Справочный стандартный запрос 12. OEM-запрос открыт.",
+          "fragment": "#page=92"
+        }
+      ],
+      "confidence": "ui_only",
+      "verification_procedure": "Записать открытие снимка конкретного DTC в штатном средстве чтения."
+    },
+    {
+      "id": "fuel_correction_table",
+      "name": "Fuel Correction Table",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": null,
+      "local_identifier": null,
+      "payload_length": null,
+      "byte_offset": null,
+      "data_type": "unknown",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "s",
+          "kind": "third_party_ui",
+          "note": "Название пункта Utility без команды."
+        },
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "В B1 есть коррекции балансировки и MDP. Связь с Utility открыта."
+        }
+      ],
+      "confidence": "ui_only",
+      "verification_procedure": "Снять обмен при просмотре таблицы в режиме чтения штатным средством."
+    },
+    {
+      "id": "imv_current",
+      "name": "Ток IMV",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": null,
+      "local_identifier": null,
+      "payload_length": null,
+      "byte_offset": null,
+      "data_type": "unknown",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": "mA",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "m",
+          "kind": "factory_documentation",
+          "note": "Известен узел IMV. Скважность Inlet valve из CASCADE нельзя отождествить с током."
+        }
+      ],
+      "confidence": "unmapped",
+      "verification_procedure": "Сопоставить штатное показание тока, единицы и полный KWP-кадр."
+    },
+    {
+      "id": "balance_1",
+      "name": "Балансировка, позиция 1",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B1",
+      "payload_length": 45,
+      "byte_offset": 21,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 3.9216,
+      "offset": -500,
+      "unit": "us",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "Две группы коррекций в базовом ECUXML. Принадлежность к Fuel Correction Table неизвестна."
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сопоставить последовательные кадры со статическими значениями коррекций на штатном экране."
+    },
+    {
+      "id": "balance_2",
+      "name": "Балансировка, позиция 2",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B1",
+      "payload_length": 45,
+      "byte_offset": 22,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 3.9216,
+      "offset": -500,
+      "unit": "us",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "Две группы коррекций в базовом ECUXML. Принадлежность к Fuel Correction Table неизвестна."
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сопоставить последовательные кадры со статическими значениями коррекций на штатном экране."
+    },
+    {
+      "id": "balance_3",
+      "name": "Балансировка, позиция 3",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B1",
+      "payload_length": 45,
+      "byte_offset": 23,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 3.9216,
+      "offset": -500,
+      "unit": "us",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "Две группы коррекций в базовом ECUXML. Принадлежность к Fuel Correction Table неизвестна."
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сопоставить последовательные кадры со статическими значениями коррекций на штатном экране."
+    },
+    {
+      "id": "balance_4",
+      "name": "Балансировка, позиция 4",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B1",
+      "payload_length": 45,
+      "byte_offset": 24,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 3.9216,
+      "offset": -500,
+      "unit": "us",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "Две группы коррекций в базовом ECUXML. Принадлежность к Fuel Correction Table неизвестна."
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сопоставить последовательные кадры со статическими значениями коррекций на штатном экране."
+    },
+    {
+      "id": "balance_5",
+      "name": "Балансировка, позиция 5",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B1",
+      "payload_length": 45,
+      "byte_offset": 25,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 3.9216,
+      "offset": -500,
+      "unit": "us",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "Две группы коррекций в базовом ECUXML. Принадлежность к Fuel Correction Table неизвестна."
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сопоставить последовательные кадры со статическими значениями коррекций на штатном экране."
+    },
+    {
+      "id": "mdp_correction_1",
+      "name": "MDP коррекция, позиция 1",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B1",
+      "payload_length": 45,
+      "byte_offset": 28,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 3.9216,
+      "offset": -500,
+      "unit": "us",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "Две группы коррекций в базовом ECUXML. Принадлежность к Fuel Correction Table неизвестна."
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сопоставить последовательные кадры со статическими значениями коррекций на штатном экране."
+    },
+    {
+      "id": "mdp_correction_2",
+      "name": "MDP коррекция, позиция 2",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B1",
+      "payload_length": 45,
+      "byte_offset": 29,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 3.9216,
+      "offset": -500,
+      "unit": "us",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "Две группы коррекций в базовом ECUXML. Принадлежность к Fuel Correction Table неизвестна."
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сопоставить последовательные кадры со статическими значениями коррекций на штатном экране."
+    },
+    {
+      "id": "mdp_correction_3",
+      "name": "MDP коррекция, позиция 3",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B1",
+      "payload_length": 45,
+      "byte_offset": 30,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 3.9216,
+      "offset": -500,
+      "unit": "us",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "Две группы коррекций в базовом ECUXML. Принадлежность к Fuel Correction Table неизвестна."
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сопоставить последовательные кадры со статическими значениями коррекций на штатном экране."
+    },
+    {
+      "id": "mdp_correction_4",
+      "name": "MDP коррекция, позиция 4",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B1",
+      "payload_length": 45,
+      "byte_offset": 31,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 3.9216,
+      "offset": -500,
+      "unit": "us",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "Две группы коррекций в базовом ECUXML. Принадлежность к Fuel Correction Table неизвестна."
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сопоставить последовательные кадры со статическими значениями коррекций на штатном экране."
+    },
+    {
+      "id": "mdp_correction_5",
+      "name": "MDP коррекция, позиция 5",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B1",
+      "payload_length": 45,
+      "byte_offset": 32,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 3.9216,
+      "offset": -500,
+      "unit": "us",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "h",
+          "kind": "third_party_definition",
+          "note": "Две группы коррекций в базовом ECUXML. Принадлежность к Fuel Correction Table неизвестна."
+        }
+      ],
+      "confidence": "static_candidate",
+      "verification_procedure": "Сопоставить последовательные кадры со статическими значениями коррекций на штатном экране."
+    },
+    {
+      "id": "b2_unmapped_7",
+      "name": "Неизвестный байт B2[7]",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B2",
+      "payload_length": 26,
+      "byte_offset": 7,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "v",
+          "kind": "vehicle_observed",
+          "note": "Байт присутствует в валидных ответах B2. Назначение не установлено."
+        }
+      ],
+      "confidence": "unmapped",
+      "verification_procedure": "Искать повторяемые переходы при изолированных наблюдаемых изменениях."
+    },
+    {
+      "id": "b2_unmapped_8",
+      "name": "Неизвестный байт B2[8]",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B2",
+      "payload_length": 26,
+      "byte_offset": 8,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "v",
+          "kind": "vehicle_observed",
+          "note": "Байт присутствует в валидных ответах B2. Назначение не установлено."
+        }
+      ],
+      "confidence": "unmapped",
+      "verification_procedure": "Искать повторяемые переходы при изолированных наблюдаемых изменениях."
+    },
+    {
+      "id": "b2_unmapped_9",
+      "name": "Неизвестный байт B2[9]",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B2",
+      "payload_length": 26,
+      "byte_offset": 9,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "v",
+          "kind": "vehicle_observed",
+          "note": "Байт присутствует в валидных ответах B2. Назначение не установлено."
+        }
+      ],
+      "confidence": "unmapped",
+      "verification_procedure": "Искать повторяемые переходы при изолированных наблюдаемых изменениях."
+    },
+    {
+      "id": "b2_unmapped_10",
+      "name": "Неизвестный байт B2[10]",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B2",
+      "payload_length": 26,
+      "byte_offset": 10,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "v",
+          "kind": "vehicle_observed",
+          "note": "Байт присутствует в валидных ответах B2. Назначение не установлено."
+        }
+      ],
+      "confidence": "unmapped",
+      "verification_procedure": "Искать повторяемые переходы при изолированных наблюдаемых изменениях."
+    },
+    {
+      "id": "b2_unmapped_21",
+      "name": "Неизвестный байт B2[21]",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B2",
+      "payload_length": 26,
+      "byte_offset": 21,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "v",
+          "kind": "vehicle_observed",
+          "note": "Байт присутствует в валидных ответах B2. Назначение не установлено."
+        }
+      ],
+      "confidence": "unmapped",
+      "verification_procedure": "Искать повторяемые переходы при изолированных наблюдаемых изменениях."
+    },
+    {
+      "id": "odometer",
+      "name": "Одометр",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": null,
+      "local_identifier": null,
+      "payload_length": null,
+      "byte_offset": null,
+      "data_type": "unknown",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": "km",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "s",
+          "kind": "third_party_ui",
+          "note": "Показание присутствует в Data Stream."
+        }
+      ],
+      "confidence": "ui_only",
+      "verification_procedure": "Записать TX/RX и сравнить с приборной панелью на двух разных показаниях."
+    },
+    {
+      "id": "voltage_b1",
+      "name": "Напряжение ECU, кандидат B1",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B1",
+      "payload_length": 45,
+      "byte_offset": 0,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": 0.1,
+      "offset": 0,
+      "unit": "V",
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "v",
+          "kind": "vehicle_observed",
+          "note": "Сопоставляется с B0[18] в архивах."
+        }
+      ],
+      "confidence": "empirically_supported",
+      "verification_procedure": "Сравнить значения B0/B1/B2 синхронно с независимым напряжением."
+    },
+    {
+      "id": "pedal_b1_raw",
+      "name": "Педаль, неподтверждённый кандидат B1",
+      "ecu_family": "Delphi D27DT C2I Euro III (working hypothesis)",
+      "ecu_software_version": null,
+      "diagnostic_service": "21",
+      "local_identifier": "B1",
+      "payload_length": 45,
+      "byte_offset": 1,
+      "data_type": "u8",
+      "byte_order": null,
+      "scale": null,
+      "offset": null,
+      "unit": null,
+      "valid_range": null,
+      "evidence": [
+        {
+          "source": "v",
+          "kind": "hypothesis",
+          "note": "В приложении отображается как raw-кандидат без привязки к датчику."
+        }
+      ],
+      "confidence": "unmapped",
+      "verification_procedure": "Сверить реакцию с тройкой источников B0 и реальным положением педали."
+    }
+  ]
+}

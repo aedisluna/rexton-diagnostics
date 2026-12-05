@@ -1,6 +1,6 @@
 package dev.rexton.app
 
-import dev.rexton.core.KwpLocalExchange
+import dev.rexton.core.*
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -13,14 +13,36 @@ internal fun JSONObject.isUnmappedLocalResponse(): Boolean {
     return identifier in 0x00..0xFF && identifier !in 0xB0..0xB2
 }
 
-internal fun JSONObject.localDiscoveryExchange(exchange: KwpLocalExchange, livenessCheck: Boolean): JSONObject {
+internal fun JSONObject.explorerRequest(request: KwpExplorerRead): JSONObject =
+    put("command", request.wire).put("diagnostic_service", "%02X".format(request.service))
+        .put(if (request is KwpLocalRead) "local_identifier" else "identification_option", "%02X".format(request.identifier))
+
+internal fun JSONObject.explorerObservation(observation: KwpExplorerObservation): JSONObject =
+    put("diagnostic_session", "KWP_1081_SELECTED")
+        .put("vehicle_speed_kmh", observation.speed ?: JSONObject.NULL)
+        .put("speed_observed_at", observation.speedAt ?: JSONObject.NULL)
+        .put("speed_command_id", observation.speedCommandId ?: JSONObject.NULL)
+        .put("engine_state", observation.engineState.name)
+        .put("engine_state_observed_at", observation.engineAt ?: JSONObject.NULL)
+        .put("engine_state_command_id", observation.engineCommandId ?: JSONObject.NULL)
+
+internal fun JSONObject.localDiscoveryExchange(
+    exchange: KwpLocalExchange, role: KwpExplorerRole, observation: KwpExplorerObservation
+): JSONObject {
     val reply = exchange.reply
     val frames = exchange.frames
     val payloads = frames.map { frame -> frame.payload.joinToString("") { "%02X".format(it) } }
-    return put("command", exchange.request.wire)
+    fun headerHex(frame: ObdMessage): String {
+        val format = frame.rawHex.take(2).toInt(16)
+        return frame.rawHex.take(if (format and 0x3F == 0) 8 else 6)
+    }
+    fun dataLength(frame: ObdMessage): Int? =
+        frame.payload.size.minus(2).takeIf { frame.payload.size >= 2 &&
+            frame.payload.first() in listOf(0x61, 0x5A) }
+    return explorerRequest(exchange.request)
+        .explorerObservation(observation)
         .put("command_id", reply.commandId)
-        .put("local_identifier", "%02X".format(exchange.request.identifier))
-        .put("scan_role", if (livenessCheck) "LIVENESS" else "DISCOVERY")
+        .put("scan_role", role.name)
         .put("status", exchange.status.name)
         .put("adapter_status", reply.status.name)
         .put("ecu", frames.map { it.ecu }.distinct().singleOrNull() ?: JSONObject.NULL)
@@ -29,6 +51,8 @@ internal fun JSONObject.localDiscoveryExchange(exchange: KwpLocalExchange, liven
         .put("raw_hex", frames.joinToString("\n") { it.rawHex })
         .put("obd_payload_hex", payloads.joinToString(" | "))
         .put("response_length_bytes", frames.singleOrNull()?.payload?.size ?: JSONObject.NULL)
+        .put("response_header_hex", frames.singleOrNull()?.let(::headerHex) ?: JSONObject.NULL)
+        .put("response_data_length_bytes", frames.singleOrNull()?.let(::dataLength) ?: JSONObject.NULL)
         .put("latency_ms", exchange.latencyMs)
         .put("negative_response_code", exchange.negativeCodes.lastOrNull() ?: JSONObject.NULL)
         .put("negative_response_codes", JSONArray(exchange.negativeCodes))
@@ -37,6 +61,8 @@ internal fun JSONObject.localDiscoveryExchange(exchange: KwpLocalExchange, liven
                 .put("raw_hex", frame.rawHex)
                 .put("obd_payload_hex", payloads[index])
                 .put("response_length_bytes", frame.payload.size)
+                .put("response_header_hex", headerHex(frame))
+                .put("response_data_length_bytes", dataLength(frame) ?: JSONObject.NULL)
                 .put("payload_boundary_known", frame.payloadBoundaryKnown)
         }))
         .put("detail", exchange.issues.joinToString("; "))

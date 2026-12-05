@@ -54,6 +54,26 @@ class LegacyKwpDecoderTest {
         assertTrue(LegacyKwpDecoder.decode(reply("21B1", b1 + "8210F121B054"), "t").all { it.value == null })
     }
 
+    @Test fun realDecemberVehicleFramesKeepObservedDimensionsAndVoltageAgreement() {
+        // Three field frames from the 05.12 Vehicle export. No adapter, vehicle identity or session metadata.
+        val b0 = "9EF11061B050506263000000181866668383393932311A8C5A1D050101181467DC7F"
+        val b1 = "AFF11061B18C001117578439636C191DE5E5001B00008A7E07107F7F7F7F7F50177F7F7F7F7F0201006B006B006B006B006B0A"
+        val b2 = "9CF11061B28C02010101000032310909000100000001000000000001000000B9"
+        val packets = listOf("21B0" to b0, "21B1" to b1, "21B2" to b2)
+            .map { (command, frame) -> KwpResponses.parse(reply(command, frame)) }
+        assertTrue(packets.all { it.status == "RAW_RECEIVED" })
+        assertEquals(listOf(28, 45, 26), packets.map { it.messages.single().payload.size - 2 })
+        assertEquals(EngineStateCandidate.RUNNING, KwpResearchProfile.state(packets[1]))
+
+        val live = LegacyKwpDecoder.decode(reply("21B0", b0), "field")
+        assertEquals(14.0, live.single { it.metric.id == "voltage" }.value!!, 0.001)
+        val fields = KwpFieldInspector.inspect(packets[2]).associateBy { it.byteOffset }
+        assertEquals(14.0, fields.getValue(0).value!!, 0.001)
+        assertEquals(listOf(1, 1, 1), (2..4).map { fields.getValue(it).raw.single() })
+        assertEquals(listOf(0, 0, 0), listOf(14, 15, 24).map { fields.getValue(it).raw.single() })
+        assertTrue(listOf(14, 15, 24).all { fields.getValue(it).confidence == MeasurementConfidence.HIGH_CONFIDENCE })
+    }
+
     @Test fun validZeroAndNegativeTemperatureAreNotMissing() {
         val b0=LegacyKwpDecoder.decode(reply("21B0",frame(List(28){0})),"t").associateBy{it.metric.id}
         assertEquals(0.0,b0.getValue("speed").value!!,0.0)

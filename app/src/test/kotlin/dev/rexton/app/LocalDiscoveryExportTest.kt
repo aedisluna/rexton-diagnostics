@@ -51,7 +51,8 @@ class LocalDiscoveryExportTest {
         val exchange = KwpLocalExchange(request, reply, KwpLocalStatus.NEGATIVE_RESPONSE,
             listOf(frame), listOf(0x31), 12.5, emptyList())
         val result = JSONObject().put("type", "kwp_local_discovery_result").put("scan_id", "scan-a")
-            .localDiscoveryExchange(exchange, false)
+            .localDiscoveryExchange(exchange, KwpExplorerRole.DISCOVERY,
+                KwpExplorerObservation(0, 5, "speed", EngineStateCandidate.RUNNING, 6, "engine"))
         val raw = JSONObject().put("type", "wire").put("scan_id", "scan-a").put("direction", "TX")
             .put("command_id", 7).put("raw_hex", "323142460D")
         fun export(json: Boolean): String = StringWriter().also { output ->
@@ -67,6 +68,12 @@ class LocalDiscoveryExportTest {
         assertEquals("21BF", row.getString("command"))
         assertEquals("7F2131", row.getString("obd_payload_hex"))
         assertEquals(3, row.getInt("response_length_bytes"))
+        assertEquals("83F110", row.getString("response_header_hex"))
+        assertTrue(row.isNull("response_data_length_bytes"))
+        assertEquals("21", row.getString("diagnostic_service"))
+        assertEquals("KWP_1081_SELECTED", row.getString("diagnostic_session"))
+        assertEquals(0, row.getInt("vehicle_speed_kmh"))
+        assertEquals("RUNNING", row.getString("engine_state"))
         assertEquals(12.5, row.getDouble("latency_ms"), 0.001)
         assertEquals(0x31, row.getInt("negative_response_code"))
         assertEquals(frame.rawHex, row.getJSONArray("frames").getJSONObject(0).getString("raw_hex"))

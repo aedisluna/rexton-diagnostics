@@ -44,8 +44,8 @@ object KwpFieldInspector {
         B2Field(2, "Выключатель стоп-сигнала", 817),
         B2Field(3, "Контрольный выключатель тормоза", 818),
         B2Field(4, "Выключатель тормоза", 819),
-        B2Field(5, "Выключатель кондиционера", 820),
-        B2Field(6, "Вход давления кондиционера", 821),
+        B2Field(5, "Кондиционер · сигнал B2[5]", 820),
+        B2Field(6, "Кондиционер · сигнал B2[6]", 821),
         B2Field(11, "Управление кондиционером", 824),
         B2Field(12, "Главное реле питания", 825),
         B2Field(13, "Управление свечами накала", 826),
@@ -56,20 +56,50 @@ object KwpFieldInspector {
         B2Field(18, "Увеличение скорости круиз-контроля", 831),
         B2Field(19, "Уменьшение скорости круиз-контроля", 832),
         B2Field(20, "Возобновление круиз-контроля", 833),
-        B2Field(22, "Вход заднего вентилятора", 834),
+        B2Field(22, "Статус B2[22] · назначение открыто", 834),
         B2Field(23, "Индикатор свечей накала", 835),
         B2Field(24, "Индикатор Check Engine", 836),
         B2Field(25, "Индикатор воды в топливном фильтре", 837)
     )
 
-    private fun inspectB2(data: List<Int>): List<KwpFieldCandidate> = b2Fields.mapNotNull { field ->
-        val raw = data.getOrNull(field.offset) ?: return@mapNotNull null
-        KwpFieldCandidate(
-            id = "b2_state_${field.offset}", title = field.title, request = LegacyKwpCommand.BLOCK_B2.wire,
-            byteOffset = field.offset, raw = listOf(raw), value = null, unit = null, formula = null,
-            sourceLine = field.sourceLine, status = "RAW_BYTE_ONLY", roleCandidate = "SWITCH_OR_OUTPUT_CANDIDATE",
-            interpretationNote = "Название из профиля Rexton 2.7 C2I. Смещение, расшифровка состояния и полярность на машине ещё не проверены."
+    private const val B2_OBSERVED_LENGTH = 26
+    private const val B2_EVIDENCE = "docs/research/D27DT_C2I_KWP_EVIDENCE_2026_12_05.md"
+
+    private fun inspectB2(data: List<Int>): List<KwpFieldCandidate> {
+        val request = LegacyKwpCommand.BLOCK_B2.wire
+        if (data.size != B2_OBSERVED_LENGTH) {
+            return data.mapIndexed { index, raw ->
+                KwpFieldCandidate("b2_raw_$index", "Байт B2[$index]", request, index, listOf(raw),
+                    null, null, null, null, "UNRECOGNIZED_LAYOUT",
+                    interpretationNote = "Длина ответа: ${data.size} байт. Именованные поля сверены на кадрах из 26 байт.")
+            }
+        }
+        val voltage = data[0]
+        val voltageField = KwpFieldCandidate(
+            "b2_voltage", "Напряжение ECU · кандидат B2", request, 0, listOf(voltage),
+            voltage.takeUnless { it == 0xFF }?.div(10.0), "В", "B2[0] / 10", null,
+            if (voltage == 0xFF) "UNVERIFIED_RAW_FF" else "CANDIDATE_VALUE",
+            interpretationNote = "Разница с B0 не превышала 0,1 В в 3200 из 3204 близких пар.",
+            supportingSources = listOf(B2_EVIDENCE), confidence = MeasurementConfidence.EMPIRICALLY_SUPPORTED
         )
+        return listOf(voltageField) + b2Fields.map { field ->
+            val raw = data[field.offset]
+            val evidence = when (field.offset) {
+                5, 6 -> "В 900044 B2[5] — выключатель, B2[6] — сигнал давления. HobDrive указывает обратный порядок. В архиве оба байта оставались нулевыми."
+                14, 15 -> "В архиве предполагаемые реле PTC переключались по отдельности и вместе. Значение 01 встречалось при ОЖ 51–65 °C."
+                22 -> "Совпадал с B0[22] во всех 3202 близких парах. Оба байта сбросились при остановке двигателя. Профили связывают поле с вентилятором."
+                24 -> "Три эпизода P1235 со статусом 0x60 совпали с 01. После сброса поле возвращалось к 00. При P1235 со статусом 0x40 поле оставалось 00."
+                else -> "Название по профилю Rexton 2.7 C2I. Полярность состояния на машине не проверена."
+            }
+            val empiricallySupported = field.offset in setOf(14, 15, 24)
+            KwpFieldCandidate(
+                id = "b2_state_${field.offset}", title = field.title, request = request,
+                byteOffset = field.offset, raw = listOf(raw), value = null, unit = null, formula = null,
+                sourceLine = field.sourceLine, status = "RAW_BYTE_ONLY", roleCandidate = "SWITCH_OR_OUTPUT_CANDIDATE",
+                interpretationNote = evidence, supportingSources = listOf(B2_EVIDENCE),
+                confidence = if (empiricallySupported) MeasurementConfidence.HIGH_CONFIDENCE else MeasurementConfidence.HYPOTHESIS
+            )
+        }
     }
 
     /** Saved raw_hex contains full frames, unlike raw_text which can include adapter messages. */
@@ -147,7 +177,7 @@ object KwpFieldInspector {
             KwpFieldCandidate("b1_word_${n+1}","Слово ${n+1} хвоста B1 · "+if(n<4)"кандидат MDP"else"назначение не установлено",request.wire,i,bytes,null,null,null,
                 if(n<4)979+n else null,"RAW_ONLY_BYTE_ORDER_UNCONFIRMED",bytes[0]*256+bytes[1],bytes[1]*256+bytes[0],
                 roleCandidate=if(n<4)"MDP_COUNT_CANDIDATE_POSITION_NOT_CYLINDER"else"UNASSIGNED_TAIL_WORD",
-                interpretationNote="Номер слова — позиция в B1, а не номер цилиндра. В ScanDoc список MDP идёт 1–2–4–5–3, но смещения не опубликованы; открытая таблица связывает первые четыре позиции с 1–2–3–4. Ни один порядок не подтверждён для этой машины. Оба порядка байтов сохранены; порог готовности обучения не установлен.",
+                interpretationNote="Номер слова — позиция в B1, а не номер цилиндра. Порядок ScanDoc и профиля Rexton 900044: 1–2–4–5–3. HobDrive указывает 1–2–3–4–5. На машине привязка требует сверки. Оба порядка байтов сохранены; порог готовности обучения не установлен.",
                 supportingSources=listOf(SCANDOC))
         }
     }

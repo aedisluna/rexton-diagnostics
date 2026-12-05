@@ -9,13 +9,14 @@ data class Reading(val ecu: String?, val pid: Int, val title: String, val value:
 data class Support(val ecu: String?, val base: Int, val supported: Set<Int>)
 data class LocalDiscoveryProgress(
     val id: String,
-    val range: KwpLocalRange,
+    val plan: KwpExplorerPlan,
     val end: KwpLocalEnd = KwpLocalEnd.RUNNING,
     val stopRequested: Boolean = false,
-    val currentIdentifier: Int? = null,
+    val currentRequest: KwpExplorerRead? = null,
+    val observation: KwpExplorerObservation = KwpExplorerObservation(),
     val requestStartedNanos: Long? = null,
     val attempted: Int = 0,
-    val supported: List<Int> = emptyList(),
+    val supported: List<String> = emptyList(),
     val negatives: Int = 0,
     val noData: Int = 0
 ) {

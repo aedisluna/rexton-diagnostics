@@ -24,6 +24,8 @@ internal object SessionExport {
         "oem_rpm", "observation_delta_ms", "rpm_min_step", "rpm_non_multiple_of_32", "bitmap_supported_pids", "mode01_comparison",
         "scan_id", "scan_range", "scan_role", "scan_total", "scan_attempted", "local_identifier",
         "adapter_status", "response_length_bytes", "latency_ms", "negative_response_code", "negative_response_codes",
+        "diagnostic_service", "identification_option", "diagnostic_session", "response_header_hex", "response_data_length_bytes",
+        "vehicle_speed_kmh", "speed_observed_at", "speed_command_id", "engine_state", "engine_state_observed_at", "engine_state_command_id",
     )
 
     fun write(writer: BufferedWriter, json: Boolean, readEvents: ((JSONObject) -> Unit) -> Unit) {

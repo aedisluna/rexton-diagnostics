@@ -113,6 +113,8 @@ class ElmSimulator(private val scope: CoroutineScope, private val scenario: Scen
                 kwp(listOf(0x61,0xB1)+data)
             }else"BUS INIT: ERROR"
             "21B2" -> if (legacySession) kwp(listOf(0x61, 0xB2) + List(26) { (it + legacySamples) % 2 }) else "BUS INIT: ERROR"
+            "1A80" -> if (legacySession) kwp(listOf(0x5A, 0x80, 0x52, 0x58)) else "NO DATA"
+            "1A81", "1A90", "1A91", "1A9A" -> if (legacySession) kwp(listOf(0x7F, 0x1A, 0x31)) else "NO DATA"
             "21B3" -> if (legacySession) kwp(listOf(0x61, 0xB3, 0x12, 0x34)) else "NO DATA"
             "21B4" -> "NO DATA"
             else -> when {

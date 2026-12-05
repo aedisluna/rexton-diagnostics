@@ -203,7 +203,7 @@ private val sessionIdsSaver=listSaver<List<String>,String>(save={it},restore={it
             }
         }
         if (s.legacyProfile || s.localDiscovery != null) {
-            TechnicalDetails("local-discovery", "ECU Local Identifier Discovery") {
+            TechnicalDetails("local-discovery", "ECU Explorer") {
                 LocalDiscoveryControls(s, m)
             }
         }
@@ -225,17 +225,37 @@ private val sessionIdsSaver=listSaver<List<String>,String>(save={it},restore={it
 private fun LocalDiscoveryControls(state: DiagnosticState, actions: DiagnosticsActions) {
     val progress = state.localDiscovery
     val enabled = state.hasLocalDiscoverySession && !state.busy
-    Text("Экспериментальный поиск блоков через K-line. Опрос панели останется на паузе после поиска.",
+    var identifier by rememberSaveable { mutableStateOf("") }
+    Text("Исследовательское чтение на неподвижном автомобиле. Опрос панели можно возобновить вручную.",
         style = MaterialTheme.typography.bodySmall)
     if (!state.hasLocalDiscoverySession && progress == null) {
         Text("Сначала получите ответ ECU через «Проверить K-line».", style = MaterialTheme.typography.bodySmall)
     }
     ActionGroup {
-        OutlinedButton(onClick = { actions.scanLocalIdentifiers(KwpLocalRange.PRIORITY) }, enabled = enabled) {
+        OutlinedButton(onClick = { actions.exploreEcu(KwpExplorerPlan.range(KwpLocalRange.PRIORITY)) }, enabled = enabled) {
             Text("Проверить B3–BF")
         }
-        TextButton(onClick = { actions.scanLocalIdentifiers(KwpLocalRange.FULL) }, enabled = enabled) {
+        TextButton(onClick = { actions.exploreEcu(KwpExplorerPlan.range(KwpLocalRange.FULL)) }, enabled = enabled) {
             Text("Проверить 00–FF")
+        }
+    }
+    OutlinedTextField(
+        value = identifier,
+        onValueChange = { input ->
+            val uppercase = input.uppercase(java.util.Locale.ROOT)
+            if (uppercase.matches(Regex("[0-9A-F]{0,2}"))) identifier = uppercase
+        },
+        label = { Text("Локальный ID, 00–FF") },
+        singleLine = true,
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth()
+    )
+    ActionGroup {
+        OutlinedButton(onClick = {
+            identifier.toIntOrNull(16)?.let { actions.exploreEcu(KwpExplorerPlan.single(it)) }
+        }, enabled = enabled && identifier.length == 2) { Text("Прочитать 21 $identifier".trim()) }
+        TextButton(onClick = { actions.exploreEcu(KwpExplorerPlan.identification()) }, enabled = enabled) {
+            Text("ECU Identification · 1A")
         }
     }
     if (progress != null) {
@@ -247,26 +267,28 @@ private fun LocalDiscoveryControls(state: DiagnosticState, actions: DiagnosticsA
             KwpLocalEnd.ADAPTER_TIMEOUT -> "Поиск остановлен: таймаут ELM"
             KwpLocalEnd.ADAPTER_ERROR -> "Поиск остановлен: ошибка ELM"
             KwpLocalEnd.CONNECTION_LOST -> "Поиск остановлен: связь прервана"
+            KwpLocalEnd.VEHICLE_MOVING -> "Поиск остановлен: автомобиль движется"
+            KwpLocalEnd.SPEED_UNVERIFIED -> "Поиск остановлен: скорость не подтверждена"
         }
-        Text("${progress.range.label} · $status", style = MaterialTheme.typography.titleSmall)
+        Text("${progress.plan.label} · $status", style = MaterialTheme.typography.titleSmall)
         if (progress.running) {
             LinearProgressIndicator(
-                progress = { progress.attempted.toFloat() / progress.range.identifiers.size },
+                progress = { progress.attempted.toFloat() / progress.plan.requests.size },
                 modifier = Modifier.fillMaxWidth()
             )
-            progress.currentIdentifier?.let {
-                Text("Текущий запрос: 21%02X".format(it), style = MaterialTheme.typography.bodySmall)
+            progress.currentRequest?.let {
+                Text("Текущий запрос: ${it.wire}", style = MaterialTheme.typography.bodySmall)
             }
             TextButton(onClick = actions::stopLocalDiscovery, enabled = !progress.stopRequested) {
                 Text("Остановить поиск")
             }
         }
-        Text("Проверено ${progress.attempted} из ${progress.range.identifiers.size} · найдено ${progress.supported.size}",
+        Text("Проверено ${progress.attempted} из ${progress.plan.requests.size} · найдено ${progress.supported.size}",
             style = MaterialTheme.typography.bodyMedium)
         Text("Отрицательные ответы: ${progress.negatives} · NO DATA: ${progress.noData}",
             style = MaterialTheme.typography.bodySmall)
         if (progress.supported.isNotEmpty()) {
-            Text(progress.supported.joinToString(" · ") { "21%02X".format(it) },
+            Text(progress.supported.joinToString(" · "),
                 fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
         }
     }

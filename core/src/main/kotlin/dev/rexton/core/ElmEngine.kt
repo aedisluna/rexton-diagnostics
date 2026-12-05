@@ -127,7 +127,7 @@ class ElmEngine(
                 parts
             } } catch(e: CancellationException) { poison(); throw e }
             if (prompts == null) {
-                if (command is KwpLocalRead) {
+                if (command is KwpExplorerRead) {
                     // Preserve any pending reply and its command id. No later request can own a late prompt.
                     poisoned = true
                     activeId = null
