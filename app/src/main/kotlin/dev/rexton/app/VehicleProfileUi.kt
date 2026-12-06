@@ -19,7 +19,12 @@ import dev.rexton.core.VehicleProfile
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         Text("Rexton 2008 · D27DT · АКПП",style=MaterialTheme.typography.titleMedium)
         Text("Двигатель D27DT указан владельцем. Экологическое исполнение пока не подтверждено.",style=MaterialTheme.typography.bodyMedium)
-        Text(if(p.hasEcuDetails)"Сведения ECU внесены вручную"else"Модель ECU ещё не установлена",style=MaterialTheme.typography.titleSmall)
+        val matched = s.observedEcu?.let { it.connectionEpoch == s.connectionId && it.profileMatched } == true
+        Text(when {
+            s.connected && s.legacyProfile && matched -> "Совпала сигнатура ECU D27DT в текущем соединении"
+            p.hasEcuDetails -> "Сведения ECU внесены вручную"
+            else -> "Модель ECU ещё не установлена"
+        }, style = MaterialTheme.typography.titleSmall)
         Text("Номера с маркировки или из другой диагностики можно сохранить здесь. Они будут помечены как введённые владельцем. Выбор модели не меняет команды и формулы.",style=MaterialTheme.typography.bodySmall)
         OutlinedTextField(value=model,onValueChange={model=it.take(120)},label={Text("Модель ECU")},placeholder={Text("Не установлена")},singleLine=true,modifier=Modifier.fillMaxWidth())
         OutlinedTextField(value=part,onValueChange={part=it.take(120)},label={Text("Номер детали ECU")},singleLine=true,modifier=Modifier.fillMaxWidth())

@@ -60,18 +60,48 @@ class KwpObservedProfileTest {
         assertNull(unmatched.layout(id80))
         assertEquals(9L, unmatched.connectionEpoch)
         val matched = unmatched.withSample(id40)
-        assertEquals(KwpScanDocIdentity("TESTREXTN00000001", "HCC74", "A02", "261206"),
+        assertEquals(KwpScanDocIdentity("HCC74", "A02", "261206"),
             matched.layout(id80)?.scanDocIdentity)
         assertEquals(true, matched.layout(id80)?.scanDocIdentity?.matchesHcc74)
+        assertEquals(KwpObservedProfile.MATCHED_STATUS, matched.identificationStatus)
+        assertEquals("TESTREXTN00000001", matched.layout(id80)?.vin?.value)
+        assertEquals(KwpVinStatus.VALID_FORMAT, matched.layout(id80)?.vin?.status)
         val otherNumber = id80.copy(data = prefix.take(17) + "HCD38B03".map(Char::code))
         assertEquals(false, matched.withSample(otherNumber).layout(otherNumber)?.scanDocIdentity?.matchesHcc74)
         val short = id80.copy(data = prefix.dropLast(1))
         assertNull(matched.withSample(short).layout(short))
         val nonAscii = id80.copy(data = listOf(0xFF) + prefix.drop(1))
-        assertNull(matched.withSample(nonAscii).layout(nonAscii))
+        val invalidVin = matched.withSample(nonAscii).layout(nonAscii)
+        assertEquals(KwpVinStatus.INVALID_FORMAT, invalidVin?.vin?.status)
+        assertNull(invalidVin?.vin?.value)
+        assertEquals("HCC74", invalidVin?.scanDocIdentity?.softwareNumber)
         assertNull(KwpObservedSnapshot(10).withSample(id40).layout(id80))
         val different40 = id40.copy(data = listOf('8'.code) + id40.data.drop(1))
-        assertNull(matched.withSample(different40).scanDocIdentification)
+        assertTrue(matched.withSample(different40).identificationSamples.isEmpty())
+        assertNull(matched.withSample(different40).identificationStatus)
+    }
+
+    @Test fun capturesAllPositiveIdentificationOptionsAndDecodesSoftwareWithEmptyVin() {
+        fun read(option: KwpIdentificationOption, data: List<Int>): KwpLocalExchange {
+            val request = KwpIdentificationRead(option)
+            val payload = listOf(0x5A, option.identifier) + data
+            val frame = listOf(0x80 or payload.size, 0xF1, 0x10) + payload
+            val raw = (frame + (frame.sum() and 0xFF)).joinToString("") { "%02X".format(it) }
+            return KwpLocalDiscovery.interpret(request, ElmReply(request, raw, ReplyStatus.OK, 1, 12), 1.0)
+        }
+
+        val emptyVin = List(17) { 0 }
+        val id80 = KwpObservedProfile.capture(read(KwpIdentificationOption.PROFILE_DATA_TABLE,
+            emptyVin + "HCC74A02".map(Char::code) + listOf(7, 0x11, 0x28)))!!
+        val id81 = KwpObservedProfile.capture(read(KwpIdentificationOption.PROFILE_SCALING_TABLE, (0..13).toList()))!!
+        val id90 = KwpObservedProfile.capture(read(KwpIdentificationOption.INHERITED_VIN, emptyVin))!!
+        val snapshot = KwpObservedSnapshot(9).withSample(id80).withSample(id81).withSample(id90)
+        assertEquals(listOf("1A80", "1A81", "1A90"), snapshot.records.map { it.command })
+        assertNull(snapshot.layout(id81))
+        assertEquals(KwpObservedVin("00".repeat(17), null, KwpVinStatus.EMPTY), snapshot.layout(id90)?.vin)
+        val decoded80 = snapshot.withSample(id40).layout(id80)!!
+        assertEquals(KwpVinStatus.EMPTY, decoded80.vin?.status)
+        assertEquals(KwpScanDocIdentity("HCC74", "A02", "071128"), decoded80.scanDocIdentity)
     }
 
     @Test fun retainsEveryB2ByteButRejectsCorruptRecordedFrames() {

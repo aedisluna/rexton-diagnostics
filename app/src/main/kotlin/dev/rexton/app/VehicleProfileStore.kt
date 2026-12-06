@@ -27,9 +27,9 @@ object VehicleProfileJson {
         // Provenance is derived by the app, never trusted from a user-editable file.
         return VehicleProfile(field("ecu_model"),field("ecu_part_number"),field("ecu_hardware"),field("ecu_software")).normalized()
     }
-    fun sessionEvent(base:JSONObject,p:VehicleProfile):JSONObject=base
+    fun sessionEvent(base:JSONObject,p:VehicleProfile,observedStatus:String?=null):JSONObject=base
         .put("engine_code",p.engineCode).put("engine_source",p.engineSource)
-        .put("ecu_identification_status",p.ecuStatus).put("ecu_variant_confirmed",false)
+        .put("ecu_identification_status",observedStatus ?: p.ecuStatus).put("ecu_variant_confirmed",false)
         .put("vehicle_profile",encode(p))
 }
 

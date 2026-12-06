@@ -39,10 +39,17 @@ class KwpExplorerPlan private constructor(val kind: String, val label: String, v
             val request = KwpLocalRead(identifier)
             return KwpExplorerPlan("SINGLE", request.wire, listOf(request))
         }
-        fun observedProfile() = KwpExplorerPlan("OBSERVED_PROFILE", "Паспорт ECU · 21 40 и 1A 80",
-            listOf(0x40, 0x00, 0x01, 0x02).map(::KwpLocalRead) +
-                KwpIdentificationRead(KwpIdentificationOption.PROFILE_DATA_TABLE) +
-                listOf(0xDF, 0x30, 0xA8, 0x50).map(::KwpLocalRead))
+        private val passportRequests = listOf(0x40, 0x00, 0x01, 0x02).map(::KwpLocalRead) +
+            KwpIdentificationRead(KwpIdentificationOption.PROFILE_DATA_TABLE) +
+            listOf(0xDF, 0x30, 0xA8, 0x50).map(::KwpLocalRead)
+
+        fun observedProfile() = KwpExplorerPlan("OBSERVED_PROFILE", "Паспорт ECU · 21 40 и 1A 80", passportRequests)
+
+        // Positive field replies from ECU 10 in the D27DT KWP 10 81 session.
+        fun knownReads() = KwpExplorerPlan("KNOWN_READS", "Найденные чтения ECU",
+            passportRequests + listOf(0xB0, 0xB1, 0xB2).map(::KwpLocalRead) +
+                KwpIdentificationRead(KwpIdentificationOption.PROFILE_SCALING_TABLE) +
+                KwpIdentificationRead(KwpIdentificationOption.INHERITED_VIN))
 
         fun identification() = KwpExplorerPlan("IDENTIFICATION", "ECU Identification", KwpIdentificationOption.entries.map(::KwpIdentificationRead))
     }
@@ -57,7 +64,11 @@ enum class KwpLocalEnd {
     VEHICLE_MOVING, SPEED_UNVERIFIED, ENGINE_STATE_UNVERIFIED, ENGINE_STATE_CHANGED
 }
 
-enum class KwpExplorerRole { DISCOVERY, IDENTIFICATION, LIVENESS, PARKED_CHECK, ENGINE_STATE }
+enum class KwpExplorerRole {
+    DISCOVERY, IDENTIFICATION, LIVENESS, PARKED_CHECK, ENGINE_STATE;
+
+    val isRequested: Boolean get() = this == DISCOVERY || this == IDENTIFICATION
+}
 
 data class KwpExplorerObservation(
     val speed: Int? = null,

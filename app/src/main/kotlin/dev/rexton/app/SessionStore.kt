@@ -16,7 +16,11 @@ import org.json.JSONObject
 
 data class SavedSession(val id: String,val bytes: Long,val compressed: Boolean = false)
 data class ArchiveResult(val compressed: Int,val bytesSaved: Long,val errors: List<String>)
-class SessionStore(private val directory: File,private val vehicleProfile:()->VehicleProfile={VehicleProfile()}) {
+class SessionStore(
+    private val directory: File,
+    private val observedStatus: (Long) -> String? = { null },
+    private val vehicleProfile: () -> VehicleProfile = { VehicleProfile() }
+) {
     private val lock = Any()
     private val archiveLock=Any()
     private var exporters=0
@@ -30,7 +34,7 @@ class SessionStore(private val directory: File,private val vehicleProfile:()->Ve
         writer = File(directory,"$id.jsonl").outputStream().bufferedWriter(Charsets.UTF_8)
         active = id
         owner = connectionOwner
-        append(JSONObject().put("type", "session_start").put("timestamp", Instant.now()).put("schema_version", 1).put("app_version", BuildConfig.VERSION_NAME).put("app_version_code", BuildConfig.VERSION_CODE).put("data_source", dataSource).put("connection_epoch",connectionOwner).put("transport", transport).put("vehicle", "Rexton 2008 diesel 2.7 D27DT AT").put("ecu_variant_confirmed", false).put("kwp_research_map_id", KwpResearchProfile.ID).let{VehicleProfileJson.sessionEvent(it,vehicleProfile())})
+        append(JSONObject().put("type", "session_start").put("timestamp", Instant.now()).put("schema_version", 1).put("app_version", BuildConfig.VERSION_NAME).put("app_version_code", BuildConfig.VERSION_CODE).put("data_source", dataSource).put("connection_epoch",connectionOwner).put("transport", transport).put("vehicle", "Rexton 2008 diesel 2.7 D27DT AT").put("ecu_variant_confirmed", false).put("kwp_research_map_id", KwpResearchProfile.ID).let{VehicleProfileJson.sessionEvent(it,vehicleProfile(),observedStatus(connectionOwner))})
         id
     }
     fun append(event: JSONObject,connectionOwner: Long? = null,expectedSession:String?=null) = synchronized(lock) {

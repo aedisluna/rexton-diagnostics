@@ -1,5 +1,6 @@
 package dev.rexton.app
 
+import dev.rexton.core.ColdGlowCoverage
 import dev.rexton.core.Dtc
 import dev.rexton.core.ElmReply
 import dev.rexton.core.KwpDtcCommand
@@ -20,16 +21,19 @@ internal data class StartReport(
     val appVersion: String?,
     val dataSource: String,
     val rpmSampleCount: Int,
-    val attempts: List<StartReportEntry>
+    val attempts: List<StartReportEntry>,
+    val glowCoverage: ColdGlowCoverage?
 ) {
     companion object {
         const val ANALYSIS_VERSION = "1"
-        internal val eventTypes = setOf("session_start","kwp_poll_end","incomplete_record","timeline_marker","kwp_reading","dtc_result")
+        internal val eventTypes = setOf("session_start", "kwp_poll_end", "incomplete_record", "timeline_marker", "kwp_reading",
+            "dtc_result", "cold_start_begin", "kwp_cold_b2_sample")
 
         fun read(id: String, source: ((JSONObject) -> Unit) -> Unit): StartReport {
             var appVersion: String? = null
             var dataSource = "unknown"
             var rpmCount = 0
+            var glowCoverage: ColdGlowCoverage? = null
             val detected = mutableListOf<ObservedStart>()
             val detector = StartAttemptDetector(detected::add)
             val samples = mutableMapOf<String, MutableList<StartSample>>()
@@ -41,6 +45,13 @@ internal data class StartReport(
                         appVersion = row.opt("app_version") as? String
                         dataSource = row.optString("data_source", "unknown")
                     }
+                    "cold_start_begin" -> {
+                        if (glowCoverage != ColdGlowCoverage.PARTIAL_FROM_FIRST_B2 && row.has("b2_research")) {
+                            glowCoverage = if (row.optBoolean("b2_research")) ColdGlowCoverage.NO_VALID_B2
+                                else ColdGlowCoverage.NOT_REQUESTED
+                        }
+                    }
+                    "kwp_cold_b2_sample" -> glowCoverage = ColdGlowCoverage.PARTIAL_FROM_FIRST_B2
                     "kwp_poll_end" -> detector.interrupt(StartOutcomeReason.POLLING_ENDED)
                     "incomplete_record" -> detector.interrupt()
                     "timeline_marker" -> if (row.optString("marker_kind") in interruptionMarkers) detector.interrupt()
@@ -84,7 +95,7 @@ internal data class StartReport(
                     StartCoverage.of(attemptVoltage), StartCoverage.of(start.cranking), before, after
                 )
             }
-            return StartReport(id, appVersion, dataSource, rpmCount, attempts)
+            return StartReport(id, appVersion, dataSource, rpmCount, attempts, glowCoverage)
         }
 
         private val interruptionMarkers = setOf("connection_lost", "ecu_no_data", "reconnect_attempt")

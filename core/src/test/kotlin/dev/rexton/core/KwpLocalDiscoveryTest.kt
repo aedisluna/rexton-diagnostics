@@ -77,11 +77,15 @@ class KwpLocalDiscoveryTest {
         assertTrue(commands.all { it.wire.matches(Regex("21[0-9A-F]{2}")) && !it.retryable })
     }
 
-    @Test fun onlyDocumentedIdentificationOptionsAndManualSingleRead() = runTest {
+    @Test fun readPlansSendEachRequestedCommandOnce() = runTest {
         val requests = listOf(
             KwpExplorerPlan.identification() to listOf("1A80", "1A81", "1A90", "1A91", "1A9A"),
             KwpExplorerPlan.single(0xDF) to listOf("21DF"),
-            KwpExplorerPlan.observedProfile() to listOf("2140", "2100", "2101", "2102", "1A80", "21DF", "2130", "21A8", "2150")
+            KwpExplorerPlan.observedProfile() to listOf("2140", "2100", "2101", "2102", "1A80", "21DF", "2130", "21A8", "2150"),
+            KwpExplorerPlan.knownReads() to listOf(
+                "2140", "2100", "2101", "2102", "1A80", "21DF", "2130", "21A8", "2150",
+                "21B0", "21B1", "21B2", "1A81", "1A90"
+            )
         )
         for ((plan, expected) in requests) {
             val actual = mutableListOf<String>()

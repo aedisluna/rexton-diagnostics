@@ -257,6 +257,9 @@ private fun LocalDiscoveryControls(state: DiagnosticState, actions: DiagnosticsA
     if (!state.hasLocalDiscoverySession && progress == null) {
         Text("Сначала получите ответ ECU через «Проверить K-line».", style = MaterialTheme.typography.bodySmall)
     }
+    OutlinedButton(onClick = { actions.exploreEcu(KwpExplorerPlan.knownReads()) }, enabled = enabled) {
+        Text("Прочитать всё найденное")
+    }
     ActionGroup {
         OutlinedButton(onClick = { actions.exploreEcu(KwpExplorerPlan.range(KwpLocalRange.PRIORITY)) }, enabled = enabled) {
             Text("Проверить B3–BF")
@@ -318,6 +321,7 @@ private fun LocalDiscoveryControls(state: DiagnosticState, actions: DiagnosticsA
         }
         Text("Проверено ${progress.attempted} из ${progress.plan.requests.size} · найдено ${progress.supported.size}",
             style = MaterialTheme.typography.bodyMedium)
+        Text("Служебных проверок B0/B1: ${progress.serviceChecks}", style = MaterialTheme.typography.bodySmall)
         Text("Отрицательные ответы: ${progress.negatives} · NO DATA: ${progress.noData}",
             style = MaterialTheme.typography.bodySmall)
         if (progress.supported.isNotEmpty()) {

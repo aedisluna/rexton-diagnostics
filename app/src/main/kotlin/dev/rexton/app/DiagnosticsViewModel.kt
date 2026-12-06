@@ -23,6 +23,7 @@ data class LocalDiscoveryProgress(
     val observation: KwpExplorerObservation = KwpExplorerObservation(),
     val requestStartedNanos: Long? = null,
     val attempted: Int = 0,
+    val serviceChecks: Int = 0,
     val supported: List<String> = emptyList(),
     val negatives: Int = 0,
     val noData: Int = 0
@@ -52,6 +53,7 @@ data class DiagnosticState(
     val coldRates: Map<String,Double> = emptyMap(),
     val coldMode01: Map<StartPid,StartPidResult> = emptyMap(),
     val coldPhase: ColdStartPhase? = null,
+    val coldGlowCoverage: ColdGlowCoverage? = null,
     val rpmMinStep: Double? = null,
     val rpmNonMultipleOf32: Boolean = false,
     val kwpPollingMode: KwpPollingMode = KwpPollingMode.FAST, val kwpCycleMs: Double? = null,

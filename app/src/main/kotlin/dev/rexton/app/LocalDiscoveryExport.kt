@@ -43,6 +43,7 @@ internal fun JSONObject.localDiscoveryExchange(
         .explorerObservation(observation)
         .put("command_id", reply.commandId)
         .put("scan_role", role.name)
+        .put("scan_request_kind", if (role.isRequested) "REQUESTED" else "SERVICE_CHECK")
         .put("status", exchange.status.name)
         .put("adapter_status", reply.status.name)
         .put("ecu", frames.map { it.ecu }.distinct().singleOrNull() ?: JSONObject.NULL)
@@ -74,8 +75,10 @@ internal fun JSONObject.localDiscoveryExchange(
         .exchangeTime(reply.timing)
 }
 
-internal fun JSONObject.observedEcu(snapshot: KwpObservedSnapshot): JSONObject =
-    put("matching_profile_signature", if (snapshot.profileMatched) KwpObservedProfile.ID else JSONObject.NULL)
+internal fun JSONObject.observedEcu(snapshot: KwpObservedSnapshot, fallbackStatus: String = "NOT_IDENTIFIED"): JSONObject =
+    put("ecu_identification_status", snapshot.identificationStatus ?: fallbackStatus)
+        .put("ecu_variant_confirmed", false)
+        .put("matching_profile_signature", if (snapshot.profileMatched) KwpObservedProfile.ID else JSONObject.NULL)
         .put("evidence", KwpObservedProfile.EVIDENCE)
         .put("b30_a8_prefix_matches", snapshot.configurationPrefixMatches ?: JSONObject.NULL)
         .put("samples", JSONArray(snapshot.records.map { sample ->
@@ -83,12 +86,20 @@ internal fun JSONObject.observedEcu(snapshot: KwpObservedSnapshot): JSONObject =
             JSONObject().put("command", sample.command).put("command_id", sample.commandId)
                 .put("received_at", sample.receivedAt ?: JSONObject.NULL).put("data_hex", sample.rawHex)
                 .put("response_verification", "PHYSICAL_HEADER_LENGTH_CHECKSUM")
+                .apply {
+                    layout?.vin?.let { vin ->
+                        put("vin_raw_hex", vin.rawHex)
+                        put("vin_status", vin.status.name)
+                        put("vin_valid", vin.status == KwpVinStatus.VALID_FORMAT)
+                        put("vin", vin.value ?: JSONObject.NULL)
+                    }
+                }
                 .put("layout", layout?.let {
                     JSONObject().put("prefix_hex", it.prefixHex).put("ascii_segments", JSONArray(it.ascii))
                         .put("raw_tail_hex", it.tailHex).put("c2i_position_candidates", JSONArray(it.injectorSlots))
                         .apply {
                             it.scanDocIdentity?.let { identity ->
-                                put("scandoc_identification", JSONObject().put("vin", identity.vin)
+                                put("scandoc_identification", JSONObject().put("vin", it.vin?.value ?: JSONObject.NULL)
                                     .put("software_number", identity.softwareNumber)
                                     .put("software_version", identity.softwareVersion)
                                     .put("programming_date_raw_hex", identity.rawProgrammingDate)
@@ -98,6 +109,7 @@ internal fun JSONObject.observedEcu(snapshot: KwpObservedSnapshot): JSONObject =
                         .put("confidence", when {
                             it.scanDocIdentity != null -> "STATIC_SOURCE_SUPPORTED"
                             it.injectorSlots.isNotEmpty() -> "EXPERIMENTAL_LAYOUT"
+                            it.vin != null -> "VIN_FORMAT_ONLY"
                             else -> "OBSERVED_ASCII"
                         })
                 } ?: JSONObject.NULL)

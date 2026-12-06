@@ -1,5 +1,6 @@
 package dev.rexton.app
 
+import dev.rexton.core.ColdGlowCoverage
 import dev.rexton.core.LegacyKwpDecoder
 import dev.rexton.core.StartOutcome
 import dev.rexton.core.StartOutcomeReason
@@ -27,6 +28,16 @@ class StartReportTest {
 
     private fun dtc(ms: Long, raw: String, epoch: Int = 1) = event("dtc_result", ms, epoch)
         .put("status", "LIST_RECEIVED").put("command", "1802FF00").put("raw_hex", raw)
+
+    @Test fun glowCoverageUsesValidB2EventsInOldAndNewColdStartLogs() {
+        val begin = event("cold_start_begin", 100).put("b2_research", true)
+        val b2 = event("kwp_cold_b2_sample", 800)
+        val withoutB2 = StartReport.read("before-b2") { emit -> emit(begin) }
+        assertEquals(ColdGlowCoverage.NO_VALID_B2, withoutB2.glowCoverage)
+        val withB2 = StartReport.read("after-b2") { emit -> emit(begin); emit(b2) }
+        assertEquals("PARTIAL_FROM_FIRST_B2", withB2.toJson().getString("glow_coverage"))
+        assertNull(StartReport.read("ordinary") { emit -> emit(event("session_start", 0)) }.glowCoverage)
+    }
 
     @Test fun readsWholeSavedSessionAndExportsIndependentReportWithVerifiedDtc() {
         val file = folder.newFile("example.jsonl")

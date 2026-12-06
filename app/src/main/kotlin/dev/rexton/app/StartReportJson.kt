@@ -17,6 +17,7 @@ internal fun StartReport.toJson(): JSONObject = JSONObject()
     .put("data_source", dataSource)
     .put("decoder_id", LegacyKwpDecoder.ID)
     .put("valid_rpm_sample_count", rpmSampleCount)
+    .put("glow_coverage", glowCoverage?.name ?: JSONObject.NULL)
     .put("attempts", JSONArray(attempts.map { it.toJson() }))
 
 private fun StartReportEntry.toJson(): JSONObject {

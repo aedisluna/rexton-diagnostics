@@ -32,7 +32,11 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
     override val ui = state.asStateFlow()
     override val discovery = DeviceDiscovery(application, sessionScope, ::diagnostic)
     private val profileStore=VehicleProfileStore(File(application.filesDir,"vehicle-profile.json"))
-    private val store = SessionStore(File(application.filesDir,"sessions")){profileStore.current}
+    private val store = SessionStore(File(application.filesDir, "sessions"), observedStatus = { owner ->
+        val snapshot = state.value
+        snapshot.observedEcu?.takeIf { snapshot.connected && snapshot.legacyProfile && it.connectionEpoch == owner }
+            ?.identificationStatus
+    }) { profileStore.current }
     private val exportLock=Any()
     private var engine: ElmEngine? = null
     private var transport: ElmTransport? = null
@@ -734,8 +738,8 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
                         val row = event(LOCAL_DISCOVERY_RESULT).put("scan_id", id)
                             .localDiscoveryExchange(exchange, role, observation)
                         store.append(row, owner, recording)
-                        val requested = role == KwpExplorerRole.DISCOVERY || role == KwpExplorerRole.IDENTIFICATION
-                        val updated = if (!requested) scan else scan.copy(
+                        val requested = role.isRequested
+                        val updated = if (!requested) scan.copy(serviceChecks = scan.serviceChecks + 1) else scan.copy(
                             attempted = scan.attempted + 1,
                             supported = if (exchange.status == KwpLocalStatus.SUPPORTED)
                                 scan.supported + exchange.request.wire else scan.supported,
@@ -745,12 +749,9 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
                         val sample = if (requested) KwpObservedProfile.capture(exchange) else null
                         state.update { snapshot ->
                             val currentProfile = snapshot.observedEcu?.takeIf { it.connectionEpoch == owner }
-                            val updatedProfile = when {
-                                sample != null -> (currentProfile ?: KwpObservedSnapshot(owner)).withSample(sample)
-                                requested && KwpObservedProfile.isScanDocIdentification(exchange.request) ->
-                                    currentProfile?.copy(scanDocIdentification = null)
-                                else -> currentProfile
-                            }
+                            val updatedProfile = if (sample != null) {
+                                (currentProfile ?: KwpObservedSnapshot(owner)).withSample(sample)
+                            } else currentProfile
                             snapshot.copy(localDiscovery = updated.copy(
                                 currentRequest = null, requestStartedNanos = null, observation = observation
                             ), observedEcu = updatedProfile)
@@ -775,18 +776,23 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
     private fun JSONObject.localDiscovery(scan: LocalDiscoveryProgress): JSONObject =
         put("scan_id", scan.id).put("scan_range", scan.plan.kind)
             .put("scan_total", scan.plan.requests.size).put("scan_attempted", scan.attempted)
+            .put("scan_service_checks", scan.serviceChecks)
             .explorerObservation(scan.observation)
             .apply { scan.currentRequest?.let { explorerRequest(it) } }
 
     private fun finishLocalDiscovery(end: KwpLocalEnd, detail: String? = null) {
         val scan = state.value.localDiscovery?.takeIf { it.running } ?: return
         val error = runCatching {
+            val snapshot = state.value
+            val observed = snapshot.observedEcu?.takeIf { it.connectionEpoch == generation }
+            val identificationStatus = observed?.identificationStatus ?: snapshot.vehicleProfile.ecuStatus
             val row = event("kwp_local_discovery_end").localDiscovery(scan).put("status", end.name)
-                .put("detail", detail ?: JSONObject.NULL)
+                .put("detail", detail ?: JSONObject.NULL).put("ecu_identification_status", identificationStatus)
             scan.requestStartedNanos?.let { row.put("latency_ms", (System.nanoTime() - it) / 1_000_000.0) }
             store.append(row, generation)
-            state.value.observedEcu?.takeIf { it.connectionEpoch == generation }?.let {
-                store.append(event("kwp_observed_ecu").put("scan_id", scan.id).observedEcu(it), generation)
+            if (observed != null) {
+                val entry = event("kwp_observed_ecu").put("scan_id", scan.id).observedEcu(observed, snapshot.vehicleProfile.ecuStatus)
+                store.append(entry, generation)
             }
         }.exceptionOrNull()
         state.update {
@@ -931,6 +937,7 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
         compareColdStart=compareMode01 && s.mode01Comparable
         recordColdB2 = recordB2
         state.update{it.copy(coldStart=true,coldRates=emptyMap(),coldMode01=emptyMap(),coldPhase=null,
+            coldGlowCoverage=if(recordB2) ColdGlowCoverage.NO_VALID_B2 else ColdGlowCoverage.NOT_REQUESTED,
             rpmMinStep=null,rpmNonMultipleOf32=false)}
         startKwpPolling()
     }
@@ -979,7 +986,8 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
         state.update{it.copy(polling=true,engineStopAutoPaused=false,kwpCycleMs=null,status=if(cold)"Запись запуска двигателя"else"K-line: предварительные показания, режим ${mode.name}")}
         val captureColdB2 = cold && recordColdB2
         if(cold)store.append(event("cold_start_begin").put("mode01_comparison",supported.any{it in coldComparisonPids})
-            .put("b2_research", captureColdB2).put("phase_confidence","HEURISTIC"),owner)
+            .put("b2_research", captureColdB2).put("phase_confidence","HEURISTIC")
+            .put("glow_coverage", s.coldGlowCoverage?.name),owner)
         store.append(event("kwp_poll_start").put("decoder_id",LegacyKwpDecoder.ID).put("cycle_delay_ms",mode.cycleDelayMs).put("polling_mode",mode.name).put("single_response_hint",mode.singleResponse),owner)
         poll=sessionScope.launch(Dispatchers.IO) {
             var reason="Пауза после ответа"
@@ -988,6 +996,7 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
             var previousCycleNanos=System.nanoTime()
             var previousEngineState: EngineStateCandidate? = null
             var nextB2Nanos: Long? = System.nanoTime()
+            var coldB2Available = captureColdB2
             val mil = KwpMilTrigger()
             var lastWatchMode = s.dtcWatchMode
             try {
@@ -1072,15 +1081,17 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
                             tracker=ColdStartTracker()
                             state.update{it.copy(coldPhase=null,coldRates=emptyMap())}
                         }
-                        val due = nextB2Nanos
-                        if (captureColdB2 && due != null && System.nanoTime() - due >= 0L) {
+                        if (coldB2Available) {
                             val b2 = reader.readB2()
                             val data = b2.messages.firstOrNull()?.payload?.drop(2)
-                            nextB2Nanos = if (b2.status == "RAW_RECEIVED" && data?.size == 26)
-                                System.nanoTime() + 1_000_000_000L else null
-                            if (nextB2Nanos != null && data != null) {
+                                ?.takeIf { b2.status == "RAW_RECEIVED" && it.size == 26 }
+                            coldB2Available = data != null
+                            if (data != null && owner == generation) {
+                                val coverage = ColdGlowCoverage.PARTIAL_FROM_FIRST_B2
+                                state.update { it.copy(coldGlowCoverage = coverage) }
                                 store.append(event("kwp_cold_b2_sample").put("command_id", b2.reply.commandId)
                                     .put("b1_command_id", b1.reply.commandId).put("engine_state_candidate", engineState.name)
+                                    .put("glow_coverage", coverage.name)
                                     .put("offsets", JSONArray(listOf(13, 14, 15, 23)))
                                     .put("raw_values", JSONArray(listOf(data[13], data[14], data[15], data[23])))
                                     .exchangeTime(b2.reply.timing), owner)
@@ -1144,7 +1155,8 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
             catch(e:Exception){reason=e.message ?: "Ошибка K-line-опроса";if(owner==generation){invalidateKwp(reason,owner);lost(owner,reason)}}
             finally { if(owner==generation){
                 state.update{it.copy(polling=false)}
-                if(cold)store.append(event("cold_start_end").put("detail",reason),owner)
+                if(cold)store.append(event("cold_start_end").put("detail",reason)
+                    .put("glow_coverage", state.value.coldGlowCoverage?.name),owner)
                 val end = event("kwp_poll_end").put("detail", reason)
                 if (autoPaused) end.put("reason_code", "ENGINE_STOP_AUTO_PAUSE")
                 store.append(end, owner)
@@ -1389,7 +1401,7 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
         if(state.value.legacyProfile){
             if(state.value.busy || !state.value.connected)return
             compareColdStart=false
-            state.update{it.copy(coldStart=false,coldRates=emptyMap(),coldMode01=emptyMap(),coldPhase=null)}
+            state.update{it.copy(coldStart=false,coldRates=emptyMap(),coldMode01=emptyMap(),coldPhase=null,coldGlowCoverage=null)}
             startKwpPolling()
             return
         }

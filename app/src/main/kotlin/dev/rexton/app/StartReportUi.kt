@@ -104,6 +104,7 @@ internal fun StartReportDialog(id: String, model: DiagnosticsViewModel, isCurren
                     }
                     val snapshot = if (isCurrent) " · снимок записи" else ""
                     Text("${sessionLabel(id)} · $source$snapshot", style = MaterialTheme.typography.bodyMedium)
+                    result.glowCoverage?.let { Text(it.title(), style = MaterialTheme.typography.bodySmall) }
                     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (result.attempts.isEmpty()) item {
                             Text(if (result.rpmSampleCount == 0) "В записи нет подходящих OEM-отсчётов RPM."

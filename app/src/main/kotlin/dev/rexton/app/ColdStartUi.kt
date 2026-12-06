@@ -17,7 +17,7 @@ internal fun ColdStartControls(s: DiagnosticState,m: DiagnosticsActions) {
             Text("Записать холодный запуск")
         }
         FilterChip(captureB2, { captureB2 = !captureB2 }, { Text("Записывать кандидаты накала и PTC · B2") })
-        if (captureB2) Text("Дополнительный кадр примерно раз в секунду уменьшает частоту B0/B1.",
+        if (captureB2) Text("B2 читается после каждой пары B0/B1 и удлиняет цикл. Первые секунды накала могут пройти до первого ответа.",
             style = MaterialTheme.typography.bodySmall)
         if(s.mode01Comparable) {
             ActionGroup {
@@ -29,6 +29,7 @@ internal fun ColdStartControls(s: DiagnosticState,m: DiagnosticsActions) {
     if(!s.coldStart)return
     Text(if(active)"Запись запуска"else"Последняя запись запуска",style=MaterialTheme.typography.titleSmall)
     s.coldPhase?.let{Text(it.title()+" · оценка по оборотам",style=MaterialTheme.typography.bodyMedium)}
+    s.coldGlowCoverage?.let { Text(it.title(), style = MaterialTheme.typography.bodySmall) }
     var now by remember { mutableLongStateOf(System.nanoTime()) }
     LaunchedEffect(active) {
         while(true) {
@@ -73,6 +74,12 @@ internal fun ColdStartControls(s: DiagnosticState,m: DiagnosticsActions) {
             }
         }
     }
+}
+
+internal fun ColdGlowCoverage.title(): String = when (this) {
+    ColdGlowCoverage.NOT_REQUESTED -> "Накал · запись B2 выключена"
+    ColdGlowCoverage.NO_VALID_B2 -> "Накал · нет проверенных отсчётов B2"
+    ColdGlowCoverage.PARTIAL_FROM_FIRST_B2 -> "Накал · частичная запись с первого ответа B2. Начало могло быть раньше."
 }
 
 internal fun formatValue(value: Double) = String.format(Locale.US,"%.3f",value).trimEnd('0').trimEnd('.')
