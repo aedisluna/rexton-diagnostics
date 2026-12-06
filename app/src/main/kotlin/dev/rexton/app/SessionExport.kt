@@ -28,7 +28,9 @@ internal object SessionExport {
         "vehicle_speed_kmh", "speed_observed_at", "speed_command_id", "engine_state", "engine_state_observed_at", "engine_state_command_id",
         "passive_run_id", "passive_scenario", "passive_values", "passive_derived",
         "scan_request_kind", "scan_service_checks", "matching_profile_signature", "samples",
-        "b2_research", "glow_coverage",
+        "b2_research", "glow_coverage", "status_changes", "context_id", "trigger", "trigger_monotonic_ns",
+        "trigger_received_at", "mil_source", "mil_coverage", "dtc_response", "connection_state", "pre_ms", "post_ms",
+        "requested_before_ms", "requested_after_ms", "post_with_valid_frame_at_10s", "reason_code", "stopped_for_ms",
     )
 
     fun write(writer: BufferedWriter, json: Boolean, readEvents: ((JSONObject) -> Unit) -> Unit) {

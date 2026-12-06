@@ -85,6 +85,24 @@ class KwpPollRecoveryTest {
         assertTrue(gattFailures.isEmpty())
     }
 
+    @Test fun fieldShutdownDiffersFromNoDataWhileRunning() {
+        val records = javaClass.getResourceAsStream("/kwp/shutdown-field-dec06.tsv")!!.bufferedReader().use {
+            it.readLines().map { row -> row.split('\t') }
+        }
+        val blocks = records.take(3).mapIndexed { i, row ->
+            val command = LegacyKwpCommand.entries.single { it.wire == row[1] }
+            KwpResponses.parse(ElmReply(command, row[3], ElmText.status(row[3]), 1, i.toLong()))
+        }
+        assertEquals(EngineStateCandidate.RUNNING, KwpResearchProfile.state(blocks[0]))
+        assertEquals(EngineStateCandidate.STOPPED, KwpResearchProfile.state(blocks[1]))
+        val report = KwpProbeReport(false, "NO DATA", listOf(blocks[2]))
+        assertTrue(KwpPollRecovery.eligible(report))
+        assertTrue(KwpPollRecovery.possibleKeyOff(report, records[2][0].toLong() * 1_000_000))
+        assertFalse(KwpPollRecovery.possibleKeyOff(report, null))
+        assertFalse(KwpPollRecovery.possibleKeyOff(report, 2_000_000_000L))
+        assertEquals(ReplyStatus.VEHICLE_UNREACHABLE, ElmText.status(records[3][3]))
+    }
+
     @Test fun pauseDuringBackoffSendsNothing()=runTest {
         var allowed=true
         backgroundScope.launch { kotlinx.coroutines.delay(1);allowed=false }

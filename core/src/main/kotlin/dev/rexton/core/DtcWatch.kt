@@ -1,8 +1,11 @@
 package dev.rexton.core
 
-data class DtcChange(val previousTimestamp: String?,val timestamp: String,
-    val before: List<Dtc>?,val after: List<Dtc>) {
-    val baseline: Boolean get()=before==null
+data class DtcStatusChange(val ecu: String?, val code: String, val before: Set<Int?>, val after: Set<Int?>)
+
+data class DtcChange(val previousTimestamp: String?, val timestamp: String,
+    val before: List<Dtc>?, val after: List<Dtc>, val compositionChanged: Boolean,
+    val statusChanges: List<DtcStatusChange>) {
+    val baseline: Boolean get() = before == null
 }
 
 enum class DtcWatchMode(val seconds: Int?) {
@@ -32,9 +35,23 @@ class DtcWatch(private val now: ()->Long = System::nanoTime) {
     @Synchronized fun observe(read:KwpDtcRead,timestamp:String): DtcChange? {
         lastAttempt=now();failed=!read.valid
         if(!read.valid)return null // NO DATA does not mean an empty list.
-        val codes=read.codes.sortedWith(compareBy({it.ecu},{it.code},{it.statusByte}))
-        val change=if(previous!=codes)DtcChange(previousTimestamp,timestamp,previous,codes)else null
-        previous=codes;previousTimestamp=timestamp
+        fun statuses(codes: List<Dtc>) = codes.groupBy { it.ecu to it.code.uppercase(java.util.Locale.ROOT) }
+            .mapValues { (_, entries) -> entries.map(Dtc::statusByte).toSet() }
+
+        val before = previous
+        val codes = read.codes.toList()
+        val oldStatuses = before?.let(::statuses).orEmpty()
+        val newStatuses = statuses(codes)
+        val compositionChanged = before != null && oldStatuses.keys != newStatuses.keys
+        val statusChanges = oldStatuses.keys.intersect(newStatuses.keys).mapNotNull { key ->
+            val old = oldStatuses.getValue(key)
+            val new = newStatuses.getValue(key)
+            if (old == new) null else DtcStatusChange(key.first, key.second, old, new)
+        }
+        val change = if (before == null || compositionChanged || statusChanges.isNotEmpty())
+            DtcChange(previousTimestamp, timestamp, before, codes, compositionChanged, statusChanges) else null
+        previous = codes
+        previousTimestamp = timestamp
         return change
     }
 }

@@ -92,7 +92,7 @@ object KwpFieldInspector {
             val evidence = when (field.offset) {
                 2, 3, 4 -> "B2[2]=B2[4] во всех 2541 кадрах нового архива, B2[3] отличался в 44. Назначение каждой позиции требует сверки с педалью."
                 5, 6 -> "ScanDoc: B2[5] — вход давления, B2[6] — выключатель. В 900044 порядок обратный. В архиве обе позиции нулевые."
-                13, 23 -> "В новом архиве все значения нулевые, в том числе в ближайшем кадре к одной прокрутке. Нужна запись холодного запуска и независимый сигнал."
+                13, 23 -> "В архиве 06.12.2026 B2[13] держался в 1 примерно 22 с после успешного холодного запуска, B2[23] оставался в 0. Начало накала могло быть до установления связи."
                 14, 15 -> "В архиве предполагаемые реле PTC переключались по отдельности и вместе. Значение 01 встречалось при ОЖ 51–65 °C."
                 22 -> "В ScanDoc позиция подписана как выключатель вентилятора. В архиве часто совпадает с B0[22]; физический сигнал ещё нужно различить."
                 24 -> "Четыре подъёма в одной записи, возвраты к нулю после очистки DTC. Требуется независимая запись лампы."
@@ -195,7 +195,21 @@ object KwpFieldInspector {
         }
 
         val research = KwpResearchProfile.fields(request, data)
-        if(request==LegacyKwpCommand.BLOCK_B0)return research + listOf(pedal(4),pedal(5),pedal(6),
+        if (request == LegacyKwpCommand.BLOCK_B0) {
+            val boostBytes = listOf(data[3], data[10])
+            val gauge = if (0xFF in boostBytes) null else (data[3] - data[10]) / 100.0
+            return research + listOf(pedal(4), pedal(5), pedal(6),
+            KwpFieldCandidate("pressure_b0_2", "B0[2] · связанный канал наддува", request.wire, 2, listOf(data[2]),
+                null, null, null, null, "RAW_BYTE_ONLY", roleCandidate = "UNRESOLVED_BOOST_RELATED",
+                interpretationNote = "На отдельных переходах заметно выше B0[3]. Формула давления для этого поля не установлена.",
+                supportingSources = listOf(KwpResearchProfile.FIELD_DEC06)),
+            KwpFieldCandidate("boost_gauge_b0", "Наддув над атмосферой · расчёт", request.wire, 3, boostBytes,
+                gauge, "бар изб.", "(B0[3] - B0[10]) / 100", null,
+                if (gauge == null) "UNVERIFIED_RAW_FF" else "RELATIONSHIP_ONLY", byteOffsets = listOf(3, 10),
+                roleCandidate = "GAUGE_PRESSURE_FROM_TWO_CANDIDATES",
+                interpretationNote = "Разность двух каналов одного кадра. Формулы ScanDoc, независимой калибровки нет.",
+                supportingSources = listOf(SCANDOC_MAP, KwpResearchProfile.FIELD_DEC06),
+                confidence = MeasurementConfidence.STATIC_SOURCE_SUPPORTED),
             scanDoc("pedal_scandoc_1", "Педаль газа · датчик 1", 4, DUTY_SCALE, "%"),
             scanDoc("pedal_scandoc_2", "Педаль газа · датчик 2", 5, DUTY_SCALE, "%"),
             scanDoc("pedal_scandoc_total", "Положение педали газа", 6, DUTY_SCALE, "%"),
@@ -204,16 +218,17 @@ object KwpFieldInspector {
             scanDoc("knock_1_scandoc", "Датчик детонации 1", 24, 4.012),
             scanDoc("knock_2_scandoc", "Датчик детонации 2", 25, 4.012),
             scanDoc("odometer_scandoc", "Одометр ECU", 26, 2.0, "км", mask = 0xFFFF, width = 2),
-            scalar("pressure_b0_3","Давление во впуске B0[3] · кандидат",3,.01,"бар","data[3] / 100",927,
+            scalar("pressure_b0_3","Давление во впуске B0[3] · абс.",3,.01,"бар","data[3] / 100",927,
                 "ABSOLUTE_PRESSURE_SENSOR_CANDIDATE","ScanDoc SSSD010 использует B0[3]. Учебная таблица SsangYong, слайд 55, описывает абсолютное давление во впуске.", listOf(TRAINING, SCANDOC_MAP)),
             scalar("barometer_b0_10","Барометр B0[10] · по таблице",10,.01,"бар","data[10] / 100",935,
                 "ATMOSPHERIC_PRESSURE_CANDIDATE","ScanDoc SSSD010 использует B0[10] для барометра. Независимый замер на машине отсутствует.", listOf(TRAINING, SCANDOC_MAP)))
+        }
         val fields=listOf(pedal(1),
             scalar("pressure_b1_7", "Давление B1[7] · связанный канал", 7, .01, "бар", "data[7] / 100", 929,
                 "RELATED_ABSOLUTE_PRESSURE_CANDIDATE",
                 "В архиве близко к B0[3]. У ScanDoc давление по карте берётся из B1[8].", listOf(SCANDOC_MAP)),
-            scanDoc("boost_map_b1_8", "Наддув по карте ECU", BOOST_MAP_OFFSET, BOOST_MAP_SCALE, "бар"),
-            scanDoc("boost_duty_b1_11", "Управление клапаном наддува", 11, DUTY_SCALE, "%"),
+            scanDoc("boost_map_b1_8", "Давление по карте наддува · абс.", BOOST_MAP_OFFSET, BOOST_MAP_SCALE, "бар"),
+            scanDoc("boost_duty_b1_11", "Скважность управления VGT", 11, DUTY_SCALE, "%"),
             scanDoc("egr_duty_b1_12", "Управление клапаном EGR", 12, DUTY_SCALE, "%"),
             scanDoc("egr_map_b1_14", "Масса воздуха по карте EGR", 14, 10.0, "мг/цикл"),
             scanDoc("fan_low_b1_15", "Вентилятор · низкая скорость", 15, 1.0, mask = 1),

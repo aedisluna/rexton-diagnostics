@@ -33,8 +33,15 @@ internal fun ObservedEcuDetails(snapshot: KwpObservedSnapshot) {
                 }
                 vinLine != null -> listOf(vinLine)
                 layout == null -> listOf(sample.rawHex.chunked(2).joinToString(" "))
-                layout.injectorSlots.isNotEmpty() -> listOf("Заголовок ${layout.prefixHex}") +
-                    layout.injectorSlots.mapIndexed { i, code -> "Позиция ${i + 1}: $code" }
+                layout.injectorSlots.isNotEmpty() -> buildList {
+                    val date = layout.c2iProgrammingDate?.toString() ?: "дата не распознана"
+                    add("Дата C2I · $date (BCD ${layout.c2iProgrammingDateRaw})")
+                    layout.injectorSlots.forEachIndexed { index, code ->
+                        val label = if (index == 0) "1 · цилиндр 1" else "${index + 1} · позиция"
+                        add("$label  $code")
+                    }
+                    add("Байты 3–6 после 61 DF · ${layout.c2iUnknownHeader}")
+                }
                 else -> (listOf(layout.prefixHex) + layout.ascii + layout.tailHex).filter(String::isNotEmpty)
             }
             Text(sample.command + when {

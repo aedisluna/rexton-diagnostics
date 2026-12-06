@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "label": "2026-12-06 pre injector 1 replacement; owner-reported assistance",
+  "attempts": [
+    {
+      "first_rpm_at_utc": "2026-12-06T11:20:23.453684+00:00",
+      "outcome": "FAILED",
+      "coolant_c": -6,
+      "cranking_rpm_median": 160.0,
+      "cranking_duration": {
+        "first_to_last_cranking_sample_seconds": 6.751,
+        "last_zero_to_outcome_transition_seconds": 7.889
+      },
+      "voltage_before_v": 12.2,
+      "voltage_min_v": 9.8,
+      "rail_pair_count": 14,
+      "rail_b0_8_bar_range": [
+        100,
+        120
+      ],
+      "rail_b1_9_bar_range": [
+        320,
+        330
+      ],
+      "starting_fluid": "no",
+      "conditions": "before_replacement; no booster"
+    },
+    {
+      "first_rpm_at_utc": "2026-12-06T11:23:19.324451+00:00",
+      "outcome": "FAILED",
+      "coolant_c": -5,
+      "cranking_rpm_median": 160,
+      "cranking_duration": {
+        "first_to_last_cranking_sample_seconds": 5.278,
+        "last_zero_to_outcome_transition_seconds": 6.42
+      },
+      "voltage_before_v": 12.3,
+      "voltage_min_v": 9.8,
+      "rail_pair_count": 10,
+      "rail_b0_8_bar_range": [
+        100,
+        130
+      ],
+      "rail_b1_9_bar_range": [
+        320,
+        330
+      ],
+      "starting_fluid": "no",
+      "conditions": "before_replacement; primed by hand before this attempt; no booster"
+    },
+    {
+      "first_rpm_at_utc": "2026-12-06T11:24:47.267914+00:00",
+      "outcome": "SUCCESS",
+      "coolant_c": -5,
+      "cranking_rpm_median": 160,
+      "cranking_duration": {
+        "first_to_last_cranking_sample_seconds": 3.079,
+        "last_zero_to_outcome_transition_seconds": 4.17
+      },
+      "voltage_before_v": 12.3,
+      "voltage_min_v": 9.8,
+      "rail_pair_count": 8,
+      "rail_b0_8_bar_range": [
+        0,
+        190
+      ],
+      "rail_b1_9_bar_range": [
+        320,
+        370
+      ],
+      "starting_fluid": "yes",
+      "conditions": "before_replacement; starter fluid reported by owner"
+    }
+  ]
+}

@@ -47,6 +47,10 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
     @Volatile private var passiveRun: PassiveRun? = null
     private val archiveRequests=Channel<Unit>(Channel.CONFLATED)
     private val dtcWatch=DtcWatch()
+    private val dtcContext = DtcTelemetryCapture { row, owner, session ->
+        store.append(row.put("timestamp", Instant.now()).put("connection_epoch", owner)
+            .put("data_source", state.value.dataSource), owner, session)
+    }
     private data class Mode01Key(val ecu: String, val protocol: Int?, val adapter: String,
         val configuration: RecoveryTarget?, val profile: VehicleProfile, val legacy: Boolean)
     private data class CachedMode01(val owner: Long, val results: List<StartPidResult>)
@@ -197,6 +201,7 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
             val clearUnknown=clearInFlight || unresolvedClear
             finishLocalDiscovery(KwpLocalEnd.CONNECTION_LOST, reason)
             finishPassiveDiagnostics("CONNECTION_LOST")
+            dtcContext.finish("CONNECTION_LOST")
             marker("connection_lost",reason)
             if(clearInFlight)marker("dtc_clear_result","OUTCOME_UNKNOWN: связь прервана; повтор CLEAR не выполняется",dtcMarkerId)
             clearInFlight=false;unresolvedClear=clearUnknown
@@ -899,6 +904,7 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
     private fun acceptKwpBlock(block: KwpBlock, owner: Long, tracker: ColdStartTracker? = null) {
         if(owner!=generation)return
         val values=LegacyKwpDecoder.decode(block.reply,Instant.now().toString())
+        if (state.value.polling) store.active?.let { dtcContext.sample(owner, it, block) }
         state.update { it.copy(kwpBlocks=it.kwpBlocks.filterNot{b->KwpResponses.baseCommand(b.reply.command)==KwpResponses.baseCommand(block.reply.command)}+block,
             kwpReadings=(it.kwpReadings.filterNot{v->v.metric.request==KwpResponses.baseCommand(block.reply.command)}+values).sortedBy{v->LegacyKwpDecoder.metrics.indexOf(v.metric)}) }
         val frames=JSONArray(block.messages.map{m->JSONObject().put("raw_hex",m.rawHex).put("obd_payload_hex",m.payload.joinToString(""){"%02X".format(it)}).put("payload_boundary_known",m.payloadBoundaryKnown)})
@@ -995,6 +1001,8 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
             var autoPaused = false
             var previousCycleNanos=System.nanoTime()
             var previousEngineState: EngineStateCandidate? = null
+            var runningObserved = false
+            var stoppedSince: Long? = null
             var nextB2Nanos: Long? = System.nanoTime()
             var coldB2Available = captureColdB2
             val mil = KwpMilTrigger()
@@ -1019,6 +1027,18 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
                             optional=ColdStartPidSchedule(emptySet())
                             state.update{it.copy(mode01Comparable=false)}
                         }
+                        val sinceStop = stoppedSince?.let { System.nanoTime() - it }
+                        if (state.value.dataSource != "recording" && KwpPollRecovery.possibleKeyOff(cycle, sinceStop)) {
+                            reason = "ECU перестал отвечать после остановки двигателя. Возможно, зажигание выключено"
+                            store.append(event("kwp_silence").put("reason_code", "POSSIBLE_KEY_OFF")
+                                .put("stopped_for_ms", sinceStop?.div(1_000_000L))
+                                .put("command_id", last?.reply?.commandId).put("detail", reason), owner)
+                            dtcContext.finish("POSSIBLE_KEY_OFF")
+                            state.update { it.copy(ecuStatus = reason, status = reason, error = null) }
+                            break
+                        }
+                        stoppedSince = null
+                        runningObserved = false
                         if(KwpPollRecovery.eligible(cycle) && state.value.autoReconnect && state.value.dataSource!="recording") {
                             marker("ecu_no_data",reason)
                             state.update{it.copy(ecuRecovering=true,busy=true,error=null,kwpDtcRead=null,dtcWatchStatus="Пауза: ECU не отвечает")}
@@ -1046,6 +1066,12 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
                     store.append(event("kwp_poll_cycle").put("status","COMPLETE").put("cycle_ms",elapsedMs).put("cycle_hz",1000.0/elapsedMs).put("cycle_delay_ms",mode.cycleDelayMs).put("polling_mode",mode.name).put("single_response_hint",mode.singleResponse).put("command_ids",JSONArray(cycle.blocks.map{it.reply.commandId})),owner)
                     val b1ForState = cycle.blocks.last()
                     val engineState = KwpResearchProfile.state(b1ForState)
+                    if (engineState == EngineStateCandidate.RUNNING) runningObserved = true
+                    if (runningObserved && engineState == EngineStateCandidate.STOPPED) {
+                        if (stoppedSince == null) stoppedSince = b1ForState.reply.timing?.receivedNanos ?: now
+                    } else {
+                        stoppedSince = null
+                    }
                     if (engineState != previousEngineState) {
                         previousEngineState = engineState
                         val timing = b1ForState.reply.timing
@@ -1142,11 +1168,14 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
                             if (due != null && System.nanoTime() - due >= 0L) {
                                 val sample = reader.readB2()
                                 nextB2Nanos = if (sample.status == "RAW_RECEIVED") System.nanoTime() + 1_000_000_000L else null
-                                val rise = if (watchMode == DtcWatchMode.CHECK_ENGINE) mil.observe(sample) else null
-                                if (rise != null && owner == generation && readingAllowed() && !legacyStop.get() &&
-                                    state.value.polling && state.value.dtcWatchMode == DtcWatchMode.CHECK_ENGINE &&
-                                    dtcWatch.dueForMil(rise.firstHighAtNanos)
-                                ) readWatchedDtc(owner, rise)
+                                val rise = mil.observe(sample)
+                                if (rise != null && owner == generation && readingAllowed() && !legacyStop.get() && state.value.polling) {
+                                    if (state.value.dtcWatchMode == DtcWatchMode.CHECK_ENGINE && dtcWatch.dueForMil(rise.firstHighAtNanos)) {
+                                        readWatchedDtc(owner, rise)
+                                    } else {
+                                        captureDtcContext(owner, rise, null)
+                                    }
+                                }
                             }
                         }
                     }
@@ -1267,13 +1296,28 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
     private suspend fun readWatchedDtc(owner: Long, rise: KwpMilRise? = null) {
         val detail = if (rise == null) "Плановое чтение между полными циклами B0/B1" else "Check Engine: устойчивый переход B2[24] 0→1"
         val started = marker("dtc_watch_start", detail)
+        if (rise != null) captureDtcContext(owner, rise, null)
         val read=KwpDtcService{query(it,owner)}.read()
         if(owner!=generation)return
-        acceptKwpDtc(read,owner,watched=true,milCommandId=rise?.confirmedByCommandId)
+        val change = acceptKwpDtc(read, owner, watched = true, milCommandId = rise?.confirmedByCommandId)
+        if (rise == null && change?.after?.isNotEmpty() == true) captureDtcContext(owner, null, read)
         if(!read.valid)marker("dtc_watch_unconfirmed",read.detail,started)
     }
-    private fun acceptKwpDtc(read: KwpDtcRead, owner: Long,watched:Boolean=false,milCommandId:Long?=null) {
-        if(owner!=generation)return
+
+    private fun captureDtcContext(owner: Long, rise: KwpMilRise?, read: KwpDtcRead?) {
+        val session = store.active ?: return
+        val now = rise?.firstHighAtNanos ?: read?.reply?.timing?.receivedNanos ?: return
+        val entry = event("kwp_dtc_context_start")
+            .put("connection_state", if (state.value.connected) "CONNECTED" else "DISCONNECTED")
+            .put("mil_source", if (rise != null) "KWP_21B2_DATA_24_STABLE_RISE" else JSONObject.NULL)
+            .put("mil_coverage", if (rise != null) "ECU_SIGNAL_OBSERVED" else "NO_EDGE_OBSERVED")
+            .put("b2_command_id", rise?.confirmedByCommandId ?: JSONObject.NULL)
+        dtcContext.trigger(owner, session, now, if (rise != null) "CHECK_ENGINE" else "DTC_LIST", entry, read)
+    }
+
+    private fun acceptKwpDtc(read: KwpDtcRead, owner: Long,watched:Boolean=false,milCommandId:Long?=null): DtcChange? {
+        if(owner!=generation)return null
+        store.active?.let { dtcContext.dtc(owner, it, read) }
         val status=if(read.valid)"Список подтверждён. Кодов: ${read.codes.size}. OEM-статусы без интерпретации"else "${read.status}: ${read.detail}"
         if(read.valid && !clearInFlight)unresolvedClear=false
         val observedAt=Instant.now().toString()
@@ -1281,9 +1325,23 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
         state.update{it.copy(kwpDtcRead=read,dtcs=if(read.valid)read.codes else it.dtcs,dtcStatus=mapOf("KWP / ECU 10" to status),dtcWatchStatus=if(read.valid)"Прочитано ${displayTime(observedAt)} · кодов ${read.codes.size}"else "Чтение не подтверждено; следующий фоновый запрос не раньше 30 с")}
         if(watched) {
             store.append(event("dtc_watch_result").put("trigger", if(milCommandId==null) "INTERVAL" else "CHECK_ENGINE")
-                .put("b2_command_id",milCommandId ?: JSONObject.NULL).put("status",read.status).put("command_id",read.reply.commandId).put("previous_valid_read_timestamp",change?.previousTimestamp ?: JSONObject.NULL).put("detected_at",observedAt).put("changed",change!=null).put("baseline",change?.baseline ?: false).put("pre_clear_codes",change?.before?.let{JSONArray(it.map{d->d.code})} ?: JSONObject.NULL).put("post_clear_codes",if(read.valid)JSONArray(read.codes.map{it.code})else JSONObject.NULL).put("detail","Время обнаружения; точное время возникновения ECU не сообщает"),owner)
+                .put("b2_command_id",milCommandId ?: JSONObject.NULL).put("status",read.status).put("command_id",read.reply.commandId).put("previous_valid_read_timestamp",change?.previousTimestamp ?: JSONObject.NULL).put("detected_at",observedAt).put("changed",change?.let { it.baseline || it.compositionChanged } ?: false)
+                .put("status_changes", JSONArray(change?.statusChanges.orEmpty().map { delta ->
+                    JSONObject().put("ecu", delta.ecu ?: JSONObject.NULL).put("code", delta.code)
+                        .put("before", JSONArray(delta.before)).put("after", JSONArray(delta.after))
+                })).put("baseline",change?.baseline ?: false).put("pre_clear_codes",change?.before?.let{JSONArray(it.map{d->d.code})} ?: JSONObject.NULL).put("post_clear_codes",if(read.valid)JSONArray(read.codes.map{it.code})else JSONObject.NULL).put("detail","Время обнаружения; точное время возникновения ECU не сообщает"),owner)
             if(change!=null) {
-                val id=marker(if(change.baseline)"dtc_watch_baseline"else"dtc_watch_change",if(change.baseline)"Первый подтверждённый фоновый список: ${read.codes.joinToString{it.code}.ifBlank{"пусто"}}"else "Изменение DTC: ${change.before.orEmpty().joinToString{it.code}.ifBlank{"пусто"}} → ${read.codes.joinToString{it.code}.ifBlank{"пусто"}}. Время обнаружения",observationFrom=change.previousTimestamp,observationTo=change.timestamp)
+                val kind = when {
+                    change.baseline -> "dtc_watch_baseline"
+                    change.compositionChanged -> "dtc_watch_change"
+                    else -> "dtc_watch_status_change"
+                }
+                val detail = when (kind) {
+                    "dtc_watch_baseline" -> "Первый подтверждённый фоновый список: ${read.codes.joinToString { it.code }.ifBlank { "пусто" }}"
+                    "dtc_watch_change" -> "Изменение состава: ${change.before.orEmpty().joinToString { it.code }.ifBlank { "пусто" }} → ${change.after.joinToString { it.code }.ifBlank { "пусто" }}"
+                    else -> "Сырые статусы изменились: ${change.statusChanges.joinToString { it.code }}"
+                }
+                val id=marker(kind, detail, observationFrom=change.previousTimestamp, observationTo=change.timestamp)
                 id?.let{dtcFollowup=DtcFollowup(it,owner,System.nanoTime()+30_000_000_000L)}
             }
         }
@@ -1301,6 +1359,7 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
             val definition=description(dtc.code,dtc.ecu)
             store.append(event("dtc").put("code",dtc.code).put("category",dtc.category).put("ecu",dtc.ecu).put("dtc_status_byte",dtc.statusByte).put("command",KwpDtcCommand.READ.wire).put("command_id",read.reply.commandId).put("raw_layer","obd_frame").put("raw_hex",read.frames.joinToString("\n"){it.rawHex}).put("description",definition?.description ?: JSONObject.NULL).put("manual",definition?.manual ?: JSONObject.NULL).put("manual_page",definition?.page ?: JSONObject.NULL).put("source_url",definition?.sourceUrl ?: JSONObject.NULL),owner)
         }
+        return change
     }
     override fun clearKwpDtc(confirmed: Boolean) {
         if(state.value.coldStart && state.value.polling)return
@@ -1433,7 +1492,10 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
     }
     override fun toggleRecording() {
         if(state.value.busy || state.value.inventoryRunning || state.value.legacyRunning || (state.value.legacyProfile && state.value.polling)){diagnostic("Сначала остановите проход: его raw-журнал должен сохраняться");return}
-        if (store.active != null) finishPassiveDiagnostics("RECORDING_ENDED")
+        if (store.active != null) {
+            finishPassiveDiagnostics("RECORDING_ENDED")
+            dtcContext.finish("RECORDING_ENDED")
+        }
         try { if(store.active!=null) store.finish() else if(state.value.connected) store.start(state.value.transport,generation,state.value.dataSource) } catch(e:Exception){fail(e)}
         state.update { it.copy(recording=store.active,sessions=store.list()) }
         if(store.active==null)setBackgroundRecording(false)
@@ -1489,6 +1551,7 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
     override fun disconnect() {
         finishLocalDiscovery(KwpLocalEnd.STOPPED, "Адаптер отключён")
         finishPassiveDiagnostics("DISCONNECTED")
+        dtcContext.finish("DISCONNECTED")
         dtcWatch.reset()
         recoverySequence++;recoveryJob?.cancel();recoveryJob=null;recoveryTarget=null;pendingBleAddress=null;clearInFlight=false;unresolvedClear=false;dtcFollowup=null
         setBackgroundRecording(false)

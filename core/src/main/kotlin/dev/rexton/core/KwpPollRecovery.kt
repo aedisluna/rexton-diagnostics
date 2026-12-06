@@ -8,6 +8,9 @@ import kotlinx.coroutines.ensureActive
 class KwpPollRecovery(private val pauses: List<Long> = listOf(1000,3000,8000)) {
     companion object {
         fun eligible(report: KwpProbeReport): Boolean = !report.complete && report.blocks.lastOrNull()?.status=="NO_DATA"
+
+        fun possibleKeyOff(report: KwpProbeReport, stoppedForNanos: Long?): Boolean =
+            eligible(report) && stoppedForNanos != null && stoppedForNanos >= 8_000_000_000L
         fun recognized(report: KwpProbeReport): Boolean = report.complete && report.blocks.all { block ->
             LegacyKwpDecoder.decode(block.reply,"").none{it.status=="UNRECOGNIZED_LAYOUT"}
         }

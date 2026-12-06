@@ -83,6 +83,7 @@ private fun kwpValueStatus(status: String)=when(status) {
         ReadingDialog(reading.metric.title,kwpTileValue(reading,liveReadings,playback),reading.metric.unit,status,reading.ecu,timestamp,{selected=null}) {
             Text("${reading.metric.request.wire} · ${reading.metric.formula}",fontFamily=FontFamily.Monospace)
             if(reading.metric.id=="rail_pressure")Text(LegacyKwpDecoder.RAIL_NOTE)
+            if (reading.metric.id == "speed") Text("Скорость относится ко времени ответа B0. После остановки двигателя в журнале встречается сохраняющееся значение.")
             reading.rawByte?.let{Text("Raw %02X · смещение %d".format(it,reading.metric.byteIndex),fontFamily=FontFamily.Monospace)}
             reading.rawHex?.let{Text("Кадр: $it",style=MaterialTheme.typography.bodySmall,fontFamily=FontFamily.Monospace)}
             Text("Формула и исходный кадр сохраняются в CSV и JSON.",style=MaterialTheme.typography.bodySmall)

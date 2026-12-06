@@ -127,8 +127,13 @@ class PassiveMonitor(val scenario: PassiveScenario) {
                     put("retained_pressure_bar_candidate", data[7] * 10)
                 }
             }
-            PassiveScenario.VGT_RESPONSE -> if (block == Block.B1 && nearbyB0 != null && data[7] != 255 && nearbyB0[3] != 255) {
-                put("boost_difference_bar_candidate", (nearbyB0[3] - data[7]) / 100.0)
+            PassiveScenario.VGT_RESPONSE -> if (block == Block.B1 && nearbyB0 != null && nearbyB0[3] != 255) {
+                if (data[7] != 255) put("boost_difference_bar_candidate", (nearbyB0[3] - data[7]) / 100.0)
+                val mapRaw = data[KwpFieldInspector.BOOST_MAP_OFFSET]
+                if (mapRaw != 255) {
+                    put("boost_sensor_minus_map_bar_candidate",
+                        nearbyB0[3] / 100.0 - mapRaw * KwpFieldInspector.BOOST_MAP_SCALE)
+                }
                 put("b0_b1_delta_ms", (checkNotNull(stamp) - checkNotNull(earlier).first) / 1e6)
             }
             PassiveScenario.GLOW_PLUG, PassiveScenario.PTC_LOAD, PassiveScenario.CHARGING ->

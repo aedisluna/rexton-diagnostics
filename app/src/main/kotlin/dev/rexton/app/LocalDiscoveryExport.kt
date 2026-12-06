@@ -98,6 +98,13 @@ internal fun JSONObject.observedEcu(snapshot: KwpObservedSnapshot, fallbackStatu
                     JSONObject().put("prefix_hex", it.prefixHex).put("ascii_segments", JSONArray(it.ascii))
                         .put("raw_tail_hex", it.tailHex).put("c2i_position_candidates", JSONArray(it.injectorSlots))
                         .apply {
+                            if (it.injectorSlots.isNotEmpty()) {
+                                put("c2i_programming_date", it.c2iProgrammingDate?.toString() ?: JSONObject.NULL)
+                                put("c2i_programming_date_raw_hex", it.c2iProgrammingDateRaw)
+                                put("c2i_date_encoding", "BCD_YY_MM_DD")
+                                put("c2i_unknown_header_hex", it.c2iUnknownHeader)
+                                put("c2i_confirmed_cylinder_positions", JSONObject().put("1", 1))
+                            }
                             it.scanDocIdentity?.let { identity ->
                                 put("scandoc_identification", JSONObject().put("vin", it.vin?.value ?: JSONObject.NULL)
                                     .put("software_number", identity.softwareNumber)

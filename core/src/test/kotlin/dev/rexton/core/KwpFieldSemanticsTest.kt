@@ -50,6 +50,22 @@ class KwpFieldSemanticsTest {
         assertEquals("MDP_COUNT_CANDIDATE_POSITION_NOT_CYLINDER", rows.last().roleCandidate)
         assertTrue(rows.all { KwpFieldInspector.SCANDOC_MAP in it.sources })
     }
+    @Test fun gaugeUsesB0SensorAndBarometerFromSameFrame() {
+        val data = MutableList(28) { 0 }.apply {
+            this[2] = 250
+            this[3] = 248
+            this[10] = 99
+        }
+        val rows = KwpFieldInspector.inspect(block(data, LegacyKwpCommand.BLOCK_B0)).associateBy { it.id }
+        assertNull(rows.getValue("pressure_b0_2").value)
+        val gauge = rows.getValue("boost_gauge_b0")
+        assertEquals(listOf(3, 10), gauge.byteOffsets)
+        assertEquals(1.49, gauge.value!!, 0.001)
+        data[10] = 0xFF
+        assertNull(KwpFieldInspector.inspect(block(data, LegacyKwpCommand.BLOCK_B0))
+            .single { it.id == "boost_gauge_b0" }.value)
+    }
+
     @Test fun aCopiedValidStatusCannotBypassRawFrameVerification() {
         val valid=block(List(45){0});val damaged=valid.copy(reply=valid.reply.copy(body=valid.reply.body.dropLast(2)+"00"))
         assertEquals("RAW_RECEIVED",damaged.status);assertTrue(KwpFieldInspector.inspect(damaged).isEmpty())

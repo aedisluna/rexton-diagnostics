@@ -12,6 +12,30 @@ class KwpObservedProfileTest {
     private val id00 = sample(0x00, "13024843433734413032070102000000")
     private val rawDf = sample(0xDF, "01020304050607" + List(5) { "000102030405060" + it }.joinToString(""))
 
+    @Test fun verifiesFiveC2iSlotsAndProgrammingDateOnBothFieldFrames() {
+        val records = javaClass.getResourceAsStream("/kwp/c2i-field-dec06.tsv")!!.bufferedReader().use { it.readLines() }
+        val request = KwpLocalRead(0xDF)
+        val layouts = records.mapIndexed { index, row ->
+            val raw = row.substringAfter('\t')
+            val reply = ElmReply(request, raw, ReplyStatus.OK, 1, index.toLong())
+            val exchange = KwpLocalDiscovery.interpret(request, reply, 1.0)
+            val sample = KwpObservedProfile.capture(exchange)!!
+            val snapshot = KwpObservedSnapshot(9).withSample(id40).withSample(sample)
+            val corrupt = reply.copy(body = raw.dropLast(2) + "00")
+            assertNull(KwpObservedProfile.capture(KwpLocalDiscovery.interpret(request, corrupt, 1.0)))
+            snapshot.layout(sample)!!
+        }
+        val (before, after) = layouts
+        assertEquals("2024-08-28", before.c2iProgrammingDate?.toString())
+        assertEquals("2026-12-06", after.c2iProgrammingDate?.toString())
+        assertEquals("1330081C", before.c2iUnknownHeader)
+        assertEquals("13300821", after.c2iUnknownHeader)
+        assertEquals("94B98B9539854A4A", before.injectorSlots.first())
+        assertEquals(listOf("1CB533532D4D2AAA", "64B96396B1852B6B", "58B59357B5914B6A",
+            "D0B96395B9758C8D", "24B9835731814B0B"), after.injectorSlots)
+        assertEquals(before.injectorSlots.drop(1), after.injectorSlots.drop(1))
+    }
+
     @Test fun splitsMatchingProfileAndPreservesPositionsAndZeros() {
         val raw = KwpObservedSnapshot(9).withSample(rawDf)
         assertNull(raw.layout(rawDf))

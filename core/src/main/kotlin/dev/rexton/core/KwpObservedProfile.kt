@@ -1,5 +1,8 @@
 package dev.rexton.core
 
+import java.time.DateTimeException
+import java.time.LocalDate
+
 data class KwpObservedSample(
     val identifier: Int,
     val data: List<Int>,
@@ -16,6 +19,9 @@ data class KwpObservedLayout(
     val ascii: List<String> = emptyList(),
     val tailHex: String = "",
     val injectorSlots: List<String> = emptyList(),
+    val c2iProgrammingDate: LocalDate? = null,
+    val c2iProgrammingDateRaw: String? = null,
+    val c2iUnknownHeader: String? = null,
     val scanDocIdentity: KwpScanDocIdentity? = null,
     val vin: KwpObservedVin? = null
 )
@@ -87,6 +93,16 @@ object KwpObservedProfile {
 
     internal fun isIdentity(identifier: Int): Boolean = identifier in identification
 
+    private fun c2iDate(bytes: List<Int>): LocalDate? {
+        if (bytes.any { it ushr 4 > 9 || it and 0x0F > 9 }) return null
+        val (year, month, day) = bytes.map { (it ushr 4) * 10 + (it and 0x0F) }
+        return try {
+            LocalDate.of(2000 + year, month, day)
+        } catch (_: DateTimeException) {
+            null
+        }
+    }
+
     internal fun decode(sample: KwpObservedSample): KwpObservedLayout? {
         val data = sample.data
         if (sample.service == 0x1A) {
@@ -105,8 +121,14 @@ object KwpObservedProfile {
             }
         }
         return if (sample.identifier == 0xDF && data.size == 47) {
-            KwpObservedLayout(prefixHex = data.take(7).toHex(),
-                injectorSlots = data.drop(7).chunked(8).map { it.toHex() })
+            val dateBytes = data.take(3)
+            KwpObservedLayout(
+                prefixHex = data.take(7).toHex(),
+                injectorSlots = data.drop(7).chunked(8).map { it.toHex() },
+                c2iProgrammingDate = c2iDate(dateBytes),
+                c2iProgrammingDateRaw = dateBytes.toHex(),
+                c2iUnknownHeader = data.subList(3, 7).toHex()
+            )
         } else identity(sample)
     }
 }

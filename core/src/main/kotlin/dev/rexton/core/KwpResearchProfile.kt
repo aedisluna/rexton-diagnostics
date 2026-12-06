@@ -22,7 +22,8 @@ data class KwpFrameFingerprint(
 )
 
 object KwpResearchProfile {
-    const val ID = "d27dt-b0-b1-research-v4"
+    const val ID = "d27dt-b0-b1-research-v5"
+    const val FIELD_DEC06 = "docs/research/D27DT_FIELD_EVIDENCE_2026_12_06.md"
     const val ACTUAL_RAIL = "rail_pressure_actual_candidate"
     const val RELATED_RAIL = "rail_pressure_related_candidate"
     const val TARGET_RAIL = "rail_pressure_target_candidate"
@@ -30,7 +31,7 @@ object KwpResearchProfile {
     const val ENGINE_STATE = "engine_state_candidate"
     const val SOURCE = "docs/research/KWP_HISTORICAL_REPLAY_2026_12_04.md"
     val fingerprint = KwpFrameFingerprint(0x10, 28, 45)
-    val chartFields = setOf(ACTUAL_RAIL, TARGET_RAIL, TARGET_IDLE, ENGINE_STATE)
+    val chartFields = setOf(ACTUAL_RAIL, RELATED_RAIL, TARGET_RAIL, TARGET_IDLE, ENGINE_STATE)
 
     internal fun fields(request: LegacyKwpCommand, data: List<Int>): List<KwpFieldCandidate> {
         fun candidate(id: String, title: String, offset: Int, factor: Int, unit: String, note: String,
@@ -47,15 +48,17 @@ object KwpResearchProfile {
         }
         return when (request) {
             LegacyKwpCommand.BLOCK_B0 -> listOf(
-                candidate(ACTUAL_RAIL, "Рампа · кандидат фактического давления", 7, 10, "бар",
-                    "Поле коррелирует с заданием при работе и падает до нуля после остановки. В ScanDoc этому давлению соответствует B0[8]."),
-                candidate(RELATED_RAIL, "Рампа B0[8] · по ScanDoc", 8, 10, "бар",
-                    "ScanDoc SSSD010 подписывает B0[8] как давление в рампе. В архиве один отсчёт расходится с B0[7].",
-                    listOf(SOURCE, KwpFieldInspector.SCANDOC_MAP))
+                candidate(ACTUAL_RAIL, "Рампа B0[7] · связанный канал", 7, 10, "бар",
+                    "В свежем архиве совпадал с B0[8]. В исторических кадрах каналы расходятся.",
+                    listOf(SOURCE, FIELD_DEC06)),
+                candidate(RELATED_RAIL, "Рампа B0[8] · фактическое по ScanDoc", 8, 10, "бар",
+                    "Поле датчика по карте SSSD010. Отдельный замер давления отсутствует.",
+                    listOf(FIELD_DEC06, KwpFieldInspector.SCANDOC_MAP))
             )
             LegacyKwpCommand.BLOCK_B1 -> listOf(
                 candidate(TARGET_RAIL, "Рампа · кандидат заданного давления", 9, 10, "бар",
-                    "Дублирует прежнее исследовательское поле rail_pressure. B0 и B1 измеряются последовательно."),
+                    "Давление рампы по карте SSSD010. B0 и B1 приходят разными ответами.",
+                    listOf(FIELD_DEC06, KwpFieldInspector.SCANDOC_MAP)),
                 candidate(TARGET_IDLE, "Заданный холостой ход · кандидат", 27, 32, "об/мин",
                     "Исследовательская формула проверена на прогретом холостом ходу и при разных температурах."),
                 candidate(ENGINE_STATE, "Состояние двигателя · кандидат", 33, 1, "",

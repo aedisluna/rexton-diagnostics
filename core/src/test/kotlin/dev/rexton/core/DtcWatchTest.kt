@@ -29,7 +29,12 @@ class DtcWatchTest {
     @Test fun orderingDoesNotCreateChangesButRawStatusDoes() {
         val watch=DtcWatch{0};watch.observe(read("P1148","P1172"),"first")
         assertNull(watch.observe(read("P1172","P1148"),"reordered"))
-        val same=read("P1148","P1172");assertNotNull(watch.observe(same.copy(codes=same.codes.map{it.copy(statusByte=1)}),"status-change"))
+        val same = read("P1148", "P1172")
+        val change = watch.observe(same.copy(codes = same.codes.map { it.copy(statusByte = 0x20) }), "status-change")!!
+        assertFalse(change.compositionChanged)
+        assertEquals(listOf("P1172", "P1148"), change.before!!.map { it.code })
+        assertEquals(setOf("P1148", "P1172"), change.statusChanges.map { it.code }.toSet())
+        assertTrue(change.statusChanges.all { it.before == setOf(0x60) && it.after == setOf(0x20) })
     }
     @Test fun newConnectionResetsScheduleAndList() {
         val watch=DtcWatch{0};watch.observe(read(),"old");assertFalse(watch.due(15));watch.reset();assertTrue(watch.due(15));assertTrue(watch.observe(read(),"new")!!.baseline)

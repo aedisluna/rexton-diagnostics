@@ -1,0 +1,235 @@
+{
+  "schema_version": 1,
+  "profile": {
+    "id": "d27dt-1081-28061709fdsw-observed",
+    "ecu_address_hex": "10",
+    "session_request": "1081",
+    "software_number": "HCC74",
+    "software_version": "A02",
+    "profile_variant": "UNCONFIRMED",
+    "matching_scandoc_module": "SSSD010"
+  },
+  "indexing": "Zero-based after SID/ID; add 5 for compact addressed frames or 6 if they have a separate length byte.",
+  "framing": {
+    "compact": "format, tester F1, ECU 10, service, local ID, data, checksum",
+    "validation": "address, length, positive SID/ID, sum of all preceding frame bytes modulo 256",
+    "21DF_checksums_before_after": [
+      "C7",
+      "9C"
+    ]
+  },
+  "length_after_sid_and_id": {
+    "21DF": 47,
+    "21B0": 28,
+    "21B1": 45,
+    "21B2": 26
+  },
+  "field_record": "D27DT_FIELD_EVIDENCE_2026_12_06.md",
+  "scandoc_map": "https://scandoc.online/2610210643/base/ssangyong.dat.gz",
+  "fields": [
+    {
+      "request": "21DF",
+      "offsets": [
+        0
+      ],
+      "length": 3,
+      "encoding": "packed BCD YY MM DD, 2000-based",
+      "unit": "date",
+      "confidence": "HIGH_CONFIDENCE",
+      "validity": "calendar date in matched profile",
+      "evidence": "240828 to 261206 on the date of the independently observed injector operation"
+    },
+    {
+      "request": "21DF",
+      "offsets": [
+        3
+      ],
+      "length": 4,
+      "encoding": "raw hex",
+      "confidence": "UNKNOWN",
+      "evidence": "133008 remained unchanged; data[6] 1C to 21"
+    },
+    {
+      "request": "21DF",
+      "offsets": [
+        7,
+        15,
+        23,
+        31,
+        39
+      ],
+      "length_each": 8,
+      "encoding": "opaque bytes shown in transmission order",
+      "confidence": "CONFIRMED_LAYOUT",
+      "validity": "47 data bytes and observed profile signature",
+      "cylinder_mapping": {
+        "1": 1
+      },
+      "evidence": "only position 1 changed to the label on the independently replaced and coded physical cylinder 1"
+    },
+    {
+      "request": "21B0",
+      "offsets": [
+        2
+      ],
+      "length": 1,
+      "encoding": "u8 raw",
+      "confidence": "UNKNOWN",
+      "evidence": "correlates with B0[3], but 175 versus 114 near P0108 and different within one verified frame"
+    },
+    {
+      "request": "21B0",
+      "offsets": [
+        3,
+        10
+      ],
+      "length_each": 1,
+      "encoding": "separate u8 values",
+      "formula": "each raw / 100",
+      "unit": "bar absolute",
+      "confidence": "STATIC_SOURCE_SUPPORTED",
+      "validity": "reject FF as numeric candidate; physical calibration pending",
+      "evidence": "ScanDoc intake and barometer; 0.98–0.99 and 1.01–1.02 bar when stopped"
+    },
+    {
+      "request": "21B0",
+      "offsets": [
+        3,
+        10
+      ],
+      "length_each": 1,
+      "encoding": "same frame u8 inputs",
+      "formula": "(B0[3]-B0[10])/100",
+      "unit": "bar relative to BARO",
+      "confidence": "STATIC_SOURCE_SUPPORTED",
+      "validity": "both input channels valid and neither FF; derived from two candidate values"
+    },
+    {
+      "request": "21B1",
+      "offsets": [
+        7
+      ],
+      "length": 1,
+      "encoding": "u8",
+      "formula": "raw / 100",
+      "unit": "bar absolute candidate",
+      "confidence": "HYPOTHESIS",
+      "validity": "reject FF; related channel",
+      "evidence": "Pearson 0.992 relative to B0[3] in running Dec 06 pairs"
+    },
+    {
+      "request": "21B1",
+      "offsets": [
+        8
+      ],
+      "length": 1,
+      "encoding": "u8",
+      "formula": "raw * 0.011",
+      "unit": "bar absolute",
+      "confidence": "STATIC_SOURCE_SUPPORTED",
+      "validity": "reject FF; map value",
+      "evidence": "ScanDoc and divergence while stopped and during the on-road events"
+    },
+    {
+      "request": "21B1",
+      "offsets": [
+        11
+      ],
+      "length": 1,
+      "encoding": "u8",
+      "formula": "raw * 0.392",
+      "unit": "% command duty",
+      "confidence": "STATIC_SOURCE_SUPPORTED",
+      "validity": "reject FF; no physical actuator feedback",
+      "evidence": "ScanDoc and variation near DTC"
+    },
+    {
+      "request": "21B0",
+      "offsets": [
+        4,
+        5,
+        6
+      ],
+      "length_each": 1,
+      "encoding": "separate u8 values",
+      "formula": "raw * 0.392",
+      "unit": "% pedal candidates",
+      "confidence": "STATIC_SOURCE_SUPPORTED",
+      "validity": "FF kept raw without a numeric percentage",
+      "evidence": "coherent changes but also repeated FF on all three"
+    },
+    {
+      "request": "21B0",
+      "offsets": [
+        7,
+        8
+      ],
+      "length_each": 1,
+      "encoding": "separate u8 values",
+      "formula": "each raw * 10",
+      "unit": "bar",
+      "confidence": "STATIC_SOURCE_SUPPORTED_FOR_8",
+      "validity": "reject FF",
+      "evidence": "B0[8] rail pressure in ScanDoc; [7] related; equal in 15626 Dec 06 B0, at least one historical counterexample"
+    },
+    {
+      "request": "21B1",
+      "offsets": [
+        9
+      ],
+      "length": 1,
+      "encoding": "u8",
+      "formula": "raw * 10",
+      "unit": "bar, rail map",
+      "confidence": "STATIC_SOURCE_SUPPORTED",
+      "validity": "reject FF; agreement with B0[8] is time dependent"
+    },
+    {
+      "request": "21B1",
+      "offsets": [
+        34
+      ],
+      "length": 1,
+      "encoding": "u8 bit 0",
+      "formula": "raw & 1",
+      "unit": "logical flag",
+      "confidence": "STATIC_SOURCE_SUPPORTED",
+      "validity": "reject FF; no independent confirmation of physical authorization",
+      "evidence": "1 in every validated frame in this campaign, including failed starts"
+    },
+    {
+      "request": "21B1",
+      "offsets": [
+        35,
+        37,
+        39,
+        41,
+        43
+      ],
+      "length_each": 2,
+      "encoding": "u16 big endian",
+      "formula": "raw",
+      "unit": "MDP counter by position",
+      "confidence": "STATIC_SOURCE_SUPPORTED",
+      "validity": "FFFF kept raw; physical order unresolved",
+      "evidence": "109 before change, then all 0 and later 1 per position"
+    },
+    {
+      "request": "21B2",
+      "offsets": [
+        13,
+        14,
+        15,
+        23,
+        24
+      ],
+      "length_each": 1,
+      "encoding": "u8 bit 0",
+      "formula": "raw & 1",
+      "unit": "logical flag",
+      "confidence": "STATIC_SOURCE_SUPPORTED",
+      "validity": "reject FF; physical lamp, current and relay contacts require independent evidence",
+      "evidence": "B2[13] high about 22 seconds after cold running; PTC changes independently; MIL edges correlate with read DTC"
+    }
+  ]
+}
