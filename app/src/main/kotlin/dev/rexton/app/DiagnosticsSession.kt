@@ -1,7 +1,10 @@
 package dev.rexton.app
 
+import android.Manifest
 import android.app.Application
+import android.bluetooth.BluetoothManager
 import android.content.Context
+import android.content.pm.PackageManager
 import androidx.core.content.edit
 import dev.rexton.core.*
 import dev.rexton.transport.*
@@ -19,8 +22,12 @@ private const val ENGINE_STOP_AUTO_PAUSE_TEXT = "Автопауза: двига�
 class DiagnosticsSession(private val application: Application) : DiagnosticsActions {
     private val sessionScope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
     private val preferences = application.getSharedPreferences("diagnostic-settings", Context.MODE_PRIVATE)
+    private var lastAdapter = LastAdapterConnection.decode(
+        runCatching { preferences.getString(LastAdapterConnection.PREFERENCE, null) }.getOrNull()
+    )
     private val state = MutableStateFlow(DiagnosticState(
-        autoPauseOnEngineStop = preferences.getBoolean(AUTO_PAUSE_ON_ENGINE_STOP, false)
+        autoPauseOnEngineStop = preferences.getBoolean(AUTO_PAUSE_ON_ENGINE_STOP, false),
+        lastAdapterTransport = lastAdapter?.transportName
     ))
     override val ui = state.asStateFlow()
     override val discovery = DeviceDiscovery(application, sessionScope, ::diagnostic)
@@ -51,12 +58,6 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
     private var unresolvedClear=false
     private data class DtcFollowup(val marker:String,val epoch:Long,val deadline:Long)
     @Volatile private var dtcFollowup:DtcFollowup?=null
-    private sealed interface RecoveryTarget {
-        val kwp:Boolean
-        data class Ble(val address:String,val channel:GattChannel,override val kwp:Boolean=true):RecoveryTarget
-        data class Spp(val address:String,override val kwp:Boolean=true):RecoveryTarget
-        data class Sim(val scenario:ElmSimulator.Scenario,override val kwp:Boolean):RecoveryTarget
-    }
     private var recoveryTarget:RecoveryTarget?=null
     private var pendingBleAddress:String?=null
     private var recoveryJob:Job?=null
@@ -161,17 +162,25 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
         try { store.start(name,token,dataSource) } catch(e:Exception){fail(e);return null}
         synchronized(exportLock) {
             val previous=state.value
-            state.value=DiagnosticState(vehicleProfile=profileStore.current,profileSaving=previous.profileSaving,profileStatus=previous.profileStatus,profileError=previous.profileError,autoReconnect=previous.autoReconnect,autoPauseOnEngineStop=previous.autoPauseOnEngineStop,dtcWatchMode=previous.dtcWatchMode,archiving=previous.archiving,storageStatus=previous.storageStatus,storageError=previous.storageError,exporting=previous.exporting,exportStatus=previous.exportStatus,exportError=previous.exportError,connectionId=token,appVisible=appInForeground,status="Подключение…",busy=true,transport=name,simulator=simulated,dataSource=dataSource,logs=oldLogs,manualVariant=variant,recording=store.active,sessions=store.list())
+            state.value=DiagnosticState(vehicleProfile=profileStore.current,profileSaving=previous.profileSaving,profileStatus=previous.profileStatus,profileError=previous.profileError,autoReconnect=previous.autoReconnect,autoPauseOnEngineStop=previous.autoPauseOnEngineStop,dtcWatchMode=previous.dtcWatchMode,archiving=previous.archiving,storageStatus=previous.storageStatus,storageError=previous.storageError,exporting=previous.exporting,exportStatus=previous.exportStatus,exportError=previous.exportError,connectionId=token,appVisible=appInForeground,status="Подключение…",lastAdapterTransport=lastAdapter?.transportName,busy=true,transport=name,simulator=simulated,dataSource=dataSource,logs=oldLogs,manualVariant=variant,recording=store.active,sessions=store.list())
         }
         return token
     }
-    private fun recoveryProfile(kwp:Boolean) {
-        recoveryTarget=when(val target=recoveryTarget) {
-            is RecoveryTarget.Ble->target.copy(kwp=kwp)
-            is RecoveryTarget.Spp->target.copy(kwp=kwp)
-            is RecoveryTarget.Sim->target.copy(kwp=kwp)
-            null->null
+    private suspend fun recoveryProfile(kwp: Boolean, owner: Long) = withContext(Dispatchers.Main.immediate) {
+        if (owner != generation) return@withContext
+        recoveryTarget = when (val target = recoveryTarget) {
+            is RecoveryTarget.Ble -> target.copy(kwp = kwp).also(::rememberAdapter)
+            is RecoveryTarget.Spp -> target.copy(kwp = kwp).also(::rememberAdapter)
+            is RecoveryTarget.Sim -> target.copy(kwp = kwp)
+            null -> null
         }
+    }
+
+    private fun rememberAdapter(target: RecoveryTarget.Bluetooth) {
+        if (lastAdapter == target) return
+        preferences.edit { putString(LastAdapterConnection.PREFERENCE, LastAdapterConnection.encode(target)) }
+        lastAdapter = target
+        state.update { it.copy(lastAdapterTransport = target.transportName) }
     }
     private fun lost(token: Long,reason: String) {
         sessionScope.launch(Dispatchers.Main.immediate) {
@@ -188,9 +197,9 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
             if(clearInFlight)marker("dtc_clear_result","OUTCOME_UNKNOWN: связь прервана; повтор CLEAR не выполняется",dtcMarkerId)
             clearInFlight=false;unresolvedClear=clearUnknown
             val owner=++generation;store.rebindOwner(owner)
-            poll?.cancel();action?.cancel();poll=null;action=null
+            poll?.cancel();action?.cancel();poll=null;action=null;pendingBleAddress=null
             engine?.close();engine=null;transport?.close();transport=null
-            state.update { it.copy(connectionId=owner,ecuRecovering=false,mode01Comparable=false,startPids=emptyList(),mode01Status=null,
+            state.update { it.copy(connectionId=owner,channels=emptyList(),ecuRecovering=false,mode01Comparable=false,startPids=emptyList(),mode01Status=null,
                 coldRates=emptyMap(),coldMode01=emptyMap(),coldPhase=null,rpmMinStep=null,rpmNonMultipleOf32=false,connected=false,polling=false,busy=false,commandInFlight=false,legacyRunning=false,ecuStatus="Соединение с ECU потеряно",error=reason,status=reason,dtcClearStatus=if(clearUnknown)"Результат очистки неизвестен; после подключения прочтите DTC"else it.dtcClearStatus,readings=it.readings.map{r->r.copy(status="Устарело: соединение потеряно")}) }
             if(previous.legacyProfile)invalidateKwp(reason,owner)
             diagnostic(reason)
@@ -221,8 +230,8 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
                         when(candidate) {
                             is BleTransport -> {
                                 val channels=candidate.discover()
-                                val channel=(target as RecoveryTarget.Ble).channel
-                                check(channel in channels){"Ранее выбранный RX/TX канал отсутствует; выберите канал вручную"}
+                                val channel = (target as RecoveryTarget.Ble).channelFrom(channels)
+                                    ?: error("Ранее выбранный RX/TX канал отсутствует; выберите канал вручную")
                                 candidate.activate(channel)
                             }
                             is ClassicTransport -> candidate.connect()
@@ -330,48 +339,161 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
             }
         }
     }
-    override fun connectBle(address: String) {
-        val token=fresh("BLE $address",false) ?: return; pendingBleAddress=address;discovery.stop()
-        action=sessionScope.launch(Dispatchers.IO) {
-            try {
-                val ble=BleTransport(application,address,{if(token==generation)diagnostic(it)},{lost(token,it)}); transport=ble
-                val channels=ble.discover()
-                if(channels.isEmpty()) throw IOException("Не найден сервис с RX notify/indicate и TX write. Откройте журнал GATT или проверьте Classic SPP")
-                state.update { it.copy(channels=channels,busy=false,status="Выберите RX/TX канал. Команды ещё не отправлялись") }
-            } catch(e:CancellationException){throw e} catch(e:Exception){if(token==generation){transport?.close();fail(e)}}
+    internal fun missingLastAdapterPermissions(): Array<String> {
+        val target = lastAdapter ?: return emptyArray()
+        val required = if (target is RecoveryTarget.Spp)
+            arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
+        else arrayOf(Manifest.permission.BLUETOOTH_CONNECT)
+        return required.filter { application.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }.toTypedArray()
+    }
+
+    internal fun connectLastAdapter(automatic: Boolean) {
+        val target = lastAdapter ?: return
+        val current = state.value
+        if (!appInForeground || current.connected || current.busy || current.reconnecting || current.channels.isNotEmpty()) return
+        val reason = when {
+            missingLastAdapterPermissions().isNotEmpty() -> "Для последнего адаптера разрешите доступ к устройствам поблизости"
+            application.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled != true ->
+                "Включите Bluetooth для подключения к последнему адаптеру"
+            else -> null
+        }
+        if (reason != null) {
+            state.update { it.copy(status = reason, error = reason) }
+            return
+        }
+        when (target) {
+            is RecoveryTarget.Ble -> connectBle(target.address, target, automatic)
+            is RecoveryTarget.Spp -> connectSpp(target, automatic)
         }
     }
+
+    override fun connectBle(address: String) = connectBle(address, null, automatic = false)
+
+    private fun connectBle(address: String, saved: RecoveryTarget.Ble?, automatic: Boolean) {
+        val token = fresh("BLE $address", false) ?: return
+        pendingBleAddress = address
+        discovery.stop()
+        if (automatic) startupConnectionStatus()
+        launchAdapterAction(token) {
+            val ble = BleTransport(application, address, { if (token == generation) diagnostic(it) }, { lost(token, it) })
+            bindNewTransport(token, ble)
+            val channels = ble.discover()
+            if (channels.isEmpty()) throw IOException("Не найден сервис с RX notify/indicate и TX write. Откройте журнал GATT или проверьте Classic SPP")
+            val channel = saved?.channelFrom(channels)
+            if (saved != null && channel != null) {
+                ble.activate(channel)
+                initializeAdapter(token, saved.copy(channel = channel), automatic)
+            } else withContext(Dispatchers.Main.immediate) {
+                if (token == generation) state.update {
+                    it.copy(channels = channels, busy = false, status = if (saved == null)
+                        "Выберите RX/TX канал. Команды ещё не отправлялись"
+                    else "Прежний RX/TX канал изменился. Выберите канал вручную")
+                }
+            }
+        }
+    }
+
     override fun useChannel(channel: GattChannel) {
-        if(state.value.busy) return
-        val token=generation
-        state.update { it.copy(busy=true,error=null,status="Включение уведомлений…") }
-        action=sessionScope.launch(Dispatchers.IO) {
-            try { (transport as BleTransport).activate(channel); initialize(token);if(token==generation && state.value.connected)pendingBleAddress?.let{recoveryTarget=RecoveryTarget.Ble(it,channel)} }
-            catch(e:CancellationException){throw e} catch(e:Exception){if(token==generation){transport?.close();fail(e)}}
+        val current = state.value
+        if (current.busy || channel !in current.channels) return
+        val ble = transport as? BleTransport ?: return
+        val address = pendingBleAddress ?: return
+        val token = generation
+        val previous = (lastAdapter as? RecoveryTarget.Ble)?.takeIf { it.address == address }
+        val target = RecoveryTarget.Ble(address, channel, kwp = previous?.kwp ?: true)
+        state.update { it.copy(busy = true, error = null, status = "Включение уведомлений…") }
+        launchAdapterAction(token) {
+            ble.activate(channel)
+            initializeAdapter(token, target, automatic = false)
         }
     }
-    override fun connectSpp(address: String) {
-        val token=fresh("Classic SPP $address",false) ?: return;discovery.stop()
-        action=sessionScope.launch(Dispatchers.IO) {
-            try { val spp=ClassicTransport(application,address,{if(token==generation)diagnostic(it)},{lost(token,it)}); transport=spp; spp.connect(); initialize(token);if(token==generation && state.value.connected)recoveryTarget=RecoveryTarget.Spp(address) }
-            catch(e:CancellationException){throw e} catch(e:Exception){if(token==generation){transport?.close();fail(e)}}
+
+    override fun connectSpp(address: String) = connectSpp(RecoveryTarget.Spp(address), automatic = false)
+
+    private fun connectSpp(target: RecoveryTarget.Spp, automatic: Boolean) {
+        val token = fresh("Classic SPP ${target.address}", false) ?: return
+        discovery.stop()
+        if (automatic) startupConnectionStatus()
+        launchAdapterAction(token) {
+            val spp = ClassicTransport(application, target.address, { if (token == generation) diagnostic(it) }, { lost(token, it) })
+            bindNewTransport(token, spp)
+            spp.connect()
+            initializeAdapter(token, target, automatic)
         }
     }
-    private suspend fun initialize(token: Long,useKwp: Boolean = true,enableBackground:Boolean=true,startPolling:()->Boolean={true}) {
-        val e=ElmEngine(transport ?: error("Нет транспорта"),sessionScope+Dispatchers.IO,{wire(it,token)},
-            onUnsolicited={count->if(token==generation)diagnostic("Внеочередные ответы ELM: $count. Raw сохранён; проверьте, не подключена ли другая диагностика")},
-            onFailure={reason->lost(token,reason)})
-        engine=e
+
+    private fun startupConnectionStatus() {
+        val text = "Автоподключение к последнему адаптеру…"
+        state.update { it.copy(status = text) }
+        diagnostic(text)
+    }
+
+    private fun launchAdapterAction(token: Long, connect: suspend () -> Unit) {
+        action = sessionScope.launch(Dispatchers.IO) {
+            try {
+                connect()
+            } catch (e: TimeoutCancellationException) {
+                adapterConnectionFailed(token, IOException("Адаптер не ответил вовремя", e))
+            } catch (e: CancellationException) {
+                if (currentCoroutineContext().isActive) adapterConnectionFailed(token, e)
+                throw e
+            } catch (e: Exception) {
+                adapterConnectionFailed(token, e)
+            }
+        }
+    }
+
+    private suspend fun adapterConnectionFailed(token: Long, error: Exception) {
+        withContext(Dispatchers.Main.immediate) {
+            if (token != generation) return@withContext
+            fail(error)
+            val reason = state.value.error
+            disconnect()
+            state.update { it.copy(status = reason.orEmpty(), error = reason) }
+        }
+    }
+
+    private suspend fun bindNewTransport(token: Long, candidate: ElmTransport) {
+        try {
+            withContext(Dispatchers.Main.immediate) {
+                if (token != generation) throw CancellationException("Соединение заменено")
+                transport = candidate
+            }
+        } catch (e: CancellationException) {
+            candidate.close()
+            throw e
+        }
+    }
+
+    private suspend fun initializeAdapter(token: Long, target: RecoveryTarget.Bluetooth, automatic: Boolean) {
+        initialize(token, target.kwp, offerBackgroundPermissions = !automatic)
+        withContext(Dispatchers.Main.immediate) {
+            if (token == generation && state.value.connected) {
+                recoveryTarget = target
+                rememberAdapter(target)
+            }
+        }
+    }
+
+    private suspend fun initialize(token: Long, useKwp: Boolean = true, enableBackground: Boolean = true,
+        offerBackgroundPermissions: Boolean = true, startPolling: () -> Boolean = { true }) {
+        withContext(Dispatchers.Main.immediate) {
+            if (token != generation) throw CancellationException("Соединение заменено")
+            engine = ElmEngine(transport ?: error("Нет транспорта"), sessionScope + Dispatchers.IO, { wire(it, token) },
+                onUnsolicited = { count ->
+                    if (token == generation) diagnostic("Внеочередные ответы ELM: $count. Raw сохранён; проверьте, не подключена ли другая диагностика")
+                }, onFailure = { reason -> lost(token, reason) })
+        }
         try {
             configureStandard(token,keepBusy=true)
             if(enableBackground)withContext(Dispatchers.Main.immediate) {
                 if(token==generation) {
                     setBackgroundRecording(true)
-                    state.update{it.copy(backgroundPermissionsPending=true)}
+                    if (offerBackgroundPermissions) state.update { it.copy(backgroundPermissionsPending = true) }
                 }
             }
             if(useKwp && token==generation) {
-                val result=runLegacyProbe(newSession=false)
+                val result=runLegacyProbe(newSession=false,owner=token)
                 if(startPolling())beginKwpPolling(result,token)
             }
         } finally { if(token==generation)state.update{it.copy(busy=false)} }
@@ -750,7 +872,7 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
                 probe.readB2()
             }
             if(owner==generation && readingAllowed() && !legacyStop.get())updateProtocol()
-            if(result.complete && owner==generation)recoveryProfile(true)
+            if(result.complete && owner==generation)recoveryProfile(true, owner)
             if(!result.complete)invalidateKwp("Неполный проход: ${result.detail}",owner)
             if(owner==generation) {
                 state.update { it.copy(ecuStatus=if(result.ecuResponded)"Получен K-line ответ ECU 10; вариант блока не установлен"else"K-line ECU не подтверждён",status=if(it.kwpReadings.any{v->v.status=="UNRECOGNIZED_LAYOUT"})"ECU ответил, но разметка блока не совпала: числа этого блока скрыты, raw сохранён"else result.detail) }
@@ -1055,7 +1177,9 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
         store.start(state.value.transport,generation,state.value.dataSource);maintainStorage()
         state.update { it.copy(recording=store.active,sessions=store.list()) }
         state.update{it.copy(coldStart=false,coldRates=emptyMap(),coldMode01=emptyMap(),coldPhase=null)}
-        configureStandard(generation);recoveryProfile(false)
+        val owner = generation
+        configureStandard(owner)
+        recoveryProfile(false, owner)
     }
     private fun standardAction(title: String, block: suspend () -> Unit) {
         if(state.value.legacyProfile) return

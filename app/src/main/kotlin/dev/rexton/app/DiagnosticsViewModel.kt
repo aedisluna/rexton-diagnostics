@@ -38,6 +38,7 @@ data class DiagnosticState(
     val vehicleProfile:VehicleProfile=VehicleProfile(),val profileSaving:Boolean=false,val profileStatus:String?=null,val profileError:String?=null,
     val ecuRecovering: Boolean = false,val dtcWatchMode: DtcWatchMode = DtcWatchMode.EVERY_15,val dtcWatchStatus: String = "Ожидает опроса K-line",
     val reconnecting: Boolean = false,val reconnectAttempt: Int = 0,val autoReconnect: Boolean = true,
+    val lastAdapterTransport: String? = null,
     val autoPauseOnEngineStop: Boolean = false,val engineStopAutoPaused: Boolean = false,
     val archiving: Boolean = false,val storageStatus: String? = null,val storageError: String? = null,
     val markers: List<TimelineMarker> = emptyList(),
@@ -72,6 +73,19 @@ data class DiagnosticState(
 class DiagnosticsViewModel(application: Application) : AndroidViewModel(application),
     DiagnosticsActions by (application as RextonApplication).diagnostics {
     private val session get() = getApplication<RextonApplication>().diagnostics
+    private var offeredStartupConnection = false
+
+    override fun onAppForeground() {
+        session.onAppForeground()
+        if (!offeredStartupConnection) {
+            offeredStartupConnection = true
+            session.connectLastAdapter(automatic = true)
+        }
+    }
+
+    internal fun missingLastAdapterPermissions() = session.missingLastAdapterPermissions()
+
+    internal fun reconnectLastAdapter() = session.connectLastAdapter(automatic = false)
 
     internal suspend fun loadStartReport(id: String) = session.loadStartReport(id)
     internal suspend fun saveStartReport(report: StartReport, destination: android.net.Uri) =

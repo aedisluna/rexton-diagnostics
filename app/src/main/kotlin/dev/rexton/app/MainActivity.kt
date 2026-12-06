@@ -69,6 +69,13 @@ private val sessionIdsSaver=listSaver<List<String>,String>(save={it},restore={it
         if (uri != null) model.openLogFile(uri)
     }
     val permissions=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted -> if(granted.values.all { it }) model.scan() else model.exportResult("Разрешения Bluetooth не предоставлены. Симулятор остаётся доступен") }
+    val lastAdapterPermissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        model.reconnectLastAdapter()
+    }
+    fun reconnectLastAdapter() {
+        val needed = model.missingLastAdapterPermissions()
+        if (needed.isEmpty()) model.reconnectLastAdapter() else lastAdapterPermissions.launch(needed)
+    }
     val enableBluetooth=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()){model.refreshBonded()}
     var backgroundPermissionOwner by rememberSaveable { mutableStateOf<Long?>(null) }
     val backgroundPermissions=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -120,6 +127,7 @@ private val sessionIdsSaver=listSaver<List<String>,String>(save={it},restore={it
                                 when(page) {
                                     0 -> ConnectionScreen(state,devices,model,
                                         onPermissions={permissions.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT))},
+                                        onConnectLast=::reconnectLastAdapter,
                                         onEnable={runCatching{enableBluetooth.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))}.onFailure{model.exportResult("Предоставьте разрешение Bluetooth перед включением: ${it.message}")}},
                                         onSettings={runCatching{context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))}.onFailure{model.exportResult("Настройки Bluetooth недоступны: ${it.message}")}},
                                         onBackground={if(state.backgroundRequested)model.setBackgroundRecording(false)else enableBackground()})
@@ -151,7 +159,7 @@ private val sessionIdsSaver=listSaver<List<String>,String>(save={it},restore={it
 @Composable private fun DeviceCard(device:AdapterDevice,enabled:Boolean,model:DiagnosticsViewModel,ble:Boolean){
     OutlinedCard(Modifier.fillMaxWidth().padding(vertical=4.dp)) {Column(Modifier.padding(12.dp)){Text(device.title,fontWeight=FontWeight.Bold);Text("${device.address} · ${device.rssi?.let{"$it dBm"} ?: "сопряжён"}",fontFamily=FontFamily.Monospace,fontSize=11.sp);OutlinedButton(onClick={if(ble)model.connectBle(device.address)else model.connectSpp(device.address)},enabled=enabled){Text(if(ble)"Обнаружить GATT" else "Подключить Classic SPP")}}}
 }
-@Composable private fun ConnectionScreen(s:DiagnosticState,devices:List<AdapterDevice>,m:DiagnosticsViewModel,onPermissions:()->Unit,onEnable:()->Unit,onSettings:()->Unit,onBackground:()->Unit){
+@Composable private fun ConnectionScreen(s:DiagnosticState,devices:List<AdapterDevice>,m:DiagnosticsViewModel,onPermissions:()->Unit,onConnectLast:()->Unit,onEnable:()->Unit,onSettings:()->Unit,onBackground:()->Unit){
     var scenario by rememberSaveable { mutableStateOf(ElmSimulator.Scenario.LEGACY_KWP) }
     val canConnect=!s.busy && !s.connected
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -173,6 +181,11 @@ private val sessionIdsSaver=listSaver<List<String>,String>(save={it},restore={it
             }}}
         }
         if(!s.connected && !s.reconnecting) {
+            if (s.lastAdapterTransport != null && s.channels.isEmpty()) {
+                Button(onClick = onConnectLast, enabled = canConnect) {
+                    Text("Подключить последний адаптер · ${s.lastAdapterTransport}")
+                }
+            }
             ActionGroup {
                 Button(onClick=onPermissions,enabled=canConnect){Text("Найти адаптер")}
                 TextButton(onClick=onEnable,enabled=canConnect){Text("Включить Bluetooth")}
