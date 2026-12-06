@@ -4,9 +4,10 @@ data class KwpObservedSample(
     val identifier: Int,
     val data: List<Int>,
     val commandId: Long,
-    val receivedAt: String?
+    val receivedAt: String?,
+    val service: Int = 0x21
 ) {
-    val command: String get() = "21%02X".format(identifier)
+    val command: String get() = "%02X%02X".format(service, identifier)
     val rawHex: String get() = data.toHex()
 }
 
@@ -14,8 +15,18 @@ data class KwpObservedLayout(
     val prefixHex: String = "",
     val ascii: List<String> = emptyList(),
     val tailHex: String = "",
-    val injectorSlots: List<String> = emptyList()
+    val injectorSlots: List<String> = emptyList(),
+    val scanDocIdentity: KwpScanDocIdentity? = null
 )
+
+data class KwpScanDocIdentity(
+    val vin: String,
+    val softwareNumber: String,
+    val softwareVersion: String,
+    val rawProgrammingDate: String
+) {
+    val matchesHcc74: Boolean get() = softwareNumber == "HCC74"
+}
 
 private fun List<Int>.toHex(): String = joinToString("") { "%02X".format(it) }
 
@@ -24,12 +35,18 @@ object KwpObservedProfile {
     const val EVIDENCE = "docs/research/delphi_kwp_audit.md"
     private val identifiers = setOf(0x00, 0x01, 0x02, 0x30, 0x40, 0x50, 0xA8, 0xDF)
     private val identification = setOf(0x00, 0x01, 0x02, 0x40)
+    private val vinPattern = Regex("[A-HJ-NPR-Z0-9]{17}")
+    private val softwarePattern = Regex("[A-Z0-9]+")
+
+    fun isScanDocIdentification(request: KwpExplorerRead): Boolean =
+        request is KwpIdentificationRead && request.option == KwpIdentificationOption.PROFILE_DATA_TABLE
 
     fun capture(exchange: KwpLocalExchange): KwpObservedSample? {
-        val request = exchange.request as? KwpLocalRead ?: return null
-        if (request.identifier !in identifiers) return null
-        val bytes = exchange.data ?: return null
-        return KwpObservedSample(request.identifier, bytes, exchange.reply.commandId, exchange.reply.timing?.receivedAt)
+        val request = exchange.request
+        if (!isScanDocIdentification(request) && !(request is KwpLocalRead && request.identifier in identifiers)) return null
+        val bytes = exchange.data?.takeIf { it.isNotEmpty() } ?: return null
+        return KwpObservedSample(request.identifier, bytes, exchange.reply.commandId,
+            exchange.reply.timing?.receivedAt, request.service)
     }
 
     private fun List<Int>.ascii(from: Int, until: Int): String? =
@@ -58,27 +75,42 @@ object KwpObservedProfile {
 
     internal fun isIdentity(identifier: Int): Boolean = identifier in identification
 
-    internal fun decode(sample: KwpObservedSample): KwpObservedLayout? =
-        if (sample.identifier == 0xDF && sample.data.size == 47) {
-            KwpObservedLayout(prefixHex = sample.data.take(7).toHex(),
-                injectorSlots = sample.data.drop(7).chunked(8).map { it.toHex() })
+    internal fun decode(sample: KwpObservedSample): KwpObservedLayout? {
+        val data = sample.data
+        if (sample.service == 0x1A) {
+            if (sample.identifier != 0x80 || data.size < 25) return null
+            val vin = data.ascii(0, 17)?.takeIf(vinPattern::matches) ?: return null
+            val number = data.ascii(17, 22)?.takeIf(softwarePattern::matches) ?: return null
+            val version = data.ascii(22, 25)?.takeIf(softwarePattern::matches) ?: return null
+            return KwpObservedLayout(scanDocIdentity = KwpScanDocIdentity(vin, number, version, data.drop(25).toHex()))
+        }
+        return if (sample.identifier == 0xDF && data.size == 47) {
+            KwpObservedLayout(prefixHex = data.take(7).toHex(),
+                injectorSlots = data.drop(7).chunked(8).map { it.toHex() })
         } else identity(sample)
+    }
 }
 
 data class KwpObservedSnapshot(
     val connectionEpoch: Long,
-    val samples: Map<Int, KwpObservedSample> = emptyMap()
+    val samples: Map<Int, KwpObservedSample> = emptyMap(),
+    val scanDocIdentification: KwpObservedSample? = null
 ) {
     val profileMatched: Boolean get() = KwpObservedProfile.matches(samples)
+    val records: List<KwpObservedSample> get() = listOfNotNull(scanDocIdentification) + samples.values.sortedBy { it.identifier }
 
     fun withSample(sample: KwpObservedSample): KwpObservedSnapshot {
+        if (sample.service == 0x1A) return copy(scanDocIdentification = sample)
         val previous = samples[sample.identifier]
         val changed = KwpObservedProfile.isIdentity(sample.identifier) && previous != null && previous.data != sample.data
-        return copy(samples = (if (changed) emptyMap() else samples) + (sample.identifier to sample))
+        return if (changed) KwpObservedSnapshot(connectionEpoch, mapOf(sample.identifier to sample))
+        else copy(samples = samples + (sample.identifier to sample))
     }
 
-    fun layout(sample: KwpObservedSample): KwpObservedLayout? =
-        if (profileMatched && samples[sample.identifier] == sample) KwpObservedProfile.decode(sample) else null
+    fun layout(sample: KwpObservedSample): KwpObservedLayout? {
+        val recorded = if (sample.service == 0x1A) scanDocIdentification else samples[sample.identifier]
+        return if (profileMatched && recorded == sample) KwpObservedProfile.decode(sample) else null
+    }
 
     val configurationPrefixMatches: Boolean?
         get() {

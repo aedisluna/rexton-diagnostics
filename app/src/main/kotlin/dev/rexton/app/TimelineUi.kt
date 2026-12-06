@@ -169,7 +169,7 @@ private fun fieldPosition(field: KwpFieldCandidate) =
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     KwpFieldValue(field)
                     Text("${fieldPosition(field)} · ${field.raw.joinToString(" ") { "%02X".format(it) }}", fontFamily = FontFamily.Monospace)
-                    if (field.bigEndian != null) Text("BE ${field.bigEndian} / LE ${field.littleEndian}. Порядок байтов не установлен.")
+                    if (field.bigEndian != null) Text("BE ${field.bigEndian} / LE ${field.littleEndian}")
                     field.formula?.let { Text(it, fontFamily = FontFamily.Monospace) }
                     Text(field.confidence.name, style = MaterialTheme.typography.labelMedium)
                     field.interpretationNote?.let { Text(it) }

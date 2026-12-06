@@ -47,7 +47,7 @@ class LegacyKwpDecoderTest {
         assertEquals(240.0, pressure.value!!, 0.0)
         val tail = KwpFieldInspector.inspectResponse(reply("21B1", b1)).filter { it.id.startsWith("b1_word_") }
         assertEquals(listOf(35, 37, 39, 41, 43), tail.map { it.byteOffset })
-        assertTrue(tail.all { it.value == null })
+        assertEquals(listOf(519.0, 520.0, 520.0, 519.0, null), tail.map { it.value })
 
         // The original thread also shows these same responses with the next TX attached.
         assertTrue(LegacyKwpDecoder.decode(reply("21B0", b0 + "8210F121B155"), "t").all { it.value == null })

@@ -8,18 +8,41 @@ class KwpFieldInspectorTest {
         val raw=(bytes+listOf(bytes.sum() and 255)).joinToString(""){"%02X".format(it)}
         return KwpResponses.parse(ElmReply(command,raw,ReplyStatus.OK,1,1))
     }
-    @Test fun tailKeepsBothByteOrdersAndDoesNotInventAQuantityOrFifthMdpMapping() {
-        val d=MutableList(45){0};d[35]=1;d[36]=2
-        val fields=KwpFieldInspector.inspect(block(d));val word=fields.single{it.id=="b1_word_1"}
-        assertEquals(258,word.bigEndian);assertEquals(513,word.littleEndian);assertNull(word.value);assertNull(word.unit)
-        val fifth=fields.single{it.id=="b1_word_5"};assertNull(fifth.sourceLine);assertFalse(fifth.title.contains("MDP"))
-        assertTrue(fields.none{it.id.contains("correction")})
+    @Test fun decodesMdpByPositionAndKeepsTrimUnitsUnspecified() {
+        val data = MutableList(45) { 0 }.apply {
+            this[35] = 1
+            this[36] = 2
+            this[43] = 0xFE
+            this[44] = 0xFF
+            this[21] = 100
+            this[32] = 200
+        }
+        val fields = KwpFieldInspector.inspect(block(data))
+        val first = fields.single { it.id == "b1_word_1" }
+        assertEquals(258, first.bigEndian)
+        assertEquals(513, first.littleEndian)
+        assertEquals(258.0, first.value!!, 0.0)
+        val fifth = fields.single { it.id == "b1_word_5" }
+        assertEquals(0xFEFF.toDouble(), fifth.value!!, 0.0)
+        assertEquals(listOf(43, 44), fifth.byteOffsets)
+        val firstTrim = fields.single { it.id == "offset_trim_b1_1" }
+        val lastTrim = fields.single { it.id == "trim_b1_5" }
+        assertEquals(100.0 * 999.9 / 255.0, firstTrim.value!!, 0.00001)
+        assertEquals(200.0 * 999.9 / 255.0, lastTrim.value!!, 0.00001)
+        assertNull(lastTrim.unit)
     }
-    @Test fun pressureAndDutyStaySeparateHypothesesWithoutActualTargetAssignments() {
-        val d=MutableList(45){100};val fields=KwpFieldInspector.inspect(block(d))
-        val p=fields.single{it.id=="pressure_b1_7"};assertEquals(1.0,p.value!!,0.0);assertEquals("бар",p.unit)
-        val duty=fields.single{it.id=="boost_duty_b1_11"};assertEquals(39.176,duty.value!!,.00001);assertEquals("%",duty.unit)
-        assertTrue(fields.all{it.status!="CONFIRMED"});assertTrue(listOf(p, duty).all{it.confidence==MeasurementConfidence.HYPOTHESIS})
+    @Test fun separatesRelatedPressureFromBoostMapAndUsesScanDocDutyScale() {
+        val data = MutableList(45) { 100 }.apply { this[8] = 150 }
+        val fields = KwpFieldInspector.inspect(block(data))
+        val related = fields.single { it.id == "pressure_b1_7" }
+        assertEquals(1.0, related.value!!, 0.0)
+        assertEquals(MeasurementConfidence.HYPOTHESIS, related.confidence)
+        val map = fields.single { it.id == "boost_map_b1_8" }
+        assertEquals(1.65, map.value!!, 0.00001)
+        assertEquals(MeasurementConfidence.STATIC_SOURCE_SUPPORTED, map.confidence)
+        val duty = fields.single { it.id == "boost_duty_b1_11" }
+        assertEquals(39.2, duty.value!!, 0.00001)
+        assertEquals("%", duty.unit)
     }
     @Test fun noNumbersFromUnrecognizedOrInvalidFramesAndFfStaysUnverified() {
         assertTrue(KwpFieldInspector.inspect(block(List(44){100})).isEmpty())

@@ -22,7 +22,7 @@ data class KwpFrameFingerprint(
 )
 
 object KwpResearchProfile {
-    const val ID = "d27dt-b0-b1-research-v3"
+    const val ID = "d27dt-b0-b1-research-v4"
     const val ACTUAL_RAIL = "rail_pressure_actual_candidate"
     const val RELATED_RAIL = "rail_pressure_related_candidate"
     const val TARGET_RAIL = "rail_pressure_target_candidate"
@@ -33,7 +33,8 @@ object KwpResearchProfile {
     val chartFields = setOf(ACTUAL_RAIL, TARGET_RAIL, TARGET_IDLE, ENGINE_STATE)
 
     internal fun fields(request: LegacyKwpCommand, data: List<Int>): List<KwpFieldCandidate> {
-        fun candidate(id: String, title: String, offset: Int, factor: Int, unit: String, note: String): KwpFieldCandidate {
+        fun candidate(id: String, title: String, offset: Int, factor: Int, unit: String, note: String,
+            sources: List<String> = listOf(SOURCE)): KwpFieldCandidate {
             val raw = data[offset]
             val state = EngineStateCandidate.from(raw).takeIf { id == ENGINE_STATE }
             val value = raw.takeUnless { it == 255 || state == EngineStateCandidate.UNKNOWN }?.times(factor)?.toDouble()
@@ -41,15 +42,16 @@ object KwpResearchProfile {
                 id, title, request.wire, offset, listOf(raw), value, unit, "data[$offset] × $factor", null,
                 when { raw == 255 -> "UNVERIFIED_RAW_FF"; value == null -> "UNKNOWN"; else -> "CANDIDATE_VALUE" },
                 roleCandidate = id.uppercase(java.util.Locale.ROOT), interpretationNote = note,
-                supportingSources = listOf(SOURCE), confidence = MeasurementConfidence.EMPIRICALLY_SUPPORTED, label = state?.name
+                supportingSources = sources, confidence = MeasurementConfidence.EMPIRICALLY_SUPPORTED, label = state?.name
             )
         }
         return when (request) {
             LegacyKwpCommand.BLOCK_B0 -> listOf(
                 candidate(ACTUAL_RAIL, "Рампа · кандидат фактического давления", 7, 10, "бар",
-                    "Поле коррелирует с заданием при работе и падает до нуля после остановки. Требуется независимая сверка."),
-                candidate(RELATED_RAIL, "Рампа · связанный канал B0[8]", 8, 10, "бар",
-                    "В архиве один отсчёт расходится с B0[7]. Назначение второго канала открыто.")
+                    "Поле коррелирует с заданием при работе и падает до нуля после остановки. В ScanDoc этому давлению соответствует B0[8]."),
+                candidate(RELATED_RAIL, "Рампа B0[8] · по ScanDoc", 8, 10, "бар",
+                    "ScanDoc SSSD010 подписывает B0[8] как давление в рампе. В архиве один отсчёт расходится с B0[7].",
+                    listOf(SOURCE, KwpFieldInspector.SCANDOC_MAP))
             )
             LegacyKwpCommand.BLOCK_B1 -> listOf(
                 candidate(TARGET_RAIL, "Рампа · кандидат заданного давления", 9, 10, "бар",

@@ -11,15 +11,28 @@ internal fun ObservedEcuDetails(snapshot: KwpObservedSnapshot) {
     TechnicalDetails("observed-ecu-records", "Полученные поля ECU") {
         Text(if (snapshot.profileMatched) "Строки 21 40 совпали с образцом D27DT" else "Сырые данные · профиль требует сверки",
             style = MaterialTheme.typography.bodySmall)
-        for (sample in snapshot.samples.values.sortedBy { it.identifier }) {
+        for (sample in snapshot.records) {
             val layout = snapshot.layout(sample)
+            val identification = layout?.scanDocIdentity
             val text = when {
+                identification != null -> buildList {
+                    add("VIN: ${identification.vin}")
+                    add("ПО: ${identification.softwareNumber}/${identification.softwareVersion}")
+                    if (identification.rawProgrammingDate.isNotEmpty()) {
+                        add("Дата программирования · HEX: ${identification.rawProgrammingDate}")
+                    }
+                    if (identification.matchesHcc74) add("Совпал селектор HCC74 модуля SSSD010")
+                }
                 layout == null -> listOf(sample.rawHex.chunked(2).joinToString(" "))
                 layout.injectorSlots.isNotEmpty() -> listOf("Заголовок ${layout.prefixHex}") +
                     layout.injectorSlots.mapIndexed { i, code -> "Позиция ${i + 1}: $code" }
                 else -> (listOf(layout.prefixHex) + layout.ascii + layout.tailHex).filter(String::isNotEmpty)
             }
-            Text(sample.command + if (layout?.injectorSlots?.isNotEmpty() == true) " · кандидаты C2I" else "",
+            Text(sample.command + when {
+                identification != null -> " · разметка ScanDoc"
+                layout?.injectorSlots?.isNotEmpty() == true -> " · позиции C2I"
+                else -> ""
+            },
                 style = MaterialTheme.typography.titleSmall)
             Text(text.joinToString("\n"),
                 fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)

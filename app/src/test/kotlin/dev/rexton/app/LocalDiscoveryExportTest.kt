@@ -10,6 +10,27 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LocalDiscoveryExportTest {
+    @Test fun observedProfileExportKeepsIdentificationLayoutAndRawDateBytes() {
+        val data40 = "71361222727028061709FDSW123456789".map(Char::code) + listOf(0x00, 0x80, 0x6F)
+        val data80 = "TESTREXTN00000001HCC74A02".map(Char::code) + listOf(0x26, 0x80, 0x06)
+        val snapshot = KwpObservedSnapshot(9)
+            .withSample(KwpObservedSample(0x40, data40, 4, "test"))
+            .withSample(KwpObservedSample(0x80, data80, 5, "test", service = 0x1A))
+
+        val profile = JSONObject().observedEcu(snapshot)
+        assertEquals(KwpObservedProfile.ID, profile.getString("matching_profile_signature"))
+        val samples = profile.getJSONArray("samples")
+        val response = (0 until samples.length()).map(samples::getJSONObject).single { it.getString("command") == "1A80" }
+        val layout = response.getJSONObject("layout")
+        assertEquals("STATIC_SOURCE_SUPPORTED", layout.getString("confidence"))
+        val identity = layout.getJSONObject("scandoc_identification")
+        assertEquals("TESTREXTN00000001", identity.getString("vin"))
+        assertEquals("HCC74", identity.getString("software_number"))
+        assertEquals("A02", identity.getString("software_version"))
+        assertEquals("268006", identity.getString("programming_date_raw_hex"))
+        assertTrue(identity.getBoolean("hcc74_selector_matches"))
+    }
+
     @Test fun zipAlsoExportsOnlyUnmappedPositiveResponsesInASeparateFile() {
         val dir = Files.createTempDirectory("rexton-unknown-local-ids").toFile()
         val store = SessionStore(dir)

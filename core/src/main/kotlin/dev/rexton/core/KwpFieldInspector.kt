@@ -14,9 +14,14 @@ data class KwpFieldCandidate(val id:String,val title:String,val request:String,v
 }
 object KwpFieldInspector {
     const val ID=KwpResearchProfile.ID
-    const val B2_ID = "d27dt-b2-900044-candidate-v1"
+    const val B2_ID = "d27dt-b2-scandoc-sssd010-v2"
     const val TRAINING="https://ppt-online.org/362214"
     const val SCANDOC="https://scandoc.online/last/0/70/9/1?lng=en"
+    const val SCANDOC_MAP = "https://scandoc.online/2610210643/base/ssangyong.dat.gz"
+    internal const val BOOST_MAP_OFFSET = 8
+    internal const val BOOST_MAP_SCALE = 0.011
+    internal const val DUTY_SCALE = 0.392
+
     fun tableSource(line:Int)="https://github.com/youngqqcn/SsangYongTool/blob/77ab25a82af3f062914d07a7c2dc72e5b83c2dc5/txt/DS_Info.txt#L$line"
     fun inspect(block:KwpBlock):List<KwpFieldCandidate> =
         if (block.status == "RAW_RECEIVED") inspectResponse(block.reply) else emptyList()
@@ -38,14 +43,14 @@ object KwpFieldInspector {
 
     private data class B2Field(val offset: Int, val title: String, val sourceLine: Int)
 
-    // SsangYongTool Rexton 2.7 C2I (900044), with candidate offset CtrlByte - 6.
+    // ScanDoc SSSD010 titles and masks. Source lines are kept for comparison with 900044.
     private val b2Fields = listOf(
         B2Field(1, "Выключатель сцепления", 816),
         B2Field(2, "Выключатель стоп-сигнала", 817),
         B2Field(3, "Контрольный выключатель тормоза", 818),
         B2Field(4, "Выключатель тормоза", 819),
-        B2Field(5, "Кондиционер · сигнал B2[5]", 820),
-        B2Field(6, "Кондиционер · сигнал B2[6]", 821),
+        B2Field(5, "Вход давления кондиционера", 820),
+        B2Field(6, "Выключатель кондиционера", 821),
         B2Field(11, "Управление кондиционером", 824),
         B2Field(12, "Главное реле питания", 825),
         B2Field(13, "Управление свечами накала", 826),
@@ -56,7 +61,7 @@ object KwpFieldInspector {
         B2Field(18, "Увеличение скорости круиз-контроля", 831),
         B2Field(19, "Уменьшение скорости круиз-контроля", 832),
         B2Field(20, "Возобновление круиз-контроля", 833),
-        B2Field(22, "Статус B2[22] · назначение открыто", 834),
+        B2Field(22, "Выключатель вентилятора салона", 834),
         B2Field(23, "Индикатор свечей накала", 835),
         B2Field(24, "Индикатор Check Engine", 836),
         B2Field(25, "Индикатор воды в топливном фильтре", 837)
@@ -86,24 +91,27 @@ object KwpFieldInspector {
             val raw = data[field.offset]
             val evidence = when (field.offset) {
                 2, 3, 4 -> "B2[2]=B2[4] во всех 2541 кадрах нового архива, B2[3] отличался в 44. Назначение каждой позиции требует сверки с педалью."
-                5, 6 -> "В 900044 B2[5] — выключатель, B2[6] — сигнал давления. HobDrive указывает обратный порядок. В новом архиве оба байта нулевые."
+                5, 6 -> "ScanDoc: B2[5] — вход давления, B2[6] — выключатель. В 900044 порядок обратный. В архиве обе позиции нулевые."
                 13, 23 -> "В новом архиве все значения нулевые, в том числе в ближайшем кадре к одной прокрутке. Нужна запись холодного запуска и независимый сигнал."
                 14, 15 -> "В архиве предполагаемые реле PTC переключались по отдельности и вместе. Значение 01 встречалось при ОЖ 51–65 °C."
-                22 -> "В новом архиве 2532/2541 совпадений с ближайшим B0[22]. Названия в профилях расходятся с подписью Scan-100."
+                22 -> "В ScanDoc позиция подписана как выключатель вентилятора. В архиве часто совпадает с B0[22]; физический сигнал ещё нужно различить."
                 24 -> "Четыре подъёма в одной записи, возвраты к нулю после очистки DTC. Требуется независимая запись лампы."
-                else -> "Название по профилю Rexton 2.7 C2I. Полярность состояния на машине не проверена."
+                else -> "Название и маска по ScanDoc SSSD010. Полярность на машине требует проверки."
             }
-            val empiricallySupported = field.offset in setOf(2, 3, 4, 14, 15)
+            val bit = raw.takeUnless { it == 0xFF }?.and(1)
             KwpFieldCandidate(
                 id = "b2_state_${field.offset}", title = field.title, request = request,
-                byteOffset = field.offset, raw = listOf(raw), value = null, unit = null, formula = null,
-                sourceLine = field.sourceLine, status = "RAW_BYTE_ONLY", roleCandidate = "SWITCH_OR_OUTPUT_CANDIDATE",
-                interpretationNote = evidence, supportingSources = listOf(B2_EVIDENCE, KwpObservedProfile.EVIDENCE),
-                confidence = when {
-                    field.offset == 24 -> MeasurementConfidence.HIGH_CONFIDENCE
-                    empiricallySupported -> MeasurementConfidence.EMPIRICALLY_SUPPORTED
-                    else -> MeasurementConfidence.HYPOTHESIS
-                }
+                byteOffset = field.offset, raw = listOf(raw), value = bit?.toDouble(), unit = null,
+                formula = "B2[${field.offset}] & 0x01", sourceLine = field.sourceLine,
+                status = if (bit == null) "UNVERIFIED_RAW_FF" else "CANDIDATE_VALUE",
+                roleCandidate = "SWITCH_OR_OUTPUT_CANDIDATE", interpretationNote = evidence,
+                supportingSources = listOf(SCANDOC_MAP, B2_EVIDENCE, KwpObservedProfile.EVIDENCE),
+                confidence = when (field.offset) {
+                    14, 15 -> MeasurementConfidence.EMPIRICALLY_SUPPORTED
+                    24 -> MeasurementConfidence.HIGH_CONFIDENCE
+                    else -> MeasurementConfidence.STATIC_SOURCE_SUPPORTED
+                },
+                label = bit?.let { "Бит 0: $it" }
             )
         }.associateBy(KwpFieldCandidate::byteOffset)
         return data.mapIndexed { index, raw ->
@@ -163,17 +171,57 @@ object KwpFieldInspector {
                 roleCandidate="PEDAL_SIGNAL_CANDIDATE",
                 interpretationNote="Положение и принадлежность к отдельному датчику требуют контрольной записи.")
         }
+        fun scanDoc(id: String, title: String, offset: Int, scale: Double, unit: String? = null,
+            bias: Double = 0.0, mask: Int = 0xFF, width: Int = 1): KwpFieldCandidate {
+            val raw = data.subList(offset, offset + width)
+            val word = raw.fold(0) { number, byte -> (number shl 8) or byte }
+            val value = word.takeUnless { raw.all { byte -> byte == 0xFF } }
+                ?.let { (it and mask) * scale + bias }
+            val input = when {
+                width == 2 -> "u16be(data[$offset–${offset + 1}])"
+                mask != 0xFF -> "(data[$offset] & 0x${mask.toString(16)})"
+                else -> "data[$offset]"
+            }
+            val biasTerm = when {
+                bias < 0 -> " − ${-bias}"
+                bias > 0 -> " + $bias"
+                else -> ""
+            }
+            val formula = "$input × $scale$biasTerm"
+            return KwpFieldCandidate(id, title, request.wire, offset, raw, value, unit, formula, null,
+                if (value == null) "UNVERIFIED_RAW_FF" else "CANDIDATE_VALUE",
+                interpretationNote = "Разметка ScanDoc SSSD010. Нужна независимая сверка на автомобиле.",
+                supportingSources = listOf(SCANDOC_MAP), confidence = MeasurementConfidence.STATIC_SOURCE_SUPPORTED)
+        }
+
         val research = KwpResearchProfile.fields(request, data)
         if(request==LegacyKwpCommand.BLOCK_B0)return research + listOf(pedal(4),pedal(5),pedal(6),
+            scanDoc("pedal_scandoc_1", "Педаль газа · датчик 1", 4, DUTY_SCALE, "%"),
+            scanDoc("pedal_scandoc_2", "Педаль газа · датчик 2", 5, DUTY_SCALE, "%"),
+            scanDoc("pedal_scandoc_total", "Положение педали газа", 6, DUTY_SCALE, "%"),
+            scanDoc("maf_scandoc", "Масса воздуха", 20, 10.0, "мг/цикл"),
+            scanDoc("gear_code_scandoc", "Код передачи B0[23]", 23, 1.0, mask = 0x0F),
+            scanDoc("knock_1_scandoc", "Датчик детонации 1", 24, 4.012),
+            scanDoc("knock_2_scandoc", "Датчик детонации 2", 25, 4.012),
+            scanDoc("odometer_scandoc", "Одометр ECU", 26, 2.0, "км", mask = 0xFFFF, width = 2),
             scalar("pressure_b0_3","Давление во впуске B0[3] · кандидат",3,.01,"бар","data[3] / 100",927,
-                "ABSOLUTE_PRESSURE_SENSOR_CANDIDATE","Учебная таблица SsangYong, слайд 55: давление во впуске абсолютное. Связь с этим байтом и калибровка на машине ещё не подтверждены; атмосферное давление не вычитается."),
+                "ABSOLUTE_PRESSURE_SENSOR_CANDIDATE","ScanDoc SSSD010 использует B0[3]. Учебная таблица SsangYong, слайд 55, описывает абсолютное давление во впуске.", listOf(TRAINING, SCANDOC_MAP)),
             scalar("barometer_b0_10","Барометр B0[10] · по таблице",10,.01,"бар","data[10] / 100",935,
-                "ATMOSPHERIC_PRESSURE_CANDIDATE","Кандидат атмосферного давления по определению источника. Независимый замер на машине отсутствует."))
+                "ATMOSPHERIC_PRESSURE_CANDIDATE","ScanDoc SSSD010 использует B0[10] для барометра. Независимый замер на машине отсутствует.", listOf(TRAINING, SCANDOC_MAP)))
         val fields=listOf(pedal(1),
-            scalar("pressure_b1_7","Расчётное давление B1[7] · кандидат",7,.01,"бар","data[7] / 100",929,
-                "CALCULATED_ABSOLUTE_PRESSURE_CANDIDATE","SsangYong, слайд 55: давление с пометкой MAP описано как расчётное абсолютное. Это ещё не доказывает, что данный байт является заданием наддува; отдельным датчиком его не считаем."),
-            scalar("boost_duty_b1_11","Клапан наддува B1[11] · по таблице",11,.39176,"%","data[11] * 0.39176",930,
-                "TURBO_VALVE_DUTY_CANDIDATE","Кандидат скважности управления, а не давления и не положения клапана. Вид турбокомпрессора по этому полю не определяется."),
+            scalar("pressure_b1_7", "Давление B1[7] · связанный канал", 7, .01, "бар", "data[7] / 100", 929,
+                "RELATED_ABSOLUTE_PRESSURE_CANDIDATE",
+                "В архиве близко к B0[3]. У ScanDoc давление по карте берётся из B1[8].", listOf(SCANDOC_MAP)),
+            scanDoc("boost_map_b1_8", "Наддув по карте ECU", BOOST_MAP_OFFSET, BOOST_MAP_SCALE, "бар"),
+            scanDoc("boost_duty_b1_11", "Управление клапаном наддува", 11, DUTY_SCALE, "%"),
+            scanDoc("egr_duty_b1_12", "Управление клапаном EGR", 12, DUTY_SCALE, "%"),
+            scanDoc("egr_map_b1_14", "Масса воздуха по карте EGR", 14, 10.0, "мг/цикл"),
+            scanDoc("fan_low_b1_15", "Вентилятор · низкая скорость", 15, 1.0, mask = 1),
+            scanDoc("fan_high_b1_16", "Вентилятор · высокая скорость", 16, 1.0, mask = 1),
+            scanDoc("pilot_advance_b1_17", "Угол пилотного впрыска по карте", 17, 1.412, "°", bias = -180.0),
+            scanDoc("main_advance_b1_18", "Угол основного впрыска по карте", 18, 1.412, "°", bias = -180.0),
+            scanDoc("inlet_duty_b1_26", "Управление впускным клапаном", 26, DUTY_SCALE, "%"),
+            scanDoc("start_enable_b1_34", "Разрешение запуска", 34, 1.0, mask = 1),
             scalar("injection_b1_2","Суммарная порция B1[2] · кандидат",2,.5,"мг/цикл","data[2] / 2",943,
                 "TOTAL_FUEL_QUANTITY_CANDIDATE","SsangYong, слайд 56: общая порция на цилиндр состоит из пилотной и основной. Привязка B1[2] предварительная; число ECU не является независимым замером топлива через форсунку."),
             scalar("pilot_b1_19","Пилотная порция B1[19] · по карте",19,.1,"мг/цикл","data[19] / 10",951,
@@ -186,13 +234,23 @@ object KwpFieldInspector {
             if(known)"RELATIONSHIP_ONLY"else"UNVERIFIED_RAW_FF",roleCandidate="SUM_RESIDUAL_NOT_INJECTOR_CORRECTION",
             interpretationNote="Проверка трёх кандидатов из одного ответа B1. Остаток включает квантование полей; это не коррекция, не допуск ECU и не оценка исправности форсунок.",
             supportingSources=listOf(tableSource(943),tableSource(951),tableSource(952),TRAINING),byteOffsets=inputs)
-        return research+fields+balance+(0..4).map { n ->
+        val trim = (0..4).flatMap { position ->
+            listOf(
+                scanDoc("offset_trim_b1_${position + 1}", "Offset trim · позиция ${position + 1}",
+                    21 + position, 999.9 / 255.0),
+                scanDoc("trim_b1_${position + 1}", "Trim · позиция ${position + 1}",
+                    28 + position, 999.9 / 255.0)
+            )
+        }
+        return research + fields + balance + trim + (0..4).map { n ->
             val i=35+n*2;val bytes=data.subList(i,i+2)
-            KwpFieldCandidate("b1_word_${n+1}","Слово ${n+1} хвоста B1 · "+if(n<4)"кандидат MDP"else"назначение не установлено",request.wire,i,bytes,null,null,null,
-                if(n<4)979+n else null,"RAW_ONLY_BYTE_ORDER_UNCONFIRMED",bytes[0]*256+bytes[1],bytes[1]*256+bytes[0],
-                roleCandidate=if(n<4)"MDP_COUNT_CANDIDATE_POSITION_NOT_CYLINDER"else"UNASSIGNED_TAIL_WORD",
-                interpretationNote="Номер слова — позиция в B1, а не номер цилиндра. Порядок ScanDoc и профиля Rexton 900044: 1–2–4–5–3. HobDrive указывает 1–2–3–4–5. На машине привязка требует сверки. Оба порядка байтов сохранены; порог готовности обучения не установлен.",
-                supportingSources=listOf(SCANDOC))
+            val be = bytes[0] * 256 + bytes[1]
+            KwpFieldCandidate("b1_word_${n + 1}", "Счётчик MDP · позиция ${n + 1}", request.wire, i, bytes,
+                be.takeUnless { it == 0xFFFF }?.toDouble(), null, "u16be(data[$i–${i + 1}])", null,
+                if (be == 0xFFFF) "UNVERIFIED_RAW_FF" else "CANDIDATE_VALUE", be, bytes[1] * 256 + bytes[0],
+                roleCandidate = "MDP_COUNT_CANDIDATE_POSITION_NOT_CYLINDER",
+                interpretationNote = "ScanDoc читает u16 BE. Порядок цилиндров в текущих данных и таблице коррекций различается, поэтому здесь показана позиция.",
+                supportingSources = listOf(SCANDOC, SCANDOC_MAP), confidence = MeasurementConfidence.STATIC_SOURCE_SUPPORTED)
         }
     }
 }

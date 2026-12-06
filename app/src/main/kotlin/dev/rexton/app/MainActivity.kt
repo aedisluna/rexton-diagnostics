@@ -230,6 +230,7 @@ private val sessionIdsSaver=listSaver<List<String>,String>(save={it},restore={it
             TechnicalDetails("active-tests", "Активные тесты") {
                 Text("Подтверждённых определений для этого ЭБУ: ${ActiveTestAvailability.verifiedVehicleDefinitions.size}.",
                     style = MaterialTheme.typography.bodySmall)
+                ScanDocProcedureReference()
             }
         }
         TechnicalDetails("simulation","Без автомобиля") {
@@ -284,7 +285,7 @@ private fun LocalDiscoveryControls(state: DiagnosticState, actions: DiagnosticsA
         }
     }
     OutlinedButton(onClick = { actions.exploreEcu(KwpExplorerPlan.observedProfile()) }, enabled = enabled) {
-        Text("Прочитать поля ECU · 21")
+        Text("Прочитать паспорт ECU · 21 40 и 1A 80")
     }
     state.observedEcu?.takeIf { state.hasLocalDiscoverySession && it.connectionEpoch == state.connectionId }
         ?.let { ObservedEcuDetails(it) }

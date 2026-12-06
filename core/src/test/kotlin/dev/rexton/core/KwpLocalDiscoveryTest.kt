@@ -81,7 +81,7 @@ class KwpLocalDiscoveryTest {
         val requests = listOf(
             KwpExplorerPlan.identification() to listOf("1A80", "1A81", "1A90", "1A91", "1A9A"),
             KwpExplorerPlan.single(0xDF) to listOf("21DF"),
-            KwpExplorerPlan.observedProfile() to listOf("2140", "2100", "2101", "2102", "21DF", "2130", "21A8", "2150")
+            KwpExplorerPlan.observedProfile() to listOf("2140", "2100", "2101", "2102", "1A80", "21DF", "2130", "21A8", "2150")
         )
         for ((plan, expected) in requests) {
             val actual = mutableListOf<String>()

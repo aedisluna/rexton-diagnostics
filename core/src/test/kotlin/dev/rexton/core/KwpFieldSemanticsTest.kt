@@ -38,15 +38,17 @@ class KwpFieldSemanticsTest {
         val sensor=KwpFieldInspector.inspect(block(List(28){100},LegacyKwpCommand.BLOCK_B0)).single{it.id=="pressure_b0_3"}
         val calculated=fields(0,0,0).single{it.id=="pressure_b1_7"}
         assertEquals("ABSOLUTE_PRESSURE_SENSOR_CANDIDATE",sensor.roleCandidate)
-        assertEquals("CALCULATED_ABSOLUTE_PRESSURE_CANDIDATE",calculated.roleCandidate)
+        assertEquals("RELATED_ABSOLUTE_PRESSURE_CANDIDATE",calculated.roleCandidate)
         assertFalse(calculated.roleCandidate.contains("TARGET"));assertEquals("бар",calculated.unit)
         assertTrue(sensor.sources.contains(KwpFieldInspector.TRAINING))
     }
     @Test fun tailNumbersArePositionsAndDoNotAssignTheFifthCylinder() {
         val rows=fields(0,0,0).filter{it.id.startsWith("b1_word_")}
-        assertEquals(5,rows.size);assertTrue(rows.all{it.value==null && it.unit==null})
-        assertTrue(rows.all{it.title.startsWith("Слово")});assertEquals("UNASSIGNED_TAIL_WORD",rows.last().roleCandidate)
-        assertNull(rows.last().sourceLine);assertTrue(rows.all{it.sources.contains(KwpFieldInspector.SCANDOC)})
+        assertEquals(5, rows.size)
+        assertTrue(rows.all { it.value == 0.0 && it.unit == null })
+        assertTrue(rows.all { it.title.startsWith("Счётчик MDP · позиция") })
+        assertEquals("MDP_COUNT_CANDIDATE_POSITION_NOT_CYLINDER", rows.last().roleCandidate)
+        assertTrue(rows.all { KwpFieldInspector.SCANDOC_MAP in it.sources })
     }
     @Test fun aCopiedValidStatusCannotBypassRawFrameVerification() {
         val valid=block(List(45){0});val damaged=valid.copy(reply=valid.reply.copy(body=valid.reply.body.dropLast(2)+"00"))

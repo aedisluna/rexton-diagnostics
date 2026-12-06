@@ -745,10 +745,15 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
                         val sample = if (requested) KwpObservedProfile.capture(exchange) else null
                         state.update { snapshot ->
                             val currentProfile = snapshot.observedEcu?.takeIf { it.connectionEpoch == owner }
-                            val updatedProfile = sample?.let { (currentProfile ?: KwpObservedSnapshot(owner)).withSample(it) }
+                            val updatedProfile = when {
+                                sample != null -> (currentProfile ?: KwpObservedSnapshot(owner)).withSample(sample)
+                                requested && KwpObservedProfile.isScanDocIdentification(exchange.request) ->
+                                    currentProfile?.copy(scanDocIdentification = null)
+                                else -> currentProfile
+                            }
                             snapshot.copy(localDiscovery = updated.copy(
                                 currentRequest = null, requestStartedNanos = null, observation = observation
-                            ), observedEcu = updatedProfile ?: currentProfile)
+                            ), observedEcu = updatedProfile)
                         }
                     }
                 })

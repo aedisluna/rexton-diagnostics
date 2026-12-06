@@ -41,13 +41,52 @@ class KwpObservedProfileTest {
         assertFalse(KwpObservedSnapshot(10).profileMatched)
     }
 
+    @Test fun decodesVerifiedIdentificationOnlyWithMatchingProfileInSameSnapshot() {
+        val request = KwpIdentificationRead(KwpIdentificationOption.PROFILE_DATA_TABLE)
+        val prefix = "TESTREXTN00000001HCC74A02".map(Char::code)
+        val payload = listOf(0x5A, 0x80) + prefix + listOf(0x26, 0x12, 0x06)
+        val frame = listOf(0x80 or payload.size, 0xF1, 0x10) + payload
+        val raw = (frame + (frame.sum() and 0xFF)).joinToString("") { "%02X".format(it) }
+        fun capture(body: String): KwpObservedSample? {
+            val reply = ElmReply(request, body, ReplyStatus.OK, 1, 77)
+            return KwpObservedProfile.capture(KwpLocalDiscovery.interpret(request, reply, 1.0))
+        }
+
+        val id80 = capture(raw)!!
+        assertEquals("1A80", id80.command)
+        assertNull(capture(raw.dropLast(2)))
+        assertNull(capture(raw.drop(6).dropLast(2)))
+        val unmatched = KwpObservedSnapshot(9).withSample(id80)
+        assertNull(unmatched.layout(id80))
+        assertEquals(9L, unmatched.connectionEpoch)
+        val matched = unmatched.withSample(id40)
+        assertEquals(KwpScanDocIdentity("TESTREXTN00000001", "HCC74", "A02", "261206"),
+            matched.layout(id80)?.scanDocIdentity)
+        assertEquals(true, matched.layout(id80)?.scanDocIdentity?.matchesHcc74)
+        val otherNumber = id80.copy(data = prefix.take(17) + "HCD38B03".map(Char::code))
+        assertEquals(false, matched.withSample(otherNumber).layout(otherNumber)?.scanDocIdentity?.matchesHcc74)
+        val short = id80.copy(data = prefix.dropLast(1))
+        assertNull(matched.withSample(short).layout(short))
+        val nonAscii = id80.copy(data = listOf(0xFF) + prefix.drop(1))
+        assertNull(matched.withSample(nonAscii).layout(nonAscii))
+        assertNull(KwpObservedSnapshot(10).withSample(id40).layout(id80))
+        val different40 = id40.copy(data = listOf('8'.code) + id40.data.drop(1))
+        assertNull(matched.withSample(different40).scanDocIdentification)
+    }
+
     @Test fun retainsEveryB2ByteButRejectsCorruptRecordedFrames() {
-        val payload = listOf(0x61, 0xB2) + (0..25)
+        val data = (0..25).toMutableList().apply { this[14] = 0xFF }
+        val payload = listOf(0x61, 0xB2) + data
         val wire = listOf(0x9C, 0xF1, 0x10) + payload
         val frame = (wire + (wire.sum() and 255)).joinToString("") { "%02X".format(it) }
         val fields = KwpFieldInspector.inspectRecorded(LegacyKwpCommand.BLOCK_B2, frame)
         assertEquals((0..25).toList(), fields.map { it.byteOffset })
-        assertEquals((0..25).toList(), fields.map { it.raw.single() })
+        assertEquals(data, fields.map { it.raw.single() })
+        assertEquals(0.0, fields[2].value!!, 0.0)
+        assertEquals(1.0, fields[3].value!!, 0.0)
+        assertNull(fields[14].value)
+        assertEquals("UNVERIFIED_RAW_FF", fields[14].status)
+        assertNull(fields[7].value)
         assertTrue(KwpFieldInspector.inspectRecorded(LegacyKwpCommand.BLOCK_B2, frame.dropLast(2)).isEmpty())
     }
 }
