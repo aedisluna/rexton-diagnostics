@@ -66,6 +66,7 @@ private fun kwpValueStatus(status: String)=when(status) {
     }
     val b2Status = s.kwpBlocks.firstOrNull { it.reply.command == LegacyKwpCommand.BLOCK_B2 }?.status
     val b2EmptyMessage = when {
+        !playback && !s.coldStart && KwpPollingBlock.B2 !in s.kwpPollingBlocks -> "B2 отключён в настройках опроса."
         !showFields || b2Status == null -> "Пока нет текущего ответа."
         b2Status == "RAW_RECEIVED" -> "В ответе нет байтов по предполагаемым смещениям."
         b2Status == "NEGATIVE_RESPONSE" -> "ЭБУ отклонил запрос."
@@ -130,6 +131,22 @@ private fun kwpValueStatus(status: String)=when(status) {
             if(s.dataSource!="recording")ActionGroup { KwpPollingMode.entries.forEach { mode ->
                 FilterChip(selected=s.kwpPollingMode==mode,onClick={m.setKwpPollingMode(mode)},enabled=!s.busy&&!s.polling,label={Text(when(mode){KwpPollingMode.FAST->"Быстро";KwpPollingMode.COMPATIBLE->"Совместимый";KwpPollingMode.SLOW->"Пауза 1 с"})})
             } }
+            if (!playback) {
+                Text("Блоки периодического опроса", style = MaterialTheme.typography.titleSmall)
+                ActionGroup {
+                    KwpPollingBlock.entries.forEach { block ->
+                        val enabled = block in s.kwpPollingBlocks
+                        FilterChip(
+                            selected = enabled,
+                            onClick = { m.setKwpPollingBlock(block, !enabled) },
+                            enabled = !s.busy && !s.polling && (!enabled || s.kwpPollingBlocks.size > 1),
+                            label = { Text(block.name) }
+                        )
+                    }
+                }
+                Text("Блоки можно менять на паузе. Показания оборотов и автопауза требуют B1, чтение ошибок по лампе требует B2.",
+                    style = MaterialTheme.typography.bodySmall)
+            }
             Text("Формулы предварительные, точная модель ECU не установлена. Сверьте показания с приборами автомобиля. Момент ECU расчётный. Наддув, педаль, EGR и передача пока не расшифрованы; raw B0/B1 сохранён.",style=MaterialTheme.typography.bodySmall)
         } }
     }
@@ -156,7 +173,13 @@ internal fun DtcWatchMode.title(): String = when (this) {
     ActionGroup { DtcWatchMode.entries.forEach { mode ->
         FilterChip(selected=s.dtcWatchMode==mode, onClick={m.setDtcWatchMode(mode)}, label={Text(mode.title())})
     } }
-    Text(s.dtcWatchStatus,style=MaterialTheme.typography.bodySmall)
+    val status = when {
+        s.dtcWatchMode == DtcWatchMode.OFF -> "Авточтение отключено."
+        s.dtcWatchMode == DtcWatchMode.CHECK_ENGINE && KwpPollingBlock.B2 !in s.kwpPollingBlocks ->
+            "Для чтения по лампе включите B2 в настройках опроса."
+        else -> s.dtcWatchStatus
+    }
+    Text(status, style = MaterialTheme.typography.bodySmall)
     Text("Режим по лампе читает DTC один раз при переходе B2[24] из 0 в 1, подтверждённом двумя кадрами.",
         style=MaterialTheme.typography.bodySmall)
 }

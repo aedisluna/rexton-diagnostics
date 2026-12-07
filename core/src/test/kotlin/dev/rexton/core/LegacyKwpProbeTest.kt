@@ -70,6 +70,47 @@ class LegacyKwpProbeTest {
         }
     }
 
+    @Test fun selectedBlocksAreTheOnlyReadsDuringInitPollingAndRecovery() = runTest {
+        val sent = mutableListOf<ElmRequest>()
+        val engine = ElmEngine(ElmSimulator(backgroundScope, ElmSimulator.Scenario.LEGACY_KWP), backgroundScope)
+        try {
+            val query: suspend (ElmRequest) -> ElmReply = {
+                sent += it
+                engine.execute(it)
+            }
+            val probe = LegacyKwpProbe(query)
+            val cases = listOf(
+                setOf(KwpPollingBlock.B0) to listOf("21B01"),
+                setOf(KwpPollingBlock.B1) to listOf("21B11"),
+                setOf(KwpPollingBlock.B2) to listOf("21B2"),
+                setOf(KwpPollingBlock.B0, KwpPollingBlock.B1) to listOf("21B01", "21B11"),
+                setOf(KwpPollingBlock.B0, KwpPollingBlock.B2) to listOf("21B01"),
+                setOf(KwpPollingBlock.B1, KwpPollingBlock.B2) to listOf("21B11"),
+                KwpPollingBlock.all to listOf("21B01", "21B11")
+            )
+            for ((selection, expectedFast) in cases) {
+                val cycle = KwpPollingBlock.cycle(selection)
+                sent.clear()
+                val initial = probe.run(cycle)
+                assertTrue(initial.detail, initial.complete)
+                assertEquals(expectedFast.map { it.take(4) }, sent.filter { it.wire.startsWith("21") }.map { it.wire })
+
+                sent.clear()
+                assertTrue(probe.readCycle(KwpPollingMode.FAST, cycle).complete)
+                assertEquals(expectedFast, sent.map { it.wire })
+
+                sent.clear()
+                val recovered = KwpPollRecovery(listOf(0)).run(
+                    query, KwpPollingMode.FAST, { true }, {}, {}, requested = cycle
+                )
+                assertTrue(recovered?.complete == true)
+                assertEquals(listOf("3E") + expectedFast, sent.map { it.wire })
+            }
+        } finally {
+            engine.close()
+        }
+    }
+
     @Test fun b2KeepsRawBytesOfUnknownLengthsWithoutApplyingKnownLayout() {
         fun raw(source: Int, id: Int, dataSize: Int): String {
             val bytes = listOf(0x80 + dataSize + 2, 0xF1, source, 0x61, id) + List(dataSize) { it }

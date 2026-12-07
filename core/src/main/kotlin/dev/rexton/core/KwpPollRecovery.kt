@@ -16,7 +16,8 @@ class KwpPollRecovery(private val pauses: List<Long> = listOf(1000,3000,8000)) {
         }
     }
     suspend fun run(query: suspend (ElmRequest)->ElmReply,mode: KwpPollingMode,
-        allowed: ()->Boolean,onAttempt: (Int)->Unit,onBlock: (KwpBlock)->Unit): KwpProbeReport? {
+        allowed: ()->Boolean,onAttempt: (Int)->Unit,onBlock: (KwpBlock)->Unit,
+        requested: Set<KwpPollingBlock> = KwpPollingBlock.standardCycle): KwpProbeReport? {
         val probe=LegacyKwpProbe(query,onBlock)
         for((index,pause) in pauses.withIndex()) {
             if(!allowed())return null
@@ -25,10 +26,10 @@ class KwpPollRecovery(private val pauses: List<Long> = listOf(1000,3000,8000)) {
             onAttempt(index+1)
             var initialized: KwpProbeReport?=null
             // First try the warm session. Subsequent attempts perform the known initialization.
-            val ready=if(index==0)KwpSessionAccess(query,{probe.run{!allowed()}.also{initialized=it}.complete}).ensure(allowed)
-                else probe.run{!allowed()}.also{initialized=it}.complete
+            val ready=if(index==0)KwpSessionAccess(query,{probe.run(requested){!allowed()}.also{initialized=it}.complete}).ensure(allowed)
+                else probe.run(requested){!allowed()}.also{initialized=it}.complete
             if(!allowed())return null
-            val result=initialized ?: if(ready)probe.readCycle(mode){!allowed()}else null
+            val result=initialized ?: if(ready)probe.readCycle(mode, requested){!allowed()}else null
             if(result!=null && recognized(result) && (!mode.singleResponse || result.singleResponseEligible))return result
             // A different layout or a negative response must not be hidden by repeated initialization.
             if(result!=null && (result.complete || (result.blocks.isNotEmpty() && !eligible(result))))return null

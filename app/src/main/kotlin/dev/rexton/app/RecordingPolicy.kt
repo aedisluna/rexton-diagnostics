@@ -1,7 +1,7 @@
 package dev.rexton.app
 
 internal object RecordingPolicy {
-    // A visible user action requests the service; start failure or service destruction revokes it.
+    // Background reads require a live service request, even when the saved preference is enabled.
     fun canRead(appVisible: Boolean, backgroundRequested: Boolean)=appVisible || backgroundRequested
     fun needsWakeLock(s: DiagnosticState)=s.backgroundActive && s.backgroundRequested && !s.appVisible &&
         (s.connected || s.reconnecting) && s.recording!=null && (s.reconnecting || s.polling || s.busy || s.inventoryRunning || s.legacyRunning || s.commandInFlight)

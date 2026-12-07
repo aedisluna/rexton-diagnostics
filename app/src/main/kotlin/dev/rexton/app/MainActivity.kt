@@ -79,15 +79,22 @@ private val sessionIdsSaver=listSaver<List<String>,String>(save={it},restore={it
     val enableBluetooth=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()){model.refreshBonded()}
     var backgroundPermissionOwner by rememberSaveable { mutableStateOf<Long?>(null) }
     val backgroundPermissions=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        if(backgroundPermissionOwner==model.ui.value.connectionId && model.ui.value.connected)model.setBackgroundRecording(true)
+        val current = model.ui.value
+        if (backgroundPermissionOwner == current.connectionId && current.connected && current.backgroundEnabled) {
+            model.setBackgroundRecording(true)
+        }
         backgroundPermissionOwner=null
     }
     fun enableBackground() {
+        model.setBackgroundRecording(true)
+        if (!model.ui.value.connected) return
         val needed=mutableListOf<String>()
         if(context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)!=PackageManager.PERMISSION_GRANTED)needed+=Manifest.permission.BLUETOOTH_CONNECT
         if(context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)needed+=Manifest.permission.POST_NOTIFICATIONS
-        if(needed.isEmpty())model.setBackgroundRecording(true)
-        else { backgroundPermissionOwner=state.connectionId;backgroundPermissions.launch(needed.toTypedArray()) }
+        if (needed.isNotEmpty()) {
+            backgroundPermissionOwner = state.connectionId
+            backgroundPermissions.launch(needed.toTypedArray())
+        }
     }
     LaunchedEffect(state.connectionId,state.connected,state.backgroundPermissionsPending,state.appVisible) {
         if(state.connected && state.backgroundPermissionsPending && state.appVisible) {
@@ -130,7 +137,8 @@ private val sessionIdsSaver=listSaver<List<String>,String>(save={it},restore={it
                                         onConnectLast=::reconnectLastAdapter,
                                         onEnable={runCatching{enableBluetooth.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))}.onFailure{model.exportResult("Предоставьте разрешение Bluetooth перед включением: ${it.message}")}},
                                         onSettings={runCatching{context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))}.onFailure{model.exportResult("Настройки Bluetooth недоступны: ${it.message}")}},
-                                        onBackground={if(state.backgroundRequested)model.setBackgroundRecording(false)else enableBackground()})
+                                        onBackground={enabled -> if (enabled) enableBackground() else model.setBackgroundRecording(false)},
+                                        onRetryBackground=::enableBackground)
                                     1 -> Dashboard(state,model){selectPage(0)}
                                     2 -> DtcScreen(state,model){selectPage(0)}
                                     3 -> PidScreen(state,model){selectPage(0)}
@@ -159,7 +167,7 @@ private val sessionIdsSaver=listSaver<List<String>,String>(save={it},restore={it
 @Composable private fun DeviceCard(device:AdapterDevice,enabled:Boolean,model:DiagnosticsViewModel,ble:Boolean){
     OutlinedCard(Modifier.fillMaxWidth().padding(vertical=4.dp)) {Column(Modifier.padding(12.dp)){Text(device.title,fontWeight=FontWeight.Bold);Text("${device.address} · ${device.rssi?.let{"$it dBm"} ?: "сопряжён"}",fontFamily=FontFamily.Monospace,fontSize=11.sp);OutlinedButton(onClick={if(ble)model.connectBle(device.address)else model.connectSpp(device.address)},enabled=enabled){Text(if(ble)"Обнаружить GATT" else "Подключить Classic SPP")}}}
 }
-@Composable private fun ConnectionScreen(s:DiagnosticState,devices:List<AdapterDevice>,m:DiagnosticsViewModel,onPermissions:()->Unit,onConnectLast:()->Unit,onEnable:()->Unit,onSettings:()->Unit,onBackground:()->Unit){
+@Composable private fun ConnectionScreen(s:DiagnosticState,devices:List<AdapterDevice>,m:DiagnosticsViewModel,onPermissions:()->Unit,onConnectLast:()->Unit,onEnable:()->Unit,onSettings:()->Unit,onBackground:(Boolean)->Unit,onRetryBackground:()->Unit){
     var scenario by rememberSaveable { mutableStateOf(ElmSimulator.Scenario.LEGACY_KWP) }
     val canConnect=!s.busy && !s.connected
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -203,8 +211,17 @@ private val sessionIdsSaver=listSaver<List<String>,String>(save={it},restore={it
         TechnicalDetails("connection-settings","Настройки соединения и фона") {
             ToggleSetting("Автовосстановление",s.autoReconnect){m.setAutoReconnect(it)}
             ToggleSetting("Пауза через 3 мин после остановки двигателя", s.autoPauseOnEngineStop, m::setAutoPauseOnEngineStop)
-            Text(when{s.backgroundActive->"Фоновая запись включена";s.backgroundRequested->"Фоновая служба запускается…";else->"Фоновая запись выключена"})
-            OutlinedButton(onClick=onBackground,enabled=s.backgroundRequested || (s.connected&&s.recording!=null&&s.dataSource!="recording")){Text(if(s.backgroundRequested)"Выключить фон"else"Включить фон")}
+            ToggleSetting("Фоновая запись", s.backgroundEnabled, onBackground)
+            Text(when {
+                s.backgroundActive -> "Фоновая запись включена"
+                s.backgroundRequested -> "Фоновая служба запускается…"
+                s.backgroundEnabled && s.backgroundError != null -> "Фоновая служба не запущена"
+                s.backgroundEnabled -> "Фоновая служба запускается при записи сеанса"
+                else -> "Фоновая запись выключена"
+            })
+            if (s.backgroundEnabled && s.backgroundError != null && s.connected && s.recording != null) {
+                OutlinedButton(onClick = onRetryBackground) { Text("Повторить запуск фона") }
+            }
             Text("Без фоновой службы опрос при сворачивании приостанавливается.",style=MaterialTheme.typography.bodySmall)
         }
         s.backgroundError?.let{Text(it,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)}

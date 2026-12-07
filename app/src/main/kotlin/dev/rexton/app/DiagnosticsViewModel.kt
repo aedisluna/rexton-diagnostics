@@ -33,7 +33,14 @@ data class LocalDiscoveryProgress(
 
 internal val DiagnosticState.hasLocalDiscoverySession: Boolean get() =
     connected && legacyProfile && protocolNumber == 5 && dataSource != "recording" &&
-        kwpBlocks.any { KwpResponses.baseCommand(it.reply.command) == LegacyKwpCommand.BLOCK_B0 && it.status == "RAW_RECEIVED" }
+        kwpBlocks.any { block ->
+            block.status == "RAW_RECEIVED" && KwpPollingBlock.entries.any {
+                it.command == KwpResponses.baseCommand(block.reply.command)
+            }
+        }
+
+internal val DiagnosticState.kwpCycleBlocks: Set<KwpPollingBlock> get() =
+    if (coldStart) KwpPollingBlock.standardCycle else KwpPollingBlock.cycle(kwpPollingBlocks)
 
 data class DiagnosticState(
     val vehicleProfile:VehicleProfile=VehicleProfile(),val profileSaving:Boolean=false,val profileStatus:String?=null,val profileError:String?=null,
@@ -56,14 +63,14 @@ data class DiagnosticState(
     val coldGlowCoverage: ColdGlowCoverage? = null,
     val rpmMinStep: Double? = null,
     val rpmNonMultipleOf32: Boolean = false,
-    val kwpPollingMode: KwpPollingMode = KwpPollingMode.FAST, val kwpCycleMs: Double? = null,
+    val kwpPollingMode: KwpPollingMode = KwpPollingMode.FAST, val kwpPollingBlocks: Set<KwpPollingBlock> = KwpPollingBlock.all, val kwpCycleMs: Double? = null,
     val ecuStatus: String = "Ответ ECU не проверен", val legacyProfile: Boolean = false, val legacyRunning: Boolean = false, val kwpBlocks: List<KwpBlock> = emptyList(),
     val transport: String = "", val simulator: Boolean = false, val dataSource: String = "vehicle", val identity: String = "", val protocol: String = "Не определён", val protocolNumber: Int? = null,
     val channels: List<GattChannel> = emptyList(), val bonded: List<AdapterDevice> = emptyList(), val logs: List<String> = emptyList(),
     val readings: List<Reading> = emptyList(), val support: List<Support> = emptyList(), val dtcs: List<Dtc> = emptyList(),
     val kwpDtcRead: KwpDtcRead? = null, val dtcClearStatus: String? = null,
     val dtcStatus: Map<String,String> = emptyMap(), val polling: Boolean = false, val recording: String? = null,
-    val backgroundRequested: Boolean = false, val backgroundActive: Boolean = false, val backgroundError: String? = null, val appVisible: Boolean = false, val commandInFlight: Boolean = false,
+    val backgroundEnabled: Boolean = true, val backgroundRequested: Boolean = false, val backgroundActive: Boolean = false, val backgroundError: String? = null, val appVisible: Boolean = false, val commandInFlight: Boolean = false,
     val exporting: Boolean = false, val exportStatus: String? = null, val exportError: String? = null,
     val sessions: List<SavedSession> = emptyList(), val error: String? = null, val manualVariant: String = "UNKNOWN", val manualEcu: String? = null,
     val localDiscovery: LocalDiscoveryProgress? = null,

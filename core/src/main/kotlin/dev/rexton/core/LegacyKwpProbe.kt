@@ -19,17 +19,42 @@ enum class KwpPollingMode(val cycleDelayMs: Long, val singleResponse: Boolean) {
     FAST(0,true), COMPATIBLE(0,false), SLOW(1000,false)
 }
 
+enum class KwpPollingBlock(val command: LegacyKwpCommand, private val fast: LegacyKwpCommand = command) {
+    B0(LegacyKwpCommand.BLOCK_B0, LegacyKwpCommand.BLOCK_B0_ONE_REPLY),
+    B1(LegacyKwpCommand.BLOCK_B1, LegacyKwpCommand.BLOCK_B1_ONE_REPLY),
+    B2(LegacyKwpCommand.BLOCK_B2);
+
+    fun request(mode: KwpPollingMode): LegacyKwpCommand = if (mode.singleResponse) fast else command
+
+    companion object {
+        val standardCycle = setOf(B0, B1)
+        val all = entries.toSet()
+
+        fun cycle(selection: Set<KwpPollingBlock>): Set<KwpPollingBlock> =
+            (selection - B2).ifEmpty { selection }
+    }
+}
+
 data class KwpBlock(val reply: ElmReply, val messages: List<ObdMessage>, val status: String, val issues: List<String>)
-data class KwpProbeReport(val ecuResponded: Boolean, val detail: String, val blocks: List<KwpBlock>) {
-    private val requiredBlocks = blocks.filterNot { it.reply.command == LegacyKwpCommand.BLOCK_B2 }
-    val complete: Boolean get() = requiredBlocks.size==2 && requiredBlocks.all { it.status=="RAW_RECEIVED" }
-    val singleResponseEligible: Boolean get() = complete && requiredBlocks.all{it.messages.size==1}
+data class KwpProbeReport(
+    val ecuResponded: Boolean,
+    val detail: String,
+    val blocks: List<KwpBlock>,
+    val requested: Set<KwpPollingBlock> = KwpPollingBlock.standardCycle
+) {
+    private val required = requested.map { it.command }.toSet()
+    private val responses = blocks.filter { KwpResponses.baseCommand(it.reply.command) in required }
+    val complete: Boolean get() = required.isNotEmpty() && responses.size == required.size &&
+        responses.map { KwpResponses.baseCommand(it.reply.command) }.toSet() == required &&
+        responses.all { it.status == "RAW_RECEIVED" }
+    val singleResponseEligible: Boolean get() = complete && responses.all {
+        it.reply.command == LegacyKwpCommand.BLOCK_B2 || it.messages.size == 1
+    }
 }
 
 class LegacyKwpProbe(private val query: suspend (ElmRequest) -> ElmReply, private val onBlock: (KwpBlock) -> Unit = {}) {
-    suspend fun run(stop: () -> Boolean = { false }): KwpProbeReport {
-        val blocks = mutableListOf<KwpBlock>()
-        fun finish(text: String) = KwpProbeReport(blocks.any { it.status == "RAW_RECEIVED" }, text, blocks.toList())
+    suspend fun run(requested: Set<KwpPollingBlock> = KwpPollingBlock.standardCycle, stop: () -> Boolean = { false }): KwpProbeReport {
+        fun finish(text: String) = KwpProbeReport(false, text, emptyList(), requested)
         for (cmd in listOf(Command.RESET, Command.ECHO_OFF, Command.LINEFEED_OFF, Command.HEADERS_ON, Command.SPACES_OFF,
             LegacyKwpCommand.PROTOCOL, LegacyKwpCommand.LONG_MESSAGES, LegacyKwpCommand.HEADER,
             LegacyKwpCommand.RESPONSE_TIME, LegacyKwpCommand.NO_AUTO_WAKEUP, LegacyKwpCommand.BAUD, LegacyKwpCommand.FAST_INIT)) {
@@ -53,24 +78,31 @@ class LegacyKwpProbe(private val query: suspend (ElmRequest) -> ElmReply, privat
                 return finish("K-line: нет подтверждения ${cmd.wire}; ${r.body}. Данные ECU не получены")
             }
         }
-        return readCycle(stop=stop)
+        return readCycle(requested = requested, stop = stop)
     }
-    suspend fun readCycle(mode: KwpPollingMode = KwpPollingMode.COMPATIBLE, stop: () -> Boolean = { false }): KwpProbeReport {
-        val blocks=mutableListOf<KwpBlock>()
-        fun finish(text: String)=KwpProbeReport(blocks.any{it.status=="RAW_RECEIVED"},text,blocks.toList())
+    suspend fun readCycle(
+        mode: KwpPollingMode = KwpPollingMode.COMPATIBLE,
+        requested: Set<KwpPollingBlock> = KwpPollingBlock.standardCycle,
+        stop: () -> Boolean = { false }
+    ): KwpProbeReport {
+        val blocks = mutableListOf<KwpBlock>()
+        fun finish(text: String) = KwpProbeReport(blocks.any { it.status == "RAW_RECEIVED" }, text, blocks.toList(), requested)
         if(stop())return finish("Остановлено перед циклом")
         if(mode.cycleDelayMs>0)delay(mode.cycleDelayMs)
-        val commands=if(mode.singleResponse)listOf(LegacyKwpCommand.BLOCK_B0_ONE_REPLY,LegacyKwpCommand.BLOCK_B1_ONE_REPLY)
-            else listOf(LegacyKwpCommand.BLOCK_B0,LegacyKwpCommand.BLOCK_B1)
+        val ordered = KwpPollingBlock.entries.filter { it in requested }
+        if (ordered.isEmpty()) return finish("Блоки опроса не выбраны")
+        val commands = ordered.map { it.request(mode) }
         for(cmd in commands) {
             if(stop())return finish("Остановлено после текущего ответа; сохранён частичный результат")
             delay(20)
             if(stop())return finish("Остановлено до следующей команды")
             val block=KwpResponses.parse(query(cmd))
             blocks+=block;onBlock(block)
-            if(KwpResponses.baseCommand(cmd)==LegacyKwpCommand.BLOCK_B0 && block.status!="RAW_RECEIVED")return finish("K-line: не получен проверенный ответ 61B0 от ECU 10. Сырые данные сохранены")
+            if (block.status != "RAW_RECEIVED") {
+                return finish("K-line: ${cmd.wire} · ${block.status}. Сырые данные сохранены")
+            }
         }
-        return finish(if(blocks.all{it.status=="RAW_RECEIVED"})"ECU 10 ответил на B0/B1. Предварительные показания доступны на панели; вариант ECU не установлен"else"ECU 10 ответил на 21B0; остальные блоки получены частично. Смотрите статусы и raw")
+        return finish("ECU 10 ответил на ${ordered.joinToString("/")}. Предварительные показания доступны на панели")
     }
 
     suspend fun readB2(): KwpBlock = KwpResponses.parse(query(LegacyKwpCommand.BLOCK_B2)).also(onBlock)

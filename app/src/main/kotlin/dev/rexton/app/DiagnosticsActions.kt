@@ -38,6 +38,7 @@ interface DiagnosticsActions {
     fun stopPassiveDiagnostics()
     fun stopLocalDiscovery()
     fun setKwpPollingMode(mode: KwpPollingMode)
+    fun setKwpPollingBlock(block: KwpPollingBlock, enabled: Boolean)
     fun stopLegacy()
     fun restoreStandard()
     fun scanDtc()

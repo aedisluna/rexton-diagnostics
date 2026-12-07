@@ -19,13 +19,17 @@ class RecordingService : Service() {
     private var lastAcquire=0L
     override fun onBind(intent: Intent?) = null
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when(intent?.action) {
-            ACTION_STOP -> { session.disconnect();stopSelf();return START_NOT_STICKY }
-            ACTION_PAUSE -> { session.pausePolling();return START_NOT_STICKY }
-            ACTION_START -> epoch=intent.getLongExtra(EXTRA_EPOCH,-1L)
-            else -> { stopSelf();return START_NOT_STICKY }
+        val requestEpoch = when (intent?.action) {
+            ACTION_STOP -> { session.disconnect(); stopSelf(startId); return START_NOT_STICKY }
+            ACTION_PAUSE -> { session.pausePolling(); return START_NOT_STICKY }
+            ACTION_START -> intent.getLongExtra(EXTRA_EPOCH, -1L)
+            else -> { stopSelf(startId); return START_NOT_STICKY }
         }
-        if(epoch!=session.backgroundRequestId || !session.ui.value.backgroundRequested){stopSelf();return START_NOT_STICKY}
+        if (requestEpoch != session.backgroundRequestId || !session.ui.value.backgroundRequested) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        epoch = requestEpoch
         try {
             val manager=getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(NotificationChannel(CHANNEL,"Диагностическая запись",NotificationManager.IMPORTANCE_LOW).apply{description="Статус фоновой записи и управление соединением"})
@@ -36,7 +40,7 @@ class RecordingService : Service() {
             observer?.cancel()
             observer=scope.launch {
                 session.ui.map{Triple(it.backgroundRequested,RecordingPolicy.notificationText(it),RecordingPolicy.needsWakeLock(it))}.distinctUntilChanged().collect { (requested,_,_) ->
-                    if(!requested || epoch!=session.backgroundRequestId)stopSelf()
+                    if(!requested || requestEpoch!=session.backgroundRequestId)stopSelf(startId)
                     else {
                         if(checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)manager.notify(NOTIFICATION,notification(session.ui.value))
                         updateWakeLock()
