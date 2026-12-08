@@ -4,9 +4,13 @@ import kotlinx.coroutines.CancellationException
 
 /** Fixed ECU 10 commands observed in the supplied vehicle trace, not a profile-script interpreter. */
 enum class KwpDtcCommand(override val wire: String, override val timeoutMs: Long,
-    override val retryable: Boolean, override val responsePendingService: Int) : ElmRequest {
+    override val retryable: Boolean, override val responsePendingService: Int,
+    internal val clearGroup: Int? = null) : ElmRequest {
     READ("1802FF00",7000,true,0x18),
-    CLEAR("14FF00",15000,false,0x14)
+    CLEAR("14FF00",15000,false,0x14,0xFF00),
+    CLEAR_POWERTRAIN("140000",15000,false,0x14,0x0000);
+
+    val isClear: Boolean get() = clearGroup != null
 }
 
 data class KwpDtcRead(val reply: ElmReply, val status: String, val codes: List<Dtc>,
@@ -14,6 +18,13 @@ data class KwpDtcRead(val reply: ElmReply, val status: String, val codes: List<D
     val valid: Boolean get() = status == "LIST_RECEIVED"
 }
 data class KwpClearAck(val acknowledged: Boolean, val rejected: Boolean, val detail: String)
+data class KwpClearExchange(val command: KwpDtcCommand, val reply: ElmReply?, val acknowledgement: KwpClearAck) {
+    val status: String get() = when {
+        acknowledgement.acknowledged -> "ACKNOWLEDGED"
+        acknowledgement.rejected -> "REJECTED"
+        else -> "OUTCOME_UNKNOWN"
+    }
+}
 enum class KwpClearStatus { NOT_ALLOWED, PRE_READ_FAILED, NO_CODES, REJECTED, OUTCOME_UNKNOWN,
     VERIFIED_EMPTY, ACKNOWLEDGED_CODES_PRESENT, READBACK_UNCONFIRMED }
 data class KwpClearResult(val status: KwpClearStatus, val before: KwpDtcRead? = null,
@@ -54,13 +65,23 @@ object KwpDtcParser {
         return KwpDtcRead(reply,"LIST_RECEIVED",codes.distinct(),p.messages,"Получен список ECU 10; биты OEM-статуса пока не интерпретируются")
     }
     fun clear(reply: ElmReply): KwpClearAck {
-        if(reply.command!=KwpDtcCommand.CLEAR || reply.status!=ReplyStatus.OK)return KwpClearAck(false,false,"Результат стирания не подтверждён")
+        val command = reply.command
+        val group = (command as? KwpDtcCommand)?.clearGroup
+        if (group == null || reply.status != ReplyStatus.OK) {
+            return KwpClearAck(false, false, "Результат стирания не подтверждён")
+        }
         val p=ObdParser.parse(reply.body,5)
         if(p.issues.isNotEmpty() || p.messages.isEmpty() || p.messages.any{!verified(it)})return KwpClearAck(false,false,"Кадр подтверждения не проверен")
         val terminal=p.messages.filterNot{it.payload==listOf(0x7F,0x14,0x78)}
         if(terminal.isEmpty())return KwpClearAck(false,false,"Только ожидание 7F1478; подтверждения стирания нет")
-        if(terminal.all{it.payload==listOf(0x54,0xFF,0x00)})return KwpClearAck(true,false,"ECU подтвердил 14FF00; требуется повторное чтение")
-        if(terminal.all{it.payload.size==3 && it.payload.take(2)==listOf(0x7F,0x14)})return KwpClearAck(false,true,"ECU отклонил стирание: "+terminal.joinToString("; "){it.payload.joinToString(""){b->"%02X".format(b)}})
+        val expected = listOf(0x54, group shr 8, group and 0xFF)
+        if (terminal.all { it.payload == expected }) {
+            return KwpClearAck(true, false, "ECU подтвердил ${command.wire}")
+        }
+        if (terminal.all { it.payload.size == 3 && it.payload.take(2) == listOf(0x7F, 0x14) }) {
+            val responses = terminal.joinToString(", ") { it.payload.joinToString("") { b -> "%02X".format(b) } }
+            return KwpClearAck(false, true, "ECU отклонил ${command.wire} (ответ $responses)")
+        }
         return KwpClearAck(false,false,"Неоднозначный ответ стирания")
     }
 }
@@ -68,22 +89,72 @@ object KwpDtcParser {
 class KwpDtcService(private val query: suspend (ElmRequest)->ElmReply) {
     suspend fun read(): KwpDtcRead = KwpDtcParser.read(query(KwpDtcCommand.READ))
     suspend fun clear(confirmed: Boolean, stillCurrent: ()->Boolean,
-        saveBefore: (KwpDtcRead)->Unit): KwpClearResult {
+        saveBefore: (KwpDtcRead) -> Unit, includePowertrain: Boolean = false,
+        onClearExchange: (KwpClearExchange) -> Unit = {}): KwpClearResult {
         if(!confirmed || !stillCurrent())return KwpClearResult(KwpClearStatus.NOT_ALLOWED,detail="Нет подтверждения стирания или сеанс уже недействителен")
         val before=read()
         if(!before.valid)return KwpClearResult(KwpClearStatus.PRE_READ_FAILED,before,detail="Сначала нужен подтверждённый список DTC")
         if(before.codes.isEmpty())return KwpClearResult(KwpClearStatus.NO_CODES,before,detail="В полученном списке нет кодов; команда очистки не отправлена")
         saveBefore(before) // Persistence failure prevents transmission of CLEAR.
         if(!stillCurrent())return KwpClearResult(KwpClearStatus.NOT_ALLOWED,before,detail="Сеанс или подтверждение уже недействительны")
-        val reply=try { query(KwpDtcCommand.CLEAR) }
-        catch(e:CancellationException){throw e}
-        catch(e:Exception){return KwpClearResult(KwpClearStatus.OUTCOME_UNKNOWN,before,detail="Результат стирания неизвестен: ${e.message}. Автоматического повтора нет")}
-        val ack=KwpDtcParser.clear(reply)
-        if(!ack.acknowledged)return KwpClearResult(if(ack.rejected)KwpClearStatus.REJECTED else KwpClearStatus.OUTCOME_UNKNOWN,before,reply,detail=ack.detail)
-        if(!stillCurrent())return KwpClearResult(KwpClearStatus.READBACK_UNCONFIRMED,before,reply,detail="ECU подтвердил команду; сеанс прерван до повторного чтения")
-        val after=try { read() } catch(e:CancellationException){throw e} catch(e:Exception){return KwpClearResult(KwpClearStatus.READBACK_UNCONFIRMED,before,reply,detail="Команда подтверждена, повторное чтение не удалось: ${e.message}")}
-        val status=when { !after.valid->KwpClearStatus.READBACK_UNCONFIRMED;after.codes.isEmpty()->KwpClearStatus.VERIFIED_EMPTY;else->KwpClearStatus.ACKNOWLEDGED_CODES_PRESENT }
-        val detail=when(status) { KwpClearStatus.VERIFIED_EMPTY->"После подтверждённой команды получен пустой список DTC";KwpClearStatus.ACKNOWLEDGED_CODES_PRESENT->"Команда подтверждена; повторное чтение вернуло ${after.codes.size} кодов";else->"Команда подтверждена; результат повторного чтения не подтверждён" }
-        return KwpClearResult(status,before,reply,after,detail)
+        val primary = sendClear(KwpDtcCommand.CLEAR).also(onClearExchange)
+        val reply = primary.reply
+        if (!primary.acknowledgement.acknowledged) {
+            val status = if (primary.acknowledgement.rejected) KwpClearStatus.REJECTED else KwpClearStatus.OUTCOME_UNKNOWN
+            return KwpClearResult(status, before, reply, detail = primary.acknowledgement.detail)
+        }
+        if (!stillCurrent()) {
+            val next = if (includePowertrain) "140000 и повторного чтения" else "повторного чтения"
+            return KwpClearResult(KwpClearStatus.READBACK_UNCONFIRMED, before, reply,
+                detail = "ECU подтвердил 14FF00. Сеанс прерван до $next")
+        }
+
+        val prefix = if (includePowertrain) {
+            val powertrain = sendClear(KwpDtcCommand.CLEAR_POWERTRAIN).also(onClearExchange)
+            val acknowledgement = powertrain.acknowledgement
+            val summary = "ECU подтвердил 14FF00. ${acknowledgement.detail}"
+            if (!acknowledgement.acknowledged && !acknowledgement.rejected) {
+                return KwpClearResult(KwpClearStatus.OUTCOME_UNKNOWN, before, reply, detail = summary)
+            }
+            if (!stillCurrent()) {
+                return KwpClearResult(KwpClearStatus.READBACK_UNCONFIRMED, before, reply,
+                    detail = "$summary. Сеанс прерван до повторного чтения")
+            }
+            "$summary. "
+        } else ""
+        val after = try {
+            read()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return KwpClearResult(KwpClearStatus.READBACK_UNCONFIRMED, before, reply,
+                detail = "${prefix}Повторное чтение не удалось (${e.message})")
+        }
+        val status = when {
+            !after.valid -> KwpClearStatus.READBACK_UNCONFIRMED
+            after.codes.isEmpty() -> KwpClearStatus.VERIFIED_EMPTY
+            else -> KwpClearStatus.ACKNOWLEDGED_CODES_PRESENT
+        }
+        val detail = when (status) {
+            KwpClearStatus.VERIFIED_EMPTY -> "Повторное чтение вернуло пустой список DTC"
+            KwpClearStatus.ACKNOWLEDGED_CODES_PRESENT -> "Повторное чтение вернуло ${after.codes.size} кодов"
+            else -> "Результат повторного чтения не подтверждён"
+        }
+        return KwpClearResult(status, before, reply, after, prefix + detail)
+    }
+
+    private suspend fun sendClear(command: KwpDtcCommand): KwpClearExchange {
+        val reply = try {
+            query(command)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return KwpClearExchange(command, null,
+                KwpClearAck(false, false, "Результат ${command.wire} неизвестен (${e.message}). Автоматического повтора нет"))
+        }
+        val ack = if (reply.command == command) KwpDtcParser.clear(reply)
+            else KwpClearAck(false, false, "Получен ответ на другой запрос")
+        return KwpClearExchange(command, reply, if (ack.acknowledged || ack.rejected) ack else
+            ack.copy(detail = "Результат ${command.wire} неизвестен. ${ack.detail}"))
     }
 }

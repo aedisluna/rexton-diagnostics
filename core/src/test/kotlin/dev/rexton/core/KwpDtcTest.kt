@@ -33,6 +33,14 @@ class KwpDtcTest {
     @Test fun rejectsConflictingStatusAndMixedRejection(){for(body in listOf(codes+"\n"+frame(0x58,1,1,2,0x20),codes+"\n"+frame(0x7F,0x18,0x12))){assertFalse(KwpDtcParser.read(reply(KwpDtcCommand.READ,body)).valid)}}
     @Test fun supportsPendingBeforeFinalRead(){val r=KwpDtcParser.read(reply(KwpDtcCommand.READ,frame(0x7F,0x18,0x78)+"\n"+codes));assertTrue(r.valid)}
     @Test fun clearRequiresExactEchoAndFinalPositive(){assertTrue(KwpDtcParser.clear(reply(KwpDtcCommand.CLEAR,List(3){pending}.plus(ack).joinToString("\n"))).acknowledged);for(body in listOf(pending,frame(0x54),frame(0x54,0xFF,0xFF),ack.dropLast(2)+"00")){assertFalse(KwpDtcParser.clear(reply(KwpDtcCommand.CLEAR,body)).acknowledged)}}
+    @Test fun clearAcknowledgementsMustEchoTheExactGroup() {
+        val powertrain = KwpDtcCommand.CLEAR_POWERTRAIN
+        val powertrainAck = "83F110540000D8"
+        assertTrue(KwpDtcParser.clear(reply(powertrain, "$pending\n$powertrainAck")).acknowledged)
+        assertFalse(KwpDtcParser.clear(reply(powertrain, ack)).acknowledged)
+        assertFalse(KwpDtcParser.clear(reply(KwpDtcCommand.CLEAR, powertrainAck)).acknowledged)
+    }
+
     @Test fun clearRejectsNegativeAndKeepsMixedOutcomeUnknown(){val negative=frame(0x7F,0x14,0x22);assertTrue(KwpDtcParser.clear(reply(KwpDtcCommand.CLEAR,negative)).rejected);val mixed=KwpDtcParser.clear(reply(KwpDtcCommand.CLEAR,negative+"\n"+ack));assertFalse(mixed.acknowledged);assertFalse(mixed.rejected)}
     @Test fun rejectsEmptyCombinedWithNonemptyList(){assertFalse(KwpDtcParser.read(reply(KwpDtcCommand.READ,empty+"\n"+codes)).valid)}
     @Test fun acceptsExtendedLengthKwpDtcFrame(){
@@ -62,6 +70,80 @@ class KwpDtcTest {
         val r=s.clear(true,{true},{assertEquals(2,it.codes.size);saved=true})
         assertEquals(KwpClearStatus.VERIFIED_EMPTY,r.status);assertEquals(listOf(KwpDtcCommand.READ,KwpDtcCommand.CLEAR,KwpDtcCommand.READ),sent)
     }
+    @Test fun selectedPowertrainClearRunsOnceAfterVerifiedPrimaryClear() = runTest {
+        val engine = ElmEngine(ElmSimulator(backgroundScope, ElmSimulator.Scenario.LEGACY_KWP_STOPPED), backgroundScope)
+        try {
+            assertTrue(LegacyKwpProbe(query = { engine.execute(it) }).run().complete)
+            val sent = mutableListOf<ElmRequest>()
+            val exchanges = mutableListOf<KwpClearExchange>()
+            val service = KwpDtcService {
+                sent += it
+                engine.execute(it)
+            }
+            val result = service.clear(true, { true }, { assertTrue(it.valid) }, includePowertrain = true,
+                onClearExchange = { exchanges += it })
+            assertEquals(KwpClearStatus.VERIFIED_EMPTY, result.status)
+            assertEquals(listOf("1802FF00", "14FF00", "140000", "1802FF00"), sent.map { it.wire })
+            assertEquals(listOf("ACKNOWLEDGED", "ACKNOWLEDGED"), exchanges.map { it.status })
+            assertEquals(listOf("14FF00", "140000"), exchanges.map { it.command.wire })
+        } finally {
+            engine.close()
+        }
+    }
+
+    @Test fun powertrainRejectionAllowsReadbackButUnknownOutcomeStopsTheSequence() = runTest {
+        val negative = frame(0x7F, 0x14, 0x22)
+        for ((response, expected) in listOf(
+            negative to KwpClearStatus.VERIFIED_EMPTY,
+            pending to KwpClearStatus.OUTCOME_UNKNOWN,
+            ack to KwpClearStatus.OUTCOME_UNKNOWN
+        )) {
+            val sent = mutableListOf<ElmRequest>()
+            var read = 0
+            val exchanges = mutableListOf<KwpClearExchange>()
+            val service = KwpDtcService { command ->
+                sent += command
+                reply(command, when (command) {
+                    KwpDtcCommand.READ -> if (read++ == 0) codes else empty
+                    KwpDtcCommand.CLEAR -> ack
+                    KwpDtcCommand.CLEAR_POWERTRAIN -> response
+                    else -> error("Unexpected command $command")
+                })
+            }
+            val result = service.clear(true, { true }, {}, includePowertrain = true,
+                onClearExchange = { exchanges += it })
+            assertEquals(expected, result.status)
+            assertEquals("ACKNOWLEDGED", exchanges.first().status)
+            assertEquals(if (response == negative) "REJECTED" else "OUTCOME_UNKNOWN", exchanges.last().status)
+            val clearSequence = listOf("1802FF00", "14FF00", "140000")
+            assertEquals(if (response == negative) clearSequence + "1802FF00" else clearSequence, sent.map { it.wire })
+        }
+    }
+
+    @Test fun rejectedPrimaryNeverUnlocksPowertrainClear() = runTest {
+        val sent = mutableListOf<ElmRequest>()
+        val service = KwpDtcService {
+            sent += it
+            reply(it, if (it == KwpDtcCommand.READ) codes else frame(0x7F, 0x14, 0x22))
+        }
+        val result = service.clear(true, { true }, {}, includePowertrain = true)
+        assertEquals(KwpClearStatus.REJECTED, result.status)
+        assertEquals(listOf("1802FF00", "14FF00"), sent.map { it.wire })
+    }
+
+    @Test fun cancelledSessionAfterPrimaryAckPreventsPowertrainAndReadback() = runTest {
+        val sent = mutableListOf<ElmRequest>()
+        var current = true
+        val service = KwpDtcService {
+            sent += it
+            reply(it, if (it == KwpDtcCommand.READ) codes else ack)
+        }
+        val result = service.clear(true, { current }, {}, includePowertrain = true,
+            onClearExchange = { current = false })
+        assertEquals(KwpClearStatus.READBACK_UNCONFIRMED, result.status)
+        assertEquals(listOf("1802FF00", "14FF00"), sent.map { it.wire })
+    }
+
     @Test fun snapshotWriteFailurePreventsClear()=runTest {
         val sent=mutableListOf<ElmRequest>();val s=KwpDtcService{sent+=it;reply(it,codes)}
         try{s.clear(true,{true},{throw IOException("disk full")});fail("must propagate")}catch(_:IOException){}
@@ -84,11 +166,24 @@ class KwpDtcTest {
         var reads=0;val s=KwpDtcService{if(it==KwpDtcCommand.READ && reads++>0)throw IOException("lost");reply(it,if(it==KwpDtcCommand.CLEAR)ack else codes)}
         assertEquals(KwpClearStatus.READBACK_UNCONFIRMED,s.clear(true,{true},{}).status)
     }
-    @Test fun clearStoppedIsNotRetriedByEngine()=runTest {
-        val ch=Channel<ByteArray>(Channel.UNLIMITED);var writes=0
-        val t=object:ElmTransport{override val name="test";override val incoming=ch.receiveAsFlow();override suspend fun write(bytes:ByteArray){writes++;ch.send("STOPPED>".toByteArray())};override fun close(){ch.close()}}
-        val e=ElmEngine(t,backgroundScope,retryCount=4)
-        assertEquals(ReplyStatus.STOPPED,e.execute(KwpDtcCommand.CLEAR).status);assertEquals(1,writes);e.close()
+    @Test fun clearStoppedIsNotRetriedByEngine() = runTest {
+        for (command in listOf(KwpDtcCommand.CLEAR, KwpDtcCommand.CLEAR_POWERTRAIN)) {
+            val ch = Channel<ByteArray>(Channel.UNLIMITED)
+            var writes = 0
+            val transport = object : ElmTransport {
+                override val name = "test"
+                override val incoming = ch.receiveAsFlow()
+                override suspend fun write(bytes: ByteArray) {
+                    writes++
+                    ch.send("STOPPED>".toByteArray())
+                }
+                override fun close() { ch.close() }
+            }
+            val engine = ElmEngine(transport, backgroundScope, retryCount = 4)
+            assertEquals(ReplyStatus.STOPPED, engine.execute(command).status)
+            assertEquals(1, writes)
+            engine.close()
+        }
     }
     @Test fun pendingAcrossPromptsWaitsWithoutResending()=runTest {
         val ch=Channel<ByteArray>(Channel.UNLIMITED);var writes=0;val ids=mutableListOf<Long?>()

@@ -95,6 +95,9 @@ class ElmSimulator(private val scope: CoroutineScope, private val scenario: Scen
             "3E" -> if(legacySession)kwp(listOf(0x7E))else"BUS INIT: ERROR"
             "1802FF00" -> if(legacySession) { if(dtcCleared)kwp(listOf(0x58,0)) else kwp(listOf(0x58,2,0x01,0x02,0x60,0x01,0x33,0x60)) } else "BUS INIT: ERROR"
             "14FF00" -> if(legacySession && scenario in listOf(Scenario.LEGACY_KWP_STOPPED,Scenario.LEGACY_KWP_MOVING,Scenario.LEGACY_KWP_NO_DATA_ONCE,Scenario.LEGACY_KWP_OFFLINE)) { dtcCleared=true;List(3){kwp(listOf(0x7F,0x14,0x78))}.plus(kwp(listOf(0x54,0xFF,0))).joinToString("\r") } else kwp(listOf(0x7F,0x14,0x22))
+            "140000" -> if (legacySession && dtcCleared) {
+                kwp(listOf(0x7F, 0x14, 0x78)) + "\r" + kwp(listOf(0x54, 0x00, 0x00))
+            } else kwp(listOf(0x7F, 0x14, 0x22))
             "21B0", "21B01" -> if(legacySession){
                 val data=MutableList(28){0};data[1]=65;data[12]=70+(legacySamples%10);data[14]=60;data[18]=136;data[21]=if(scenario==Scenario.LEGACY_KWP_MOVING)40 else 0
                 if(scenario==Scenario.COLD_START) {

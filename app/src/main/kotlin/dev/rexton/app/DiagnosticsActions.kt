@@ -42,7 +42,7 @@ interface DiagnosticsActions {
     fun stopLegacy()
     fun restoreStandard()
     fun scanDtc()
-    fun clearKwpDtc(confirmed: Boolean)
+    fun clearKwpDtc(confirmed: Boolean, includePowertrain: Boolean = false)
     fun togglePolling()
     fun pausePolling()
     fun toggleRecording()

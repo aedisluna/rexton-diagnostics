@@ -351,12 +351,31 @@ private fun LocalDiscoveryControls(state: DiagnosticState, actions: DiagnosticsA
 @Composable private fun DtcScreen(s:DiagnosticState,m:DiagnosticsViewModel,onConnection:()->Unit){
     val recordingStart=s.coldStart && s.polling
     var confirmClear by remember(s.connected,s.transport,s.recording,s.dtcs,s.kwpDtcRead?.valid,recordingStart){mutableStateOf(false)}
-    if(confirmClear && s.connected && s.legacyProfile && !s.busy && s.kwpDtcRead?.valid==true)AlertDialog(
-        onDismissRequest={confirmClear=false},title={Text("Стереть ошибки двигателя?")},
-        text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            Text("Список до стирания и результат проверки сохранятся в сессии. Команда отправляется один раз.")
-            Text("Стоп-кадры не сохраняются. Стирание не устраняет причину неисправности.")
-        }},confirmButton={TextButton(colors=ButtonDefaults.textButtonColors(contentColor=MaterialTheme.colorScheme.error),onClick={confirmClear=false;m.clearKwpDtc(confirmed=true)}){Text("Стереть")}},dismissButton={TextButton(onClick={confirmClear=false}){Text("Отмена")}})
+    if (confirmClear && s.connected && s.legacyProfile && !s.busy && s.kwpDtcRead?.valid == true) {
+        var includePowertrain by remember { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text("Стереть ошибки двигателя?") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Приложение сохранит список ошибок до стирания и перечитает его после. Стоп-кадры не сохраняются. Стирание не устраняет причину неисправности.")
+                    ToggleSetting("Дополнительная очистка Powertrain", includePowertrain) { includePowertrain = it }
+                    if (includePowertrain) {
+                        Text("После подтверждения 14 FF 00 отправляется 14 00 00. Влияние на ограничение тяги пока не проверено.",
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    onClick = {
+                        confirmClear = false
+                        m.clearKwpDtc(confirmed = true, includePowertrain = includePowertrain)
+                    }) { Text("Стереть") }
+            },
+            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Отмена") } }
+        )
+    }
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         item {
             Heading("Ошибки двигателя")

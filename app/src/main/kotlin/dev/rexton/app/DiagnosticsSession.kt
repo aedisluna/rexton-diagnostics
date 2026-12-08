@@ -536,7 +536,9 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
         val selectedEngine=boundEngine ?: engine ?: error("Нет соединения ELM")
         val owner=expectedOwner ?: generation
         if(owner!=generation)throw CancellationException("Соединение заменено")
-        if(command==KwpDtcCommand.CLEAR && (!appInForeground || legacyStop.get()))throw CancellationException("Подтверждение очистки отменено")
+        if (command is KwpDtcCommand && command.isClear && (!appInForeground || legacyStop.get())) {
+            throw CancellationException("Подтверждение очистки отменено")
+        }
         if(!readingAllowed())throw CancellationException("Опрос приостановлен: фоновая служба выключена")
         state.update{it.copy(commandInFlight=true)}
         try {
@@ -1430,7 +1432,7 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
         }
         return change
     }
-    override fun clearKwpDtc(confirmed: Boolean) {
+    override fun clearKwpDtc(confirmed: Boolean, includePowertrain: Boolean) {
         if(state.value.coldStart && state.value.polling)return
         if(!confirmed || !state.value.legacyProfile || state.value.dataSource=="recording" || state.value.kwpDtcRead?.valid!=true || state.value.dtcs.isEmpty())return
         perform("Подготовка стирания DTC двигателя…",resumePolling=true) {
@@ -1439,14 +1441,34 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
             val bound=engine ?: return@perform
             var sent=false
             val result=try {
-                KwpDtcService{query(it,owner,bound)}.clear(confirmed,{owner==generation && appInForeground && !legacyStop.get() && state.value.connected && state.value.legacyProfile},{before->
-                    check(store.active!=null){"Не удалось сохранить список перед стиранием"}
-                    acceptKwpDtc(before,owner)
-                    store.append(event("dtc_clear_start").put("command",KwpDtcCommand.CLEAR.wire).put("ecu","10").put("pre_clear_codes",JSONArray(before.codes.map{it.code})).put("detail","Пользователь подтвердил стирание DTC; обороты и скорость не ограничивают отправку; повтор команды запрещён"),owner)
-                    clearInFlight=true
-                    dtcMarkerId=marker("dtc_clear_start","Список DTC сохранён; одна отправка CLEAR без повторов")
-                    sent=true
-                })
+                val commands = if (includePowertrain) listOf(KwpDtcCommand.CLEAR, KwpDtcCommand.CLEAR_POWERTRAIN)
+                    else listOf(KwpDtcCommand.CLEAR)
+                KwpDtcService { query(it, owner, bound) }.clear(
+                    confirmed = confirmed,
+                    stillCurrent = {
+                        owner == generation && appInForeground && !legacyStop.get() &&
+                            state.value.connected && state.value.legacyProfile
+                    },
+                    saveBefore = { before ->
+                        check(store.active != null) { "Не удалось сохранить список перед стиранием" }
+                        acceptKwpDtc(before, owner)
+                        store.append(event("dtc_clear_start").put("command", KwpDtcCommand.CLEAR.wire)
+                            .put("ecu", "10").put("pre_clear_codes", JSONArray(before.codes.map { it.code }))
+                            .put("clear_commands", JSONArray(commands.map { it.wire }))
+                            .put("detail", "Пользователь подтвердил стирание DTC. Каждая команда отправляется один раз"), owner)
+                        clearInFlight = true
+                        dtcMarkerId = marker("dtc_clear_start", "Список DTC сохранён. Выбрано ${commands.joinToString { it.wire }}")
+                        sent = true
+                    },
+                    includePowertrain = includePowertrain,
+                    onClearExchange = { exchange ->
+                        store.append(event("dtc_clear_group_result").put("ecu", "10")
+                            .put("command", exchange.command.wire).put("status", exchange.status)
+                            .put("command_id", exchange.reply?.commandId ?: JSONObject.NULL)
+                            .put("raw_text", exchange.reply?.body ?: JSONObject.NULL)
+                            .put("detail", exchange.acknowledgement.detail).exchangeTime(exchange.reply?.timing), owner)
+                    }
+                )
             } catch(e:CancellationException) {
                 if(sent)runCatching{store.append(event("dtc_clear_result").put("status","OUTCOME_UNKNOWN").put("detail","Операция прервана; повторной отправки нет"),owner)}
                 throw e
