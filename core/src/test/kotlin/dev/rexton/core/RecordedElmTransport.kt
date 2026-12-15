@@ -1,4 +1,5 @@
 package dev.rexton.core
+// Offline fixture. Excluded from the APK distributed to the vehicle owner.
 
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope

@@ -18,46 +18,41 @@ import java.util.Locale
 import org.json.JSONObject
 
 @Composable internal fun TimelineControls(s:DiagnosticState,m:DiagnosticsViewModel) {
-    var editing by rememberSaveable{mutableStateOf(false)}
-    var note by rememberSaveable{mutableStateOf("")}
-    var loss by rememberSaveable{mutableStateOf(false)}
+    var note by rememberSaveable(s.recording){mutableStateOf("")}
+    var loss by rememberSaveable(s.recording){mutableStateOf(false)}
     var history by rememberSaveable{mutableStateOf(false)}
-    var experimentSession by rememberSaveable { mutableStateOf<String?>(null) }
+    var experimentSession by rememberSaveable(s.recording) { mutableStateOf<String?>(null) }
     val canAddMarker = s.recording != null && s.dataSource != "recording"
     var selected by rememberSaveable{mutableStateOf<String?>(null)}
     var graphSession by rememberSaveable{mutableStateOf<String?>(null)}
     var graphFocus by rememberSaveable{mutableStateOf<Long?>(null)}
     var graphEvent by rememberSaveable{mutableStateOf<String?>(null)}
     ActionGroup {
-        OutlinedButton(onClick={editing=true},enabled=canAddMarker){Text("Метка события")}
-        TextButton(onClick = { experimentSession = s.recording }, enabled = canAddMarker) { Text("Эксперимент") }
+        OutlinedButton(onClick={experimentSession=s.recording},enabled=canAddMarker){Text("Метка события")}
         TextButton(onClick={history=true},enabled=s.markers.isNotEmpty()){Text("События (${s.markers.size})")}
     }
     if (canAddMarker && experimentSession == s.recording) AlertDialog(
         onDismissRequest = { experimentSession = null },
-        title = { Text("Метки эксперимента") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                experimentMarkerGroups.forEach { (group, markers) ->
-                    Text(group, style = MaterialTheme.typography.titleSmall)
-                    ActionGroup {
-                        markers.forEach { (kind, title) ->
-                            OutlinedButton(onClick = {
-                                m.addMarker(kind, title)
-                                experimentSession = null
-                            }) { Text(title) }
-                        }
+        title = { Text("Метка события") },
+        text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected=loss,onClick={loss=!loss},label={Text("Потеря тяги")})
+            OutlinedTextField(value=note,onValueChange={note=it.take(200)},label={Text("Комментарий")},supportingText={Text("${note.length}/200")})
+            Text("Быстрые метки сохраняются сразу",style=MaterialTheme.typography.labelLarge)
+            val extra = coldStartMarkers.filterKeys { it !in experimentMarkerTitles }
+            val groups = if (s.coldStart && extra.isNotEmpty())
+                listOf("Пуск" to extra) + experimentMarkerGroups else experimentMarkerGroups
+            groups.forEach { (group, markers) ->
+                Text(group, style = MaterialTheme.typography.titleSmall)
+                ActionGroup {
+                    markers.forEach { (kind, title) ->
+                        OutlinedButton(onClick = {
+                            m.addMarker(kind, title)
+                            experimentSession = null
+                        }) { Text(title) }
                     }
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = { experimentSession = null }) { Text("Закрыть") } }
-    )
-    if(editing)AlertDialog(onDismissRequest={editing=false},title={Text("Метка события")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        Text("Сохраним время и последние показания с их временем чтения. Команды в ECU не отправляются.")
-        FilterChip(selected=loss,onClick={loss=!loss},label={Text("Потеря тяги")})
-        OutlinedTextField(value=note,onValueChange={note=it.take(200)},label={Text("Комментарий")},supportingText={Text("${note.length}/200")})
-    }},confirmButton={TextButton(onClick={m.addMarker(if(loss)"power_loss"else"user",note.ifBlank{if(loss)"Потеря тяги"else"Метка пользователя"});editing=false;note="";loss=false}){Text("Сохранить метку")}},dismissButton={TextButton(onClick={editing=false}){Text("Отмена")}})
+    }},confirmButton={TextButton(onClick={m.addMarker(if(loss)"power_loss"else"user",note.ifBlank{if(loss)"Потеря тяги"else"Метка пользователя"});experimentSession=null;note="";loss=false}){Text("Сохранить метку")}},dismissButton={TextButton(onClick={experimentSession=null}){Text("Отмена")}})
     if(history)AlertDialog(onDismissRequest={history=false},title={Text("События текущей сессии")},text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Text("Последние 50 меток. Полная история сохранена в журнале; список DTC в метке означает последнее известное чтение.",style=MaterialTheme.typography.bodySmall)
         s.markers.asReversed().forEach { marker -> TextButton(onClick={selected=marker.id}){Text("${displayTime(marker.timestamp)} · ${marker.title}\n${marker.detail}")} }
@@ -84,7 +79,6 @@ import org.json.JSONObject
                     Text("Время отсчёта: ${row.optString("timestamp")}",style=MaterialTheme.typography.bodySmall)
                 }
             }
-            TechnicalDetails("marker-${marker.id}","Raw, поля и источники"){Text(marker.snapshot,fontFamily=FontFamily.Monospace,style=MaterialTheme.typography.bodySmall)}
         }},confirmButton={TextButton(onClick={selected=null}){Text("Закрыть")}})
     }
     graphSession?.let{id->SessionHistoryDialog(id,m,graphFocus,graphEvent){graphSession=null;graphFocus=null;graphEvent=null}}
@@ -146,7 +140,7 @@ internal fun LazyGridScope.kwpFieldItems(
 }
 
 @Composable private fun KwpFieldValue(field: KwpFieldCandidate) {
-    val label = field.label
+    val label = field.displayLabel()
     when {
         label != null -> Text(label, style = MaterialTheme.typography.titleMedium)
         field.value != null -> ValueAndUnit(field.value, field.unit.orEmpty())
@@ -171,7 +165,7 @@ private fun fieldPosition(field: KwpFieldCandidate) =
                     Text("${fieldPosition(field)} · ${field.raw.joinToString(" ") { "%02X".format(it) }}", fontFamily = FontFamily.Monospace)
                     if (field.bigEndian != null) Text("BE ${field.bigEndian} / LE ${field.littleEndian}")
                     field.formula?.let { Text(it, fontFamily = FontFamily.Monospace) }
-                    Text(field.confidence.name, style = MaterialTheme.typography.labelMedium)
+                    Text(field.confidence.labelRu(), style = MaterialTheme.typography.labelMedium)
                     field.interpretationNote?.let { Text(it) }
                     field.sourceLine?.let { Text("SsangYongTool · DS_Info, строка $it", style = MaterialTheme.typography.bodySmall) }
                     field.sources.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
@@ -182,16 +176,13 @@ private fun fieldPosition(field: KwpFieldCandidate) =
     )
 }
 
-@Composable internal fun EcuComparisonPanel(s:DiagnosticState) {
-    TechnicalDetails("ecu-profile-comparison","Сравнение разметок ECU") {
-        val evidence=remember(s.kwpBlocks){EcuProfileComparison.inspect(s.kwpBlocks)}
-        Text("Приоритетная гипотеза для этого автомобиля — D27DT C2I Euro III. Семейство и версия ЭБУ не определены. Адрес 10 и размеры 28/45 подтверждают разметку ответов, а выбор конкретного блока требует HW/SW или маркировки.")
-        Text("Последние проверенные ответы: B0 ${evidence.b0Bytes ?: "—"} байт, B1 ${evidence.b1Bytes ?: "—"} байт")
-        evidence.layouts.forEach { fit ->
-            Text("Таблица ${fit.sourceId}: минимум ${fit.minimumB0}/${fit.minimumB1} байт · "+when(fit.fits){true->"поля помещаются";false->"не все поля помещаются";null->"не хватает ответов"})
-        }
-        Text("900052/900053 — внутренние номера таблиц SsangYongTool. Их соответствие DCM3.1/3.2 не установлено; совпадение длины не подтверждает ECU.",style=MaterialTheme.typography.bodySmall)
-        Text("B0[18] / 10: ${evidence.voltage18 ?: "—"}; B0[19] / 10: ${evidence.voltage19 ?: "—"}. Сравнение гипотез напряжения, не два измеренных напряжения.")
-        Text("В патенте WO2022037150A1 описан признак по двум соседним байтам, но текст и пример расходятся в нумерации. Для выбора модели он не применяется.",style=MaterialTheme.typography.bodySmall)
-    }
+internal fun MeasurementConfidence.labelRu() = when (this) {
+    MeasurementConfidence.VERIFIED -> "Проверено"
+    MeasurementConfidence.HIGH_CONFIDENCE -> "Высокая уверенность"
+    MeasurementConfidence.CANDIDATE_VALUE -> "Предварительное значение"
+    MeasurementConfidence.UNKNOWN -> "Не установлено"
+    MeasurementConfidence.HYPOTHESIS -> "Гипотеза"
+    MeasurementConfidence.EMPIRICALLY_SUPPORTED -> "Согласуется с записями"
+    MeasurementConfidence.STATIC_SOURCE_SUPPORTED -> "По справочнику"
+    MeasurementConfidence.VEHICLE_VALIDATED -> "Проверено на автомобиле"
 }

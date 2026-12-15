@@ -4,6 +4,15 @@ import java.io.BufferedWriter
 import org.json.JSONArray
 import org.json.JSONObject
 
+private val adapterTransport = Regex("(BLE|Classic SPP) (?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}")
+
+// Keep the adapter address in local connection preferences, outside the event stream.
+internal fun JSONObject.stripTransportAddress() {
+    val value = optString("transport")
+    if (':' !in value) return
+    adapterTransport.matchEntire(value)?.let { put("transport", it.groupValues[1]) }
+}
+
 internal object SessionExport {
     private val columns = listOf(
         "timestamp", "monotonic_nanos", "session_id", "type", "data_source", "command_id",
@@ -31,11 +40,48 @@ internal object SessionExport {
         "b2_research", "glow_coverage", "status_changes", "context_id", "trigger", "trigger_monotonic_ns",
         "trigger_received_at", "mil_source", "mil_coverage", "dtc_response", "connection_state", "pre_ms", "post_ms",
         "requested_before_ms", "requested_after_ms", "post_with_valid_frame_at_10s", "reason_code", "stopped_for_ms",
+        "description_scope", "manual_profile", "manual_edition", "response_verification", "clear_commands", "poll_blocks", "cycle_blocks",
+        "transport", "attempt", "schema_version", "vehicle", "ecu_target", "read_requests", "decoded_values",
+        "b2_command_id", "evidence", "b1_command_id", "engine_state_candidate", "offsets", "raw_values",
+        "b30_a8_prefix_matches", "fuel_summary", "extra_json",
     )
 
-    fun write(writer: BufferedWriter, json: Boolean, readEvents: ((JSONObject) -> Unit) -> Unit) {
+    private val knownColumns = columns.toSet()
+    private val repeatedKeys = listOf(
+        "raw_hex", "obd_payload_hex", "raw_layer", "request_sent_at", "request_sent_monotonic_ns",
+        "response_received_at", "response_received_monotonic_ns", "request_duration_ms",
+        "data_source", "protocol", "profile", "transport"
+    )
+
+    // Keep the frame on the block. Only elide identical fields from its own decoded rows.
+    private fun compact(row: JSONObject, block: JSONObject?) {
+        if (block == null || block.optString("status") != "RAW_RECEIVED" ||
+            row.optLong("command_id", -1) <= 0 || row.optLong("command_id") != block.optLong("command_id") ||
+            row.optLong("connection_epoch", -1) < 0 || row.optLong("connection_epoch") != block.optLong("connection_epoch", -1) ||
+            row.optString("session_id").isBlank() || row.optString("session_id") != block.optString("session_id") ||
+            row.optString("raw_hex").isBlank() || row.optString("raw_hex") != block.optString("raw_hex") ||
+            row.optString("obd_payload_hex") != block.optString("obd_payload_hex")) return
+        repeatedKeys.forEach { key ->
+            if (!row.isNull(key) && row.opt(key) == block.opt(key)) row.remove(key)
+        }
+        row.put("frame_ref", "kwp_block")
+    }
+
+    private fun includeExtraColumns(row: JSONObject) {
+        var extra: JSONObject? = null
+        row.keys().forEach { key ->
+            if (key !in knownColumns) {
+                if (extra == null) extra = JSONObject()
+                extra.put(key, row.opt(key))
+            }
+        }
+        extra?.let { row.put("extra_json", it) }
+    }
+
+    fun write(writer: BufferedWriter, json: Boolean, compactJson: Boolean = false, readEvents: ((JSONObject) -> Unit) -> Unit) {
         if (json) {
-            writer.write("{\"schema_version\":1,\"events\":[\n")
+            val format = if (compactJson) "\"export_mode\":\"compact_v1\"," else ""
+            writer.write("{\"schema_version\":1,${format}\"events\":[\n")
         } else {
             writer.write("\uFEFF")
             writer.write(columns.joinToString(","))
@@ -43,13 +89,21 @@ internal object SessionExport {
         }
 
         var first = true
+        var block: JSONObject? = null
         readEvents { event ->
+            event.stripTransportAddress()
             removeSourceRefs(event)
             if (json) {
+                if (compactJson) when (event.optString("type")) {
+                    "kwp_block" -> block = event
+                    "kwp_reading" -> compact(event, block)
+                    "session_start", "session_end", "kwp_poll_end" -> block = null
+                }
                 if (!first) writer.write(",\n")
                 writer.write(event.toString())
                 first = false
             } else {
+                includeExtraColumns(event)
                 writer.write(columns.joinToString(",") { csv(event.opt(it)) })
                 writer.newLine()
             }

@@ -11,15 +11,12 @@ interface DiagnosticsActions {
     fun setAutoReconnect(enabled: Boolean)
     fun setAutoPauseOnEngineStop(enabled: Boolean)
     fun setDtcWatchMode(mode: DtcWatchMode)
-    fun simulateConnectionLoss()
     fun scan()
     fun refreshBonded()
     fun saveVehicleProfile(model:String,part:String,hardware:String,software:String)
     fun setManualVariant(variant: String)
     fun setManualEcu(ecu: String?)
     fun description(code: String, ecu: String?): ManualDefinition?
-    fun simulate(scenario: ElmSimulator.Scenario)
-    fun replay(kind: String)
     fun connectBle(address: String)
     fun useChannel(channel: GattChannel)
     fun connectSpp(address: String)
@@ -48,7 +45,7 @@ interface DiagnosticsActions {
     fun toggleRecording()
     suspend fun loadHistory(id:String,end:Long?,focus:Long?=null,whole:Boolean=false,viewport:HistoryViewport?=null):SessionHistory
     fun refreshSessions()
-    fun export(ids: List<String>,json: Boolean,destination: android.net.Uri,compressed: Boolean = false)
+    fun export(ids: List<String>,json: Boolean,destination: android.net.Uri,compressed: Boolean = false, includeUnknown: Boolean = false, compactJson: Boolean = false)
     fun exportResult(error: String?)
     fun disconnect()
 }

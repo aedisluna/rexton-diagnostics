@@ -38,16 +38,17 @@ internal fun ColdStartControls(s: DiagnosticState,m: DiagnosticsActions) {
         }
     }
     fun rate(id: String) = s.coldRates[id]?.let{String.format(Locale.US," · %.2f Гц",it)}.orEmpty()
-    s.kwpReadings.filter{it.metric.id in listOf("rpm","voltage","coolant","fuel","intake_air")}.forEach { reading ->
-        val value=reading.value?.let{"%s %s".format(formatValue(it),reading.metric.unit)} ?: "нет данных"
-        val age=reading.timing?.receivedNanos?.let{ageText(now,it)}
-        Text("${reading.metric.title} · $value${rate(reading.metric.id)}${age.orEmpty()}",style=MaterialTheme.typography.bodySmall)
+    TechnicalDetails("cold-sampling", "Частота опроса и время отсчётов") {
+        s.kwpReadings.forEach { reading ->
+            val age=reading.timing?.receivedNanos?.let{ageText(now,it)}
+            Text("${reading.metric.title}${rate(reading.metric.id)}${age.orEmpty()}",style=MaterialTheme.typography.bodySmall)
+        }
     }
     val research = remember(s.kwpBlocks) {
-        s.kwpBlocks.flatMap(KwpFieldInspector::inspect).filter { it.id in KwpResearchProfile.chartFields }
+        s.kwpBlocks.flatMap(KwpFieldInspector::inspect).filter { it.id == KwpResearchProfile.TARGET_IDLE || it.id == KwpResearchProfile.ENGINE_STATE }
     }
     research.forEach { field ->
-        val value = field.label ?: field.value?.let { "${formatValue(it)} ${field.unit.orEmpty()}" } ?: "нет данных"
+        val value = field.displayLabel() ?: field.value?.let { "${formatValue(it)} ${field.unit.orEmpty()}" } ?: "нет данных"
         Text("${field.title} · $value", style = MaterialTheme.typography.bodySmall)
     }
     s.coldMode01.forEach { (pid,result) ->
@@ -60,20 +61,7 @@ internal fun ColdStartControls(s: DiagnosticState,m: DiagnosticsActions) {
             if(s.rpmNonMultipleOf32)"Есть значения, не кратные 32."else"Пока все значения кратны 32.",
             style=MaterialTheme.typography.bodySmall)
     }
-    if(s.coldMode01.none{(pid,result)->result.value!=null && (pid==StartPid.RAIL_GAUGE || pid==StartPid.RAIL_ABSOLUTE)}) {
-        Text("Фактическое и заданное давление ECU ещё не подтверждены.",style=MaterialTheme.typography.bodySmall)
-    } else {
-        Text("Заданное давление ECU ещё не подтверждено.",style=MaterialTheme.typography.bodySmall)
-    }
-    if(active) {
-        TechnicalDetails("cold-start-markers","Отметить событие") {
-            ActionGroup {
-                coldStartMarkers.forEach { (kind,title) ->
-                    OutlinedButton(onClick={m.addMarker(kind,title)}){Text(title)}
-                }
-            }
-        }
-    }
+
 }
 
 internal fun ColdGlowCoverage.title(): String = when (this) {

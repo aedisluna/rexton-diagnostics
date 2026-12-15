@@ -55,10 +55,4 @@ data class DtcDecode(val codes: List<Dtc>, val valid: Boolean, val error: String
 data class ManualDefinition(val code: String, val description: String, val manual: String, val edition: String, val page: String, val ecuProfile: String, val sourceUrl: String) {
     init { require(code.matches(Regex("[PCBU][0-3][0-9A-F]{3}"))); require(listOf(description, manual, edition, page, ecuProfile, sourceUrl).all { it.isNotBlank() }) }
 }
-interface EcuProfile { val id: String; val title: String; val commands: Set<Command> }
-object StandardReadOnlyProfile : EcuProfile {
-    override val id = "standard-obd-readonly"
-    override val title = "Стандартный OBD-II / EOBD"
-    override val commands = Command.entries.toSet()
-}
 fun ByteArray.hex(): String = joinToString("") { "%02X".format(it.toInt() and 255) }

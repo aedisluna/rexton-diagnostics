@@ -51,7 +51,7 @@ data class DiagnosticState(
     val archiving: Boolean = false,val storageStatus: String? = null,val storageError: String? = null,
     val markers: List<TimelineMarker> = emptyList(),
     val connectionId: Long = 0L, val backgroundPermissionsPending: Boolean = false,
-    val status: String = "Выберите адаптер или симулятор", val connected: Boolean = false, val busy: Boolean = false,
+    val status: String = "Выберите адаптер", val connected: Boolean = false, val busy: Boolean = false,
     val kwpReadings: List<KwpReading> = emptyList(),
     val startPids: List<StartPidResult> = emptyList(),
     val mode01Status: String? = null,
@@ -65,7 +65,7 @@ data class DiagnosticState(
     val rpmNonMultipleOf32: Boolean = false,
     val kwpPollingMode: KwpPollingMode = KwpPollingMode.FAST, val kwpPollingBlocks: Set<KwpPollingBlock> = KwpPollingBlock.all, val kwpCycleMs: Double? = null,
     val ecuStatus: String = "Ответ ECU не проверен", val legacyProfile: Boolean = false, val legacyRunning: Boolean = false, val kwpBlocks: List<KwpBlock> = emptyList(),
-    val transport: String = "", val simulator: Boolean = false, val dataSource: String = "vehicle", val identity: String = "", val protocol: String = "Не определён", val protocolNumber: Int? = null,
+    val transport: String = "", val dataSource: String = "vehicle", val identity: String = "", val protocol: String = "Не определён", val protocolNumber: Int? = null,
     val channels: List<GattChannel> = emptyList(), val bonded: List<AdapterDevice> = emptyList(), val logs: List<String> = emptyList(),
     val readings: List<Reading> = emptyList(), val support: List<Support> = emptyList(), val dtcs: List<Dtc> = emptyList(),
     val kwpDtcRead: KwpDtcRead? = null, val dtcClearStatus: String? = null,
@@ -83,6 +83,9 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
     DiagnosticsActions by (application as RextonApplication).diagnostics {
     private val session get() = getApplication<RextonApplication>().diagnostics
     private var offeredStartupConnection = false
+    internal val summaries get() = session.summaries
+    internal suspend fun indexSessions(ids: List<String>) = session.indexSessions(ids)
+    internal val catalog get() = session.manualEntries
 
     override fun onAppForeground() {
         session.onAppForeground()

@@ -34,21 +34,21 @@ class PassiveDiagnosticsTest {
 
     @Test fun pressureUsesAdjacentBlocksAndDecayStartsAtObservedStop() {
         val tracking = PassiveMonitor(PassiveScenario.RAIL_TRACKING)
-        tracking.observe(block(0xB0, 1_000_000_000, mapOf(7 to 33)))
+        tracking.observe(block(0xB0, 1_000_000_000, mapOf(8 to 33)))
         val pair = tracking.observe(block(0xB1, 1_020_000_000, mapOf(9 to 30)))!!
         assertEquals(30, pair.derived["actual_minus_target_bar_candidate"])
         assertEquals(20.0, pair.derived["b0_b1_delta_ms"])
         assertTrue(tracking.observe(block(0xB1, 5_000_000_000, mapOf(9 to 30)))!!.derived.isEmpty())
 
         val decay = PassiveMonitor(PassiveScenario.RAIL_DECAY)
-        assertTrue(decay.observe(block(0xB0, 1_000_000_000, mapOf(7 to 20)))!!.derived.isEmpty())
+        assertTrue(decay.observe(block(0xB0, 1_000_000_000, mapOf(8 to 20)))!!.derived.isEmpty())
         decay.observe(block(0xB1, 1_010_000_000, mapOf(33 to 2)))
         decay.observe(block(0xB1, 2_000_000_000, mapOf(33 to 0)))
-        val sample = decay.observe(block(0xB0, 3_000_000_000, mapOf(7 to 9)))!!
+        val sample = decay.observe(block(0xB0, 3_000_000_000, mapOf(8 to 9)))!!
         assertEquals(1.0, sample.derived["seconds_after_observed_stop"])
         assertEquals(90, sample.derived["retained_pressure_bar_candidate"])
         decay.observe(block(0xB1, 4_000_000_000, mapOf(33 to 1)))
-        assertTrue(decay.observe(block(0xB0, 5_000_000_000, mapOf(7 to 9)))!!.derived.isEmpty())
+        assertTrue(decay.observe(block(0xB0, 5_000_000_000, mapOf(8 to 9)))!!.derived.isEmpty())
     }
 
     @Test fun relayAndBrakeMonitoringRetainRawStateAndDistinguishEvidence() {

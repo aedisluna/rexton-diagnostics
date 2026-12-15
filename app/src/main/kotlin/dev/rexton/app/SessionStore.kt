@@ -1,6 +1,11 @@
 package dev.rexton.app
 
 import java.io.File
+import com.google.gson.Gson
+import dev.rexton.core.KwpBlock
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import dev.rexton.core.KwpResearchProfile
 import dev.rexton.core.VehicleProfile
 import java.io.OutputStream
@@ -28,25 +33,70 @@ class SessionStore(
     private var writer: java.io.BufferedWriter? = null
     @Volatile var active: String? = null; private set
     init { directory.mkdirs() }
+
+    private val summaryState = MutableStateFlow<Map<String, SessionSummary>>(emptyMap())
+    internal val summaries = summaryState.asStateFlow()
+    private var currentSummary = SessionSummaryBuilder()
+
+    // Closed sessions are immutable. Android may discard the index at any time.
+    internal fun indexSession(id: String, cache: File, check: () -> Unit) {
+        if (id == active || summaryState.value.containsKey(id)) return
+        val info = try {
+            withSnapshots(listOf(id)) { sources ->
+                val source = sources.single()
+                val metadata = File(cache, "trip-v1-$id-${source.bytes}.json")
+                val gson = Gson()
+                val cached = runCatching {
+                    if (metadata.isFile) gson.fromJson(metadata.readText(), SessionSummary::class.java) else null
+                }.getOrNull()
+                cached ?: run {
+                    val reader = SessionSummaryBuilder()
+                    eachEvent(source, SessionSummaryBuilder.types, check) { reader.accept(it) }
+                    reader.result().copy(rate = null, rateAtMs = null).also { result ->
+                        runCatching { metadata.writeText(gson.toJson(result)) }
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            check()
+            SessionSummary(unreadable = true)
+        }
+        summaryState.update { it + (id to info) }
+    }
     fun start(transport: String, connectionOwner: Long = 0L, dataSource: String = "vehicle"): String = synchronized(lock) {
         finish()
         val id = Instant.now().toString().replace(":", "-") + "_" + UUID.randomUUID().toString().take(8)
         writer = File(directory,"$id.jsonl").outputStream().bufferedWriter(Charsets.UTF_8)
+        currentSummary = SessionSummaryBuilder()
         active = id
         owner = connectionOwner
         append(JSONObject().put("type", "session_start").put("timestamp", Instant.now()).put("schema_version", 1).put("app_version", BuildConfig.VERSION_NAME).put("app_version_code", BuildConfig.VERSION_CODE).put("data_source", dataSource).put("connection_epoch",connectionOwner).put("transport", transport).put("vehicle", "Rexton 2008 diesel 2.7 D27DT AT").put("ecu_variant_confirmed", false).put("kwp_research_map_id", KwpResearchProfile.ID).let{VehicleProfileJson.sessionEvent(it,vehicleProfile(),observedStatus(connectionOwner))})
         id
     }
-    fun append(event: JSONObject,connectionOwner: Long? = null,expectedSession:String?=null) = synchronized(lock) {
+    fun append(event: JSONObject,connectionOwner: Long? = null,expectedSession:String?=null, block:KwpBlock?=null) = synchronized(lock) {
         if(expectedSession!=null && expectedSession!=active)return@synchronized
         if(connectionOwner != null && connectionOwner != owner) return@synchronized
         val id = active ?: return@synchronized
         val output=writer ?: error("Файл сессии закрыт")
+        event.stripTransportAddress()
         output.write(event.put("session_id",id).toString());output.newLine()
         output.flush() // Keep each complete event readable after a process stop; no per-packet file reopen.
+        if (event.optString("type") in SessionSummaryBuilder.types) {
+            currentSummary.accept(event, block)
+            val info = currentSummary.result()
+            if (summaryState.value[id] != info) summaryState.update { it + (id to info) }
+        }
     }
     fun finish() = synchronized(lock) {
-        try { if (active != null) append(JSONObject().put("type", "session_end").put("timestamp", Instant.now())) } finally { try { writer?.close() } finally { writer=null;active=null } }
+        try {
+            if (active != null) {
+                val end = JSONObject().put("type", "session_end").put("timestamp", Instant.now())
+                currentSummary.result().fuel.takeIf { it.runningMs > 0 }?.let { end.put("fuel_summary", it.exportEstimate()) }
+                append(end)
+            }
+        } finally {
+            try { writer?.close() } finally { writer=null;active=null }
+        }
     }
     fun rebindOwner(connectionOwner: Long) = synchronized(lock) { owner=connectionOwner }
     fun list(): List<SavedSession> = synchronized(lock) {
@@ -72,10 +122,10 @@ class SessionStore(
         }
         try { return block(sources) } finally { synchronized(lock){exporters--} }
     }
-    fun export(id: String, json: Boolean, output: OutputStream) = withSnapshots(listOf(id)) { sources ->
+    fun export(id: String, json: Boolean, output: OutputStream, compactJson: Boolean = false) = withSnapshots(listOf(id)) { sources ->
         val source = sources.single()
         output.bufferedWriter(Charsets.UTF_8).use { writer ->
-            SessionExport.write(writer, json) { consume -> eachEvent(source, consume = consume) }
+            SessionExport.write(writer, json, compactJson) { consume -> eachEvent(source, consume = consume) }
         }
     }
     private fun eachEvent(source:ExportSnapshot,types:Set<String>?=null,check:()->Unit={},outline:Boolean=false,
@@ -129,7 +179,7 @@ class SessionStore(
         StartReport.read(id) { consume -> eachEvent(sources.single(), StartReport.eventTypes, check, consume = consume) }
     }
     fun exportZip(id: String,json: Boolean,output: OutputStream) = exportZip(listOf(id),json,output)
-    fun exportZip(ids: List<String>, json: Boolean, output: OutputStream) {
+    fun exportZip(ids: List<String>, json: Boolean, output: OutputStream, includeUnknown: Boolean = false, compactJson: Boolean = false) {
         // Validate every input and fix all lengths before writing the first entry.
         withSnapshots(ids) { sources ->
             ZipOutputStream(output.buffered(64 * 1024)).use { zip ->
@@ -139,9 +189,9 @@ class SessionStore(
                 for (source in sources) {
                     zip.putNextEntry(ZipEntry("rexton-${source.id}.$extension"))
                     var hasUnmappedResponses = false
-                    SessionExport.write(writer, json) { consume ->
+                    SessionExport.write(writer, json, compactJson) { consume ->
                         eachEvent(source) { row ->
-                            if (!hasUnmappedResponses && row.isUnmappedLocalResponse()) hasUnmappedResponses = true
+                            if (includeUnknown && !hasUnmappedResponses && row.isUnmappedLocalResponse()) hasUnmappedResponses = true
                             consume(row)
                         }
                     }

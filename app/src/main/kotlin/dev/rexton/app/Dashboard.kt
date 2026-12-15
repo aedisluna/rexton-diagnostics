@@ -15,6 +15,14 @@ import androidx.compose.ui.unit.dp
 import dev.rexton.core.*
 
 @Composable internal fun Dashboard(s: DiagnosticState,m: DiagnosticsViewModel,onConnection:()->Unit) {
+    if (!s.connected && !s.reconnecting) {
+        Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Показания двигателя", style = MaterialTheme.typography.titleLarge)
+            Text("Подключите адаптер во вкладке «Связь». Записанные поездки доступны в «Сессиях».")
+            Button(onClick = onConnection) { Text("Открыть соединение") }
+        }
+        return
+    }
     if(s.legacyProfile){KwpDashboard(s,m,onConnection);return}
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     val reading=s.readings.firstOrNull{"${it.ecu}-${it.pid}"==selected}
@@ -24,13 +32,13 @@ import dev.rexton.core.*
     LazyVerticalGrid(columns=dashboardColumns(),modifier=Modifier.fillMaxSize(),contentPadding=PaddingValues(12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         item(span={GridItemSpan(maxLineSpan)}) { Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
             Text("Параметры двигателя",style=MaterialTheme.typography.titleMedium)
-            ActionGroup {
-                Button(onClick={m.probe()},enabled=s.connected&&!s.busy){Text("Тест ECU")}
-                OutlinedButton(onClick={m.togglePolling()},enabled=s.connected&&!s.busy&&s.support.isNotEmpty()){Text(if(s.polling)"Пауза"else"Начать опрос")}
+            if (s.support.isEmpty()) {
+                Text("Для K-line снимите показания во вкладке «Связь». Там же доступна проверка OBD.")
+                TextButton(onClick=onConnection){Text("Открыть соединение")}
+            } else {
+                OutlinedButton(onClick={m.togglePolling()},enabled=s.connected&&!s.busy){Text(if(s.polling)"Пауза"else"Начать опрос")}
+                TimelineControls(s,m)
             }
-            TimelineControls(s,m)
-            if(!s.connected)TextButton(onClick=onConnection){Text("Открыть соединение")}
-            if(s.readings.isEmpty())Text("Показаний пока нет. Выполните тест ECU.",style=MaterialTheme.typography.bodyMedium)
         } }
         items(s.readings,key={"${it.ecu}-${it.pid}"}) { r -> MetricTile(r.title,if(r.status.startsWith("Устарело"))null else r.value,r.unit,if(r.status.startsWith("Устарело"))"Устарело"else if(r.value==null)"Нет данных"else null){selected="${r.ecu}-${r.pid}"} }
     }
@@ -47,7 +55,7 @@ import dev.rexton.core.*
 
 private fun shortTitle(id: String, fallback: String)=when(id) {
     "rpm"->"Обороты";"coolant"->"Темп. ОЖ";"intake_air"->"Темп. впуска";"fuel"->"Темп. топлива"
-    "rail_pressure"->"Давление рампы";"calculated_torque"->"Момент ECU";else->fallback
+    "rail_pressure"->"Рампа · задание";"calculated_torque"->"Момент ECU";else->fallback
 }
 private fun kwpValueStatus(status: String)=when(status) {
     "CANDIDATE_VALUE"->"Предварительно";"UNRECOGNIZED_LAYOUT"->"Другая разметка блока";"UNVERIFIED_RAW_FF"->"Raw FF: значение не подтверждено"
@@ -61,8 +69,15 @@ private fun kwpValueStatus(status: String)=when(status) {
     var fieldsExpanded by rememberSaveable { mutableStateOf(false) }
     var selectedFieldId by rememberSaveable { mutableStateOf<String?>(null) }
     val showFields = fieldsExpanded && (liveReadings || playback)
+    val measuredRail = remember(s.kwpBlocks, liveReadings) {
+        if (liveReadings) s.kwpBlocks.firstOrNull { KwpResponses.baseCommand(it.reply.command) == LegacyKwpCommand.BLOCK_B0 }
+            ?.let { KwpFieldInspector.inspect(it).firstOrNull { f -> f.id == KwpResearchProfile.RELATED_RAIL } }
+        else null
+    }
     val fields = remember(s.kwpBlocks, showFields) {
-        if (showFields) s.kwpBlocks.flatMap(KwpFieldInspector::inspect).sortedBy { it.byteOffset } else emptyList()
+        if (showFields) s.kwpBlocks.flatMap(KwpFieldInspector::inspect)
+            .filterNot { it.id.startsWith("pedal_b") || it.id == KwpResearchProfile.RELATED_RAIL || it.id == KwpResearchProfile.TARGET_RAIL }
+            .sortedBy { it.byteOffset } else emptyList()
     }
     val b2Status = s.kwpBlocks.firstOrNull { it.reply.command == LegacyKwpCommand.BLOCK_B2 }?.status
     val b2EmptyMessage = when {
@@ -73,7 +88,7 @@ private fun kwpValueStatus(status: String)=when(status) {
         b2Status == "UNVERIFIED_RESPONSE" -> "Ответ не прошёл проверку."
         else -> kwpValueStatus(b2Status)
     }
-    fields.firstOrNull { it.id == selectedFieldId }?.let { field ->
+    (measuredRail?.takeIf { it.id == selectedFieldId } ?: fields.firstOrNull { it.id == selectedFieldId })?.let { field ->
         KwpFieldDialog(field) { selectedFieldId = null }
     }
     s.kwpReadings.firstOrNull{it.metric.id==selected}?.let { reading ->
@@ -114,24 +129,35 @@ private fun kwpValueStatus(status: String)=when(status) {
             }
             MetricTile(shortTitle(r.metric.id,r.metric.title),kwpTileValue(r,liveReadings,playback),r.metric.unit,notice){selected=r.metric.id}
         }
+        measuredRail?.let { rail ->
+            item(key = "measured-rail") {
+                MetricTile("Рампа · датчик", rail.value, "бар", "Предварительно") { selectedFieldId = rail.id }
+            }
+        }
         item(span={GridItemSpan(maxLineSpan)}) { TimelineControls(s,m) }
         if (!playback) item(key = "passive-monitor", span = { GridItemSpan(maxLineSpan) }) {
             PassiveDiagnosticsControls(s, m)
         }
-        if(s.dataSource!="recording")item(span={GridItemSpan(maxLineSpan)}) {
-            TechnicalDetails("start-pids","Стандартные параметры Mode 01") { StartPidControls(s,m) }
-        }
-        item(key = "kwp-raw-bytes", span = { GridItemSpan(maxLineSpan) }) { KwpRawPanel(s) }
         kwpFieldItems(fields, b2EmptyMessage, fieldsExpanded, { fieldsExpanded = !fieldsExpanded }) {
             selectedFieldId = it
         }
-        item(span={GridItemSpan(maxLineSpan)}) { EcuComparisonPanel(s) }
+        if (showFields) item(key = "kwp-raw-bytes", span = { GridItemSpan(maxLineSpan) }) { KwpRawPanel(s) }
         item(span={GridItemSpan(maxLineSpan)}) { TechnicalDetails("dashboard-settings","Настройки опроса") {
-            OutlinedButton(onClick={m.legacyProbe()},enabled=s.connected&&!s.busy&&!s.polling&&s.dataSource!="recording"){Text("Снять один снимок")}
-            if(s.dataSource!="recording")ActionGroup { KwpPollingMode.entries.forEach { mode ->
-                FilterChip(selected=s.kwpPollingMode==mode,onClick={m.setKwpPollingMode(mode)},enabled=!s.busy&&!s.polling,label={Text(when(mode){KwpPollingMode.FAST->"Быстро";KwpPollingMode.COMPATIBLE->"Совместимый";KwpPollingMode.SLOW->"Пауза 1 с"})})
-            } }
+            Text("Скорость и блоки опроса сохраняются между запусками.", style = MaterialTheme.typography.bodySmall)
             if (!playback) {
+                ActionGroup {
+                    listOf(KwpPollingMode.FAST, KwpPollingMode.COMPATIBLE).forEach { mode ->
+                        FilterChip(selected = s.kwpPollingMode == mode, onClick = { m.setKwpPollingMode(mode) },
+                            enabled = !s.busy && !s.polling,
+                            label = { Text(if (mode == KwpPollingMode.FAST) "Быстро" else "Совместимый") })
+                    }
+                }
+                if (s.kwpPollingMode == KwpPollingMode.SLOW) Text("Включена пауза 1 с между циклами")
+                TechnicalDetails("slow-cycle", "Интервал между циклами") {
+                    OutlinedButton(onClick = { m.setKwpPollingMode(KwpPollingMode.SLOW) }, enabled = !s.busy && !s.polling) {
+                        Text("Совместимый с паузой 1 с")
+                    }
+                }
                 Text("Блоки периодического опроса", style = MaterialTheme.typography.titleSmall)
                 ActionGroup {
                     KwpPollingBlock.entries.forEach { block ->
@@ -147,7 +173,7 @@ private fun kwpValueStatus(status: String)=when(status) {
                 Text("Блоки можно менять на паузе. Показания оборотов и автопауза требуют B1, чтение ошибок по лампе требует B2.",
                     style = MaterialTheme.typography.bodySmall)
             }
-            Text("Формулы предварительные, точная модель ECU не установлена. Сверьте показания с приборами автомобиля. Момент ECU расчётный. Наддув, педаль, EGR и передача пока не расшифрованы; raw B0/B1 сохранён.",style=MaterialTheme.typography.bodySmall)
+            Text("Формулы предварительные. Момент рассчитывает ЭБУ. Расшифровки педали, наддува и других полей доступны выше.",style=MaterialTheme.typography.bodySmall)
         } }
     }
 }

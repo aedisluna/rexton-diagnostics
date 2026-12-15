@@ -16,12 +16,13 @@ private data class MainDestination(val page:Int,val label:String,val icon:Int)
 private val destinations=listOf(
     MainDestination(1,"Панель",R.drawable.ic_dashboard),
     MainDestination(2,"Ошибки",R.drawable.ic_errors),
+    MainDestination(7,"Топливо",R.drawable.ic_fuel),
     MainDestination(5,"Сессии",R.drawable.ic_sessions),
     MainDestination(0,"Связь",R.drawable.ic_connection)
 )
 
 @Composable internal fun MainNavigation(page:Int,rail:Boolean,onSelect:(Int)->Unit) {
-    val selected=if(page in listOf(3,4,6))0 else page
+    val selected=page
     if(rail)NavigationRail(Modifier.fillMaxHeight().verticalScroll(rememberScrollState())) {
         destinations.forEach { d -> NavigationRailItem(selected=selected==d.page,onClick={onSelect(d.page)},
             icon={Icon(painterResource(d.icon),contentDescription=null)},label={Text(d.label)}) }
@@ -35,12 +36,12 @@ private val destinations=listOf(
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable internal fun AppHeader(s:DiagnosticState,page:Int,onSelect:(Int)->Unit,onBlack:()->Unit) {
+@Composable internal fun AppHeader(s:DiagnosticState,page:Int,returnPage:Int,onSelect:(Int)->Unit,onBlack:()->Unit) {
     var menu by remember{mutableStateOf(false)}
     var about by remember{mutableStateOf(false)}
-    TopAppBar(title={Text(when(page){3->"Стандартные PID";4->"Журнал обмена";6->"Автомобиль и ECU";else->"Rexton Diagnostics"},
+    TopAppBar(title={Text(when(page){3->"Совместимость OBD";4->"Журнал обмена";6->"Автомобиль и ECU";else->"Rexton Diagnostics"},
         style=MaterialTheme.typography.titleMedium,maxLines=1,overflow=TextOverflow.Ellipsis)},
-        navigationIcon={if(page in listOf(3,4,6))IconButton(onClick={onSelect(0)}){Icon(painterResource(R.drawable.ic_back),"Назад к соединению")}},
+        navigationIcon={if(page in listOf(3,4,6))IconButton(onClick={onSelect(returnPage)}){Icon(painterResource(R.drawable.ic_back),"Назад")}},
         actions={
             IconButton(onClick=onBlack,enabled=s.connected&&s.recording!=null){Icon(painterResource(R.drawable.ic_black_screen),"Чёрный экран")}
             Box {
@@ -48,7 +49,6 @@ private val destinations=listOf(
                 DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
                     DropdownMenuItem(text={Text("Автомобиль и ECU")},onClick={menu=false;onSelect(6)})
                     DropdownMenuItem(text={Text("Журнал обмена")},onClick={menu=false;onSelect(4)})
-                    DropdownMenuItem(text={Text("Стандартные PID")},onClick={menu=false;onSelect(3)})
                     DropdownMenuItem(text={Text("О приложении")},onClick={menu=false;about=true})
                 }
             }
@@ -59,9 +59,4 @@ private val destinations=listOf(
         Text("Показания предварительные. Точная модель ECU и физическая точность формул ещё не подтверждены.")
         Text("Чёрный экран: двойное касание или «Назад» для выхода. Кнопка питания работает как обычно.")
     }},confirmButton={TextButton(onClick={about=false}){Text("Закрыть")}})
-}
-
-@Composable internal fun DataSourceNotice(s:DiagnosticState) {
-    if(s.simulator)Text(if(s.dataSource=="recording")"Запись поездки · прошлые данные"else"Симулятор · не автомобиль",
-        Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=4.dp),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.tertiary)
 }

@@ -9,7 +9,7 @@ private val sessionBoundaries = setOf("connection_lost", "ecu_no_data", "reconne
 private val replayMarkers = setOf("timeline_marker", "kwp_engine_state_transition", "cold_start_phase",
     "dtc_clear_result", "dtc_watch_result", "kwp_local_discovery_end")
 internal val replayEventTypes = replayMarkers + sessionBoundaries +
-    setOf("session_start", "kwp_poll_end", "kwp_block", "reading", "dtc_result", LOCAL_DISCOVERY_RESULT)
+    setOf("session_start", "kwp_poll_start", "kwp_probe_start", "kwp_poll_end", "kwp_block", "reading", "dtc_result", LOCAL_DISCOVERY_RESULT)
 
 internal data class ReplayLogEvent(
     val type: String,
@@ -72,7 +72,8 @@ internal data class LogReplayTrack(
     val name: String,
     val points: List<LogReplayPoint>,
     val captureSource: String,
-    val hadClockAdjustments: Boolean
+    val hadClockAdjustments: Boolean,
+    val fuel: FuelTotals = FuelTotals()
 ) {
     val durationMs: Long get() = points.last().positionMs
     val milRises = points.indices.filter { points[it].milRise }
@@ -103,7 +104,10 @@ internal class LogReplayBuilder(private val name: String) {
     private var dtc: ReplayLogEvent? = null
     private val mil = KwpMilTrigger()
 
+    private val summary = SessionSummaryBuilder()
+
     fun accept(row: JSONObject) {
+        if (row.optString("type") in SessionSummaryBuilder.types) summary.accept(row)
         val type = row.optString("type")
         val id = row.text("session_id")
         if (type == "session_start") {
@@ -182,7 +186,7 @@ internal class LogReplayBuilder(private val name: String) {
     fun build(): LogReplayTrack {
         require(points.any { it.kwp.isNotEmpty() || it.standard.isNotEmpty() || it.dtc != null ||
             it.event.type == LOCAL_DISCOVERY_RESULT }) { "В журнале нет кадров или показаний для воспроизведения" }
-        return LogReplayTrack(name, points.toList(), source, clockAdjusted)
+        return LogReplayTrack(name, points.toList(), source, clockAdjusted, summary.result().fuel)
     }
 }
 

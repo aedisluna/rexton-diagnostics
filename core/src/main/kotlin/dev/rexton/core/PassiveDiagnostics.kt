@@ -1,7 +1,7 @@
 package dev.rexton.core
 
 enum class PassiveScenario(val title: String, val description: String) {
-    COLD_START("Холодный пуск", "Фазы запуска, обороты, напряжение, температура и давление рампы."),
+    COLD_START("Наблюдение за пуском", "Сохраняет отсчёты текущего опроса. Для отдельной записи пуска используйте кнопку на панели."),
     GLOW_PLUG("Свечи накала", "Сигналы команды и лампы накала вместе с напряжением. Ток свечей неизвестен."),
     PTC_LOAD("Нагрузка догревателя PTC", "Сопоставление переключений двух реле с напряжением и температурой."),
     RAIL_TRACKING("Слежение давления рампы", "Кандидаты фактического и заданного давления в соседних отсчётах."),
@@ -117,18 +117,17 @@ class PassiveMonitor(val scenario: PassiveScenario) {
             PassiveScenario.COLD_START -> if (block == Block.B1 && stamp != null && data[3] != 255) {
                 put("start_phase_heuristic", tracker.phase(data[3] * 32.0, stamp).name)
             }
-            PassiveScenario.RAIL_TRACKING -> if (block == Block.B1 && nearbyB0 != null && data[9] != 255 && nearbyB0[7] != 255) {
-                put("actual_minus_target_bar_candidate", (nearbyB0[7] - data[9]) * 10)
+            PassiveScenario.RAIL_TRACKING -> if (block == Block.B1 && nearbyB0 != null && data[9] != 255 && nearbyB0[8] != 255) {
+                put("actual_minus_target_bar_candidate", (nearbyB0[8] - data[9]) * 10)
                 put("b0_b1_delta_ms", (checkNotNull(stamp) - checkNotNull(earlier).first) / 1e6)
             }
-            PassiveScenario.RAIL_DECAY -> if (block == Block.B0 && stamp != null && data[7] != 255) {
+            PassiveScenario.RAIL_DECAY -> if (block == Block.B0 && stamp != null && data[8] != 255) {
                 stoppedAt?.takeIf { stamp >= it && engineState == EngineStateCandidate.STOPPED }?.let {
                     put("seconds_after_observed_stop", (stamp - it) / 1e9)
-                    put("retained_pressure_bar_candidate", data[7] * 10)
+                    put("retained_pressure_bar_candidate", data[8] * 10)
                 }
             }
             PassiveScenario.VGT_RESPONSE -> if (block == Block.B1 && nearbyB0 != null && nearbyB0[3] != 255) {
-                if (data[7] != 255) put("boost_difference_bar_candidate", (nearbyB0[3] - data[7]) / 100.0)
                 val mapRaw = data[KwpFieldInspector.BOOST_MAP_OFFSET]
                 if (mapRaw != 255) {
                     put("boost_sensor_minus_map_bar_candidate",
@@ -212,8 +211,8 @@ class PassiveMonitor(val scenario: PassiveScenario) {
         private val coolant = Spec("coolant", Block.B0, 12, scale = 1.0, bias = -50, unit = "°C", confidence = empirical)
         private val fuel = Spec("fuel_temperature", Block.B0, 1, scale = 1.0, bias = -50, unit = "°C", confidence = empirical)
         private val speed = Spec("speed", Block.B0, 21, scale = 1.0, unit = "km/h", confidence = empirical)
-        private val actual = Spec("rail_b0_candidate", Block.B0, 7, scale = 10.0, unit = "bar", confidence = empirical)
-        private val related = Spec("rail_related_b0", Block.B0, 8, scale = 10.0, unit = "bar", confidence = empirical)
+        private val actual = Spec("rail_sensor_b0_8", Block.B0, 8, scale = 10.0, unit = "bar", confidence = empirical)
+        private val related = Spec("rail_related_b0_7", Block.B0, 7, scale = 10.0, unit = "bar", confidence = empirical)
         private val target = Spec("rail_target_candidate", Block.B1, 9, scale = 10.0, unit = "bar", confidence = empirical)
         private val engine = Spec("engine_state_candidate", Block.B1, 33, confidence = empirical)
         private val boost = Spec("boost_candidate", Block.B0, 3, scale = .01, unit = "bar")

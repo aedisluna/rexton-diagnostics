@@ -24,7 +24,7 @@ import java.time.Instant
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 
-private val primaryGraphs = setOf("rpm", "voltage", KwpResearchProfile.ACTUAL_RAIL, KwpResearchProfile.TARGET_RAIL)
+private val primaryGraphs = setOf("rpm", "voltage", KwpResearchProfile.RELATED_RAIL, KwpResearchProfile.TARGET_RAIL)
 
 @Composable
 internal fun SessionHistoryDialog(id: String, m: DiagnosticsViewModel, initialFocus: Long? = null,
@@ -92,7 +92,7 @@ internal fun SessionHistoryDialog(id: String, m: DiagnosticsViewModel, initialFo
                     val available = seriesOptions.map { it.id }
                     val defaults = available.filter { it in primaryGraphs }.ifEmpty { available.take(3) }
                     val active = selectedSeries ?: defaults
-                    val visibleEvents = remember(h.events) { h.events.filter { it.kind != "dtc_watch_start" } }
+                    val visibleEvents = h.events
                     val isOverview = view == all
                     val source = when (h.dataSource) {
                         "vehicle" -> "Автомобиль"
@@ -197,7 +197,7 @@ private fun EngineStateLegend() {
             EngineStateCandidate.entries.filter { it != EngineStateCandidate.UNKNOWN }.forEach { state ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(state.markerSymbol(), color = colors.engineStateColor(state))
-                    Text(state.name, style = MaterialTheme.typography.labelSmall)
+                    Text(state.displayName(), style = MaterialTheme.typography.labelSmall)
                 }
             }
         }

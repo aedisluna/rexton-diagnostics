@@ -31,7 +31,8 @@ internal fun LogReplayDialog(
     visible: Boolean,
     onMember: (String) -> Unit,
     onChooseOther: () -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    catalog: List<ManualDefinition>, variant: String
 ) {
     AlertDialog(
         onDismissRequest = onClose,
@@ -42,7 +43,7 @@ internal fun LogReplayDialog(
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                     Text("Читаем журнал…")
                 }
-                state.track != null -> LogReplayPlayer(state.track, visible)
+                state.track != null -> LogReplayPlayer(state.track, visible, catalog, variant)
                 else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     if (state.members.isNotEmpty()) {
@@ -66,7 +67,7 @@ internal fun LogReplayDialog(
 }
 
 @Composable
-private fun LogReplayPlayer(track: LogReplayTrack, visible: Boolean) {
+private fun LogReplayPlayer(track: LogReplayTrack, visible: Boolean, catalog: List<ManualDefinition>, variant: String) {
     var position by rememberSaveable { mutableLongStateOf(0) }
     var selected by rememberSaveable { mutableIntStateOf(0) }
     var playing by rememberSaveable { mutableStateOf(false) }
@@ -95,10 +96,14 @@ private fun LogReplayPlayer(track: LogReplayTrack, visible: Boolean) {
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(track.name, style = MaterialTheme.typography.titleSmall)
+        track.fuel.takeIf { it.runningMs > 0 }?.let {
+            Text("За запись ≈ ${fuelNumber(it.litres, 3)} л · ${fuelNumber(it.per100)} л/100 км · ${fuelNumber(it.hourly, 2)} л/ч",
+                style = MaterialTheme.typography.bodyMedium)
+        }
         val source = when (track.captureSource) {
             "vehicle" -> "Архив автомобиля"
             "synthetic" -> "Запись симулятора"
-            "recording" -> "Запись replay"
+            "recording" -> "Тест воспроизведения"
             else -> "Локальная запись"
         }
         Text("$source · ${replayTime(position)} / ${replayTime(track.durationMs)}",
@@ -137,19 +142,19 @@ private fun LogReplayPlayer(track: LogReplayTrack, visible: Boolean) {
         val nextMil = track.milRises.firstOrNull { it > index }
         if (track.milRises.isNotEmpty()) {
             TextButton(onClick = { nextMil?.let(::jump) }, enabled = nextMil != null) {
-                Text("Следующий Check Engine")
+                Text("Следующий сигнал B2[24]")
             }
         }
 
         Column(Modifier.weight(1f, fill = false).heightIn(max = 290.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ReplayLogSnapshot(point, index, track.points.size)
+            ReplayLogSnapshot(point, index, track.points.size, catalog, variant)
         }
     }
 }
 
 @Composable
-internal fun ReplayLogSnapshot(point: LogReplayPoint, index: Int, total: Int) {
+internal fun ReplayLogSnapshot(point: LogReplayPoint, index: Int, total: Int, catalog: List<ManualDefinition>, variant: String) {
     val event = point.event
     val current = remember(event) {
         when (event.type) {
@@ -174,18 +179,18 @@ internal fun ReplayLogSnapshot(point: LogReplayPoint, index: Int, total: Int) {
     val dtc = remember(point.dtc) { point.dtc?.troubleCodes(point.positionMs) }
     Text("Событие ${index + 1} из $total · ${displayTime(event.timestamp)}",
         style = MaterialTheme.typography.titleSmall)
-    event.epoch?.let { Text("Эпоха связи $it", style = MaterialTheme.typography.labelMedium) }
-    Text(listOf(event.command, event.label, current ?: event.recordedStatus).filter(String::isNotBlank).joinToString(" · "),
+    event.epoch?.let { Text("Соединение $it", style = MaterialTheme.typography.labelMedium) }
+    Text(listOf(event.command, event.label, responseLabel(current ?: event.recordedStatus)).filter(String::isNotBlank).joinToString(" · "),
         style = MaterialTheme.typography.bodySmall)
     if (current != null && event.recordedStatus.isNotBlank() && current.substringBefore(" ·") != event.recordedStatus) {
         Text("В исходном логе: ${event.recordedStatus}", style = MaterialTheme.typography.bodySmall)
     }
     if (point.milRise) {
-        Text("Подтверждён переход Check Engine 0 → 1", color = MaterialTheme.colorScheme.primary,
+        Text("Сигнал ЭБУ B2[24] изменился с 0 на 1", color = MaterialTheme.colorScheme.primary,
             style = MaterialTheme.typography.titleSmall)
     }
     if (readings.isNotEmpty()) {
-        Text("Последние показания в этой эпохе", style = MaterialTheme.typography.titleSmall)
+        Text("Последние показания этого соединения", style = MaterialTheme.typography.titleSmall)
         readings.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
     }
     if (dtc != null) {
@@ -193,6 +198,12 @@ internal fun ReplayLogSnapshot(point: LogReplayPoint, index: Int, total: Int) {
             code.code + (code.statusByte?.let { " [%02X]".format(it) } ?: "")
         }.ifBlank { "нет кодов" } else dtc.status
         Text("Последнее чтение DTC · $codes", style = MaterialTheme.typography.bodySmall)
+        if (dtc.valid) dtc.codes.forEach { code ->
+            engineReference(catalog, code.code, code.ecu, true, null, variant)?.let {
+                Text("${code.code} · ${it.description}", style = MaterialTheme.typography.bodyMedium)
+                Text(it.scopeLabel(variant), style = MaterialTheme.typography.bodySmall)
+            }
+        }
     }
     if (b2Fields.isNotEmpty()) TechnicalDetails("replay-b2", "Поля B2") {
         b2Fields.forEach { field ->
@@ -201,8 +212,21 @@ internal fun ReplayLogSnapshot(point: LogReplayPoint, index: Int, total: Int) {
         }
     }
     if (event.body.isNotBlank()) TechnicalDetails("replay-frame", "Исходный ответ") {
+        Text(event.recordedStatus, style = MaterialTheme.typography.labelSmall)
         SelectionContainer { Text(event.body, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall) }
     }
+}
+
+internal fun responseLabel(status: String) = when (status) {
+    "LIST_RECEIVED" -> "Список ошибок получен"
+    "RAW_RECEIVED" -> "Получен кадр"
+    "STOPPED" -> "Опрос остановлен"
+    "NO_DATA" -> "Нет данных"
+    "TIMEOUT" -> "Время ожидания истекло"
+    "UNVERIFIED_RESPONSE" -> "Ответ не подтверждён"
+    "NEGATIVE_RESPONSE" -> "Отрицательный ответ ЭБУ"
+    "SUPPORTED" -> "Поддерживается"
+    else -> status
 }
 
 private fun replayTime(milliseconds: Long): String {

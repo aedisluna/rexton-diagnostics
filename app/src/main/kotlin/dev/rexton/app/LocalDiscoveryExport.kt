@@ -6,11 +6,14 @@ import org.json.JSONObject
 
 internal const val LOCAL_DISCOVERY_RESULT = "kwp_local_discovery_result"
 
+private val knownLocalIds = KwpExplorerPlan.knownReads().requests.filterIsInstance<KwpLocalRead>()
+    .map { it.identifier }.toSet()
+
 internal fun JSONObject.isUnmappedLocalResponse(): Boolean {
     if (optString("type") != LOCAL_DISCOVERY_RESULT || optString("scan_role") != "DISCOVERY" ||
         optString("status") != "SUPPORTED") return false
     val identifier = optString("local_identifier").toIntOrNull(16) ?: return false
-    return identifier in 0x00..0xFF && identifier !in 0xB0..0xB2
+    return identifier in 0x00..0xFF && identifier !in knownLocalIds
 }
 
 internal fun JSONObject.explorerRequest(request: KwpExplorerRead): JSONObject =

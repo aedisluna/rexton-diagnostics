@@ -25,6 +25,21 @@ import dev.rexton.core.VehicleProfile
             p.hasEcuDetails -> "Сведения ECU внесены вручную"
             else -> "Модель ECU ещё не установлена"
         }, style = MaterialTheme.typography.titleSmall)
+        s.observedEcu?.takeIf { s.connected && it.connectionEpoch == s.connectionId }?.let { ObservedEcuDetails(it) }
+        HorizontalDivider()
+        Text("Справочник ошибок двигателя", style = MaterialTheme.typography.titleMedium)
+        Text("При совпадении кода первой показывается выбранная редакция. Выбор сохраняется и не меняет связь с ЭБУ.", style = MaterialTheme.typography.bodySmall)
+        ChoiceOption("Rexton 2.7 XDi · 2004", s.manualVariant == "UNKNOWN") { m.setManualVariant("UNKNOWN") }
+        ChoiceOption("D27DT Euro 4 · 2006", s.manualVariant == "D27DT_EU4") { m.setManualVariant("D27DT_EU4") }
+        val ecus = (s.support.mapNotNull { it.ecu } + s.dtcs.mapNotNull { it.ecu }).distinct()
+        if (!s.legacyProfile && ecus.isNotEmpty()) {
+            Text("Адрес двигателя OBD на время соединения")
+            ActionGroup {
+                FilterChip(s.manualEcu == null, { m.setManualEcu(null) }, { Text("Не выбран") })
+                ecus.forEach { ecu -> FilterChip(s.manualEcu == ecu, { m.setManualEcu(ecu) }, { Text(ecu) }) }
+            }
+        } else Text("Для K-line описания подставляются автоматически для адреса 10.", style = MaterialTheme.typography.bodySmall)
+        HorizontalDivider()
         Text("Номера с маркировки или из другой диагностики можно сохранить здесь. Они будут помечены как введённые владельцем. Выбор модели не меняет команды и формулы.",style=MaterialTheme.typography.bodySmall)
         OutlinedTextField(value=model,onValueChange={model=it.take(120)},label={Text("Модель ECU")},placeholder={Text("Не установлена")},singleLine=true,modifier=Modifier.fillMaxWidth())
         OutlinedTextField(value=part,onValueChange={part=it.take(120)},label={Text("Номер детали ECU")},singleLine=true,modifier=Modifier.fillMaxWidth())

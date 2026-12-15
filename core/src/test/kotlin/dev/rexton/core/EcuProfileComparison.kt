@@ -1,4 +1,5 @@
 package dev.rexton.core
+// Offline fixture. Excluded from the APK distributed to the vehicle owner.
 
 data class LayoutFit(val sourceId:String,val minimumB0:Int,val minimumB1:Int,val fits:Boolean?)
 data class EcuComparison(val b0Bytes:Int?,val b1Bytes:Int?,val layouts:List<LayoutFit>,val voltage18:Double?,val voltage19:Double?)

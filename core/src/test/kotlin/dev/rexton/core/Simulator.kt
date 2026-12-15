@@ -1,4 +1,5 @@
 package dev.rexton.core
+// Offline fixture. Excluded from the APK distributed to the vehicle owner.
 
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel

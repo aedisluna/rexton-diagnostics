@@ -57,7 +57,7 @@ class LocalDiscoveryExportTest {
             store.append(row("B0", "SUPPORTED"), 4)
             store.append(row("B0", "SUPPORTED", "LIVENESS"), 4)
             val output = ByteArrayOutputStream()
-            store.exportZip(session, false, output)
+            store.exportZip(listOf(session), false, output, includeUnknown = true)
             ZipInputStream(output.toByteArray().inputStream()).use { zip ->
                 assertEquals("rexton-$session.csv", zip.nextEntry.name)
                 assertTrue(zip.readBytes().decodeToString().contains("NEGATIVE_RESPONSE"))

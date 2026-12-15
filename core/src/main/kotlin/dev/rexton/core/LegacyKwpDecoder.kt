@@ -22,7 +22,7 @@ object LegacyKwpDecoder {
         KwpMetric("intake_air","Температура воздуха на впуске",LegacyKwpCommand.BLOCK_B0,14,1,1,-50,"°C","O - 50",937),
         KwpMetric("fuel","Температура топлива",LegacyKwpCommand.BLOCK_B0,1,1,1,-50,"°C","B - 50",926),
         KwpMetric("voltage","Напряжение ECU",LegacyKwpCommand.BLOCK_B0,18,1,10,0,"В","S / 10",938),
-        KwpMetric("rail_pressure","Давление рампы · не подтверждено",LegacyKwpCommand.BLOCK_B1,9,10,1,0,"бар","J * 10",946),
+        KwpMetric("rail_pressure","Рампа · задание по карте",LegacyKwpCommand.BLOCK_B1,9,10,1,0,"бар","J * 10",946),
         KwpMetric("calculated_torque","Расчётный момент ECU",LegacyKwpCommand.BLOCK_B1,4,2,1,-100,"Н·м","E * 2 - 100",945)
     )
     fun decode(reply: ElmReply, timestamp: String): List<KwpReading> {

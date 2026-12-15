@@ -1,6 +1,5 @@
 package dev.rexton.app
 
-import dev.rexton.core.ElmSimulator
 import dev.rexton.transport.GattChannel
 import org.json.JSONObject
 import java.util.UUID
@@ -23,7 +22,6 @@ internal sealed interface RecoveryTarget {
         override val transportName = "Classic SPP"
     }
 
-    data class Sim(val scenario: ElmSimulator.Scenario, override val kwp: Boolean) : RecoveryTarget
 }
 
 internal object LastAdapterConnection {

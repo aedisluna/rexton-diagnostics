@@ -7,6 +7,17 @@ import org.json.JSONObject
 data class HistoryPoint(val time:Long,val value:Double?,val epoch:Long,val commandId:Long?=null,val segment:Int?=null)
 data class HistorySeries(val id:String,val title:String,val unit:String,val points:List<HistoryPoint>)
 internal fun historyTime(value:String?):Long?=runCatching{Instant.parse(value).toEpochMilli()}.getOrNull()
+internal fun EngineStateCandidate.displayName() = when (this) {
+    EngineStateCandidate.STOPPED -> "Остановлен"
+    EngineStateCandidate.CRANKING -> "Прокрутка"
+    EngineStateCandidate.RUNNING -> "Работает"
+    EngineStateCandidate.STOPPING -> "Останавливается"
+    EngineStateCandidate.UNKNOWN -> "Нет данных"
+}
+
+internal fun KwpFieldCandidate.displayLabel() = if (id == KwpResearchProfile.ENGINE_STATE)
+    EngineStateCandidate.entries.firstOrNull { it.name == label }?.displayName() else label
+
 private const val ENGINE_STATE_EVENT = "kwp_engine_state_transition"
 private const val ENGINE_STATE_LOOKBACK_MS = 2_500L
 data class HistoryEvent(val time:Long,val title:String,val epoch:Long=0,val kind:String="",val markerId:String?=null,
@@ -15,11 +26,15 @@ data class HistoryEvent(val time:Long,val title:String,val epoch:Long=0,val kind
     val key:String get()= markerId ?: if (engineState != null) "$kind:$epoch:${commandId ?: time}:$engineState" else "$kind:$time"
     companion object {
         internal fun engineState(time:Long,epoch:Long,commandId:Long?,state:EngineStateCandidate,detail:String="") =
-            HistoryEvent(time,"Состояние ECU · ${state.name}",epoch,ENGINE_STATE_EVENT,detail=detail,engineState=state,commandId=commandId)
+            HistoryEvent(time,"Двигатель · ${state.displayName()}",epoch,ENGINE_STATE_EVENT,detail=detail,engineState=state,commandId=commandId)
 
         fun from(e:JSONObject,observation:JSONObject?=null):HistoryEvent? {
             val t=historyTime(e.optString("timestamp")) ?: return null
-            val type=e.optString("type");val kind=if(type=="timeline_marker")e.optString("marker_kind")else type
+            val type=e.optString("type");val rawKind=if(type=="timeline_marker")e.optString("marker_kind")else type
+            val kind=if(rawKind=="dtc_watch_start") {
+                if (!e.optString("detail").contains("Check Engine",ignoreCase=true) && e.optString("trigger")!="MIL_RISE") return null
+                "mil_rise"
+            } else rawKind
             if (type == ENGINE_STATE_EVENT) {
                 val state = EngineStateCandidate.entries.firstOrNull { it.name == e.optString("phase") }
                     ?.takeUnless { it == EngineStateCandidate.UNKNOWN } ?: return null
@@ -38,11 +53,11 @@ data class HistoryEvent(val time:Long,val title:String,val epoch:Long=0,val kind
             }else null
             val title=when(type) {
                 "timeline_marker" -> TimelineEvents.title(kind)
-                "dtc_clear_start" -> "Отправка CLEAR"
+                "dtc_clear_start" -> "Начало стирания DTC"
                 "cold_start_begin" -> "Начало записи запуска"
                 "cold_start_end" -> "Конец записи запуска"
                 "cold_start_phase" -> ColdStartPhase.entries.firstOrNull{it.name==e.optString("phase")}?.let{it.title()+" · оценка"} ?: return null
-                else -> "CLEAR: "+e.optString("status")
+                else -> TimelineEvents.title(kind)
             }
             return HistoryEvent(t,title,e.optLong("connection_epoch"),kind,e.optString("marker_id").takeIf{it.isNotBlank() && it!="null"},previous,detected,codes,e.optString("detail").take(200))
         }
@@ -167,7 +182,7 @@ data class SessionHistory(val dataSource:String,val first:Long,val last:Long,val
                                     }
                                 }
                                 if (t < start) return@source
-                                val fields=inspected.filter{it.formula!=null}
+                                val fields=inspected.filter{it.formula!=null && !it.id.startsWith("pedal_b")}
                                 if(!aggregate && command==LegacyKwpCommand.BLOCK_B1) {
                                     val words=inspected.filter{it.bigEndian!=null}
                                     if(tail.lastOrNull()?.time?.let{it>t}==true)timeOrderUncertain=true
@@ -180,16 +195,22 @@ data class SessionHistory(val dataSource:String,val first:Long,val last:Long,val
                         "dtc_watch_result" -> {if(e.optBoolean("changed"))observation=e}
                         in eventTypes -> {
                             HistoryEvent.from(e,observation)?.let {
-                                if (events.size < eventLimit) events += it else limited = true
+                                val previous = events.lastOrNull()
+                                if ((it.kind == "dtc_clear_start" || it.kind == "dtc_clear_result") &&
+                                    previous != null && previous.kind == it.kind && previous.epoch == it.epoch &&
+                                    (previous.markerId == null) != (it.markerId == null) && it.time - previous.time in 0..2000) {
+                                    val marker = if (it.markerId != null) it else previous
+                                    events[events.lastIndex] = marker.copy(codes = marker.codes ?: previous.codes ?: it.codes)
+                                } else if (events.size < eventLimit) events += it else limited = true
                             }
                         }
                     }
                 }
             }
-            val order=listOf("rpm","standard_rpm","voltage",KwpResearchProfile.ACTUAL_RAIL,KwpResearchProfile.TARGET_RAIL,
+            val order=listOf("rpm","standard_rpm","voltage",KwpResearchProfile.RELATED_RAIL,KwpResearchProfile.TARGET_RAIL,
                 KwpResearchProfile.TARGET_IDLE,KwpResearchProfile.ENGINE_STATE,"rail_pressure","fuelRailPressureActual",
                 "fuelRailPressureActualAbsolute","speed","injection_b1_2","injection_b1_20","pilot_b1_19",
-                "fuel_sum_residual_b1","pedal_b0_4","pressure_b0_3","pressure_b1_7")
+                "fuel_sum_residual_b1","pedal_scandoc_total","pressure_b0_3","boost_map_b1_8")
             val series = labels.map { (id, label) ->
                 val points = overview[id]?.points() ?: values[id].orEmpty().sortedBy { it.time }
                 HistorySeries(id, label.first, label.second, points)
