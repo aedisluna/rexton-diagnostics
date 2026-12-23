@@ -15,9 +15,9 @@ internal fun kwpDashboardSummary(state: DiagnosticState): KwpDashboardSummary = 
     !state.connected -> KwpDashboardSummary("Нет соединения")
     state.ecuRecovering -> KwpDashboardSummary("Восстановление ответа ECU…")
     state.polling -> KwpDashboardSummary(
-        if (state.recording != null) "Опрос идёт · запись включена" else "Опрос идёт",
+        if (state.recording != null) "Идут опрос и запись" else "Опрос идёт",
         state.kwpCycleMs?.takeIf { it.isFinite() && it > 0 }?.let {
-            String.format(Locale.getDefault(), "%.2f Гц · %.0f мс", 1000.0 / it, it)
+            String.format(Locale.getDefault(), "%.2f Гц (%.0f мс)", 1000.0 / it, it)
         } ?: "Ожидание цикла…",
     )
     state.busy || state.legacyRunning -> KwpDashboardSummary("Диагностика выполняется")
@@ -29,4 +29,4 @@ internal fun kwpDashboardSummary(state: DiagnosticState): KwpDashboardSummary = 
 private fun lastKwpReading(readings: List<KwpReading>): String? = readings.asSequence()
     .filter { it.status == "CANDIDATE_VALUE" && it.value?.isFinite() == true }
     .maxOfOrNull { it.updated }
-    ?.let { "Последнее показание · ${displayTime(it)}" }
+    ?.let { "Последнее показание в ${displayTime(it)}" }

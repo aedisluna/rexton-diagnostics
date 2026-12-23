@@ -9,8 +9,8 @@ import dev.rexton.core.KwpVinStatus
 
 @Composable
 internal fun ObservedEcuDetails(snapshot: KwpObservedSnapshot) {
-    TechnicalDetails("observed-ecu-records", "Полученные поля ECU") {
-        Text(if (snapshot.profileMatched) "Строки 21 40 совпали с образцом D27DT" else "Сырые данные · профиль требует сверки",
+    TechnicalDetails("observed-ecu-records", "Полученные поля ЭБУ") {
+        Text(if (snapshot.profileMatched) "Строки 21 40 совпали с образцом D27DT" else "Профиль требует сверки",
             style = MaterialTheme.typography.bodySmall)
         for (sample in snapshot.records) {
             val layout = snapshot.layout(sample)
@@ -19,7 +19,7 @@ internal fun ObservedEcuDetails(snapshot: KwpObservedSnapshot) {
             val vinLine = when (vin?.status) {
                 KwpVinStatus.VALID_FORMAT -> "VIN: ${vin.value}"
                 KwpVinStatus.EMPTY -> "VIN: поле заполнено нулями"
-                KwpVinStatus.INVALID_FORMAT -> "VIN: неверный формат · ${vin.rawHex}"
+                KwpVinStatus.INVALID_FORMAT -> "VIN: неверный формат\n${vin.rawHex}"
                 null -> null
             }
             val text = when {
@@ -27,7 +27,7 @@ internal fun ObservedEcuDetails(snapshot: KwpObservedSnapshot) {
                     vinLine?.let(::add)
                     add("ПО: ${identification.softwareNumber}/${identification.softwareVersion}")
                     if (identification.rawProgrammingDate.isNotEmpty()) {
-                        add("Дата программирования · HEX: ${identification.rawProgrammingDate}")
+                        add("Дата программирования (HEX): ${identification.rawProgrammingDate}")
                     }
                     if (identification.matchesHcc74) add("Совпал селектор HCC74 модуля SSSD010")
                 }
@@ -35,18 +35,18 @@ internal fun ObservedEcuDetails(snapshot: KwpObservedSnapshot) {
                 layout == null -> listOf(sample.rawHex.chunked(2).joinToString(" "))
                 layout.injectorSlots.isNotEmpty() -> buildList {
                     val date = layout.c2iProgrammingDate?.toString() ?: "дата не распознана"
-                    add("Дата C2I · $date (BCD ${layout.c2iProgrammingDateRaw})")
+                    add("Дата C2I: $date (BCD ${layout.c2iProgrammingDateRaw})")
                     layout.injectorSlots.forEachIndexed { index, code ->
-                        val label = if (index == 0) "1 · цилиндр 1" else "${index + 1} · позиция"
+                        val label = if (index == 0) "Позиция 1 (цилиндр 1)" else "Позиция ${index + 1}"
                         add("$label  $code")
                     }
-                    add("Байты 3–6 после 61 DF · ${layout.c2iUnknownHeader}")
+                    add("Байты 3–6 после 61 DF: ${layout.c2iUnknownHeader}")
                 }
                 else -> (listOf(layout.prefixHex) + layout.ascii + layout.tailHex).filter(String::isNotEmpty)
             }
             Text(sample.command + when {
-                identification != null -> " · разметка ScanDoc"
-                layout?.injectorSlots?.isNotEmpty() == true -> " · позиции C2I"
+                identification != null -> " (разметка ScanDoc)"
+                layout?.injectorSlots?.isNotEmpty() == true -> " (позиции C2I)"
                 else -> ""
             },
                 style = MaterialTheme.typography.titleSmall)

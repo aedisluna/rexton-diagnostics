@@ -16,7 +16,7 @@ internal fun ColdStartControls(s: DiagnosticState,m: DiagnosticsActions) {
         Button(onClick={m.startColdStart(compare, captureB2)}) {
             Text("Записать холодный запуск")
         }
-        FilterChip(captureB2, { captureB2 = !captureB2 }, { Text("Записывать кандидаты накала и PTC · B2") })
+        FilterChip(captureB2, { captureB2 = !captureB2 }, { Text("Накал и PTC по B2 (предварительно)") })
         if (captureB2) Text("B2 читается после каждой пары B0/B1 и удлиняет цикл. Первые секунды накала могут пройти до первого ответа.",
             style = MaterialTheme.typography.bodySmall)
         if(s.mode01Comparable) {
@@ -28,7 +28,7 @@ internal fun ColdStartControls(s: DiagnosticState,m: DiagnosticsActions) {
     }
     if(!s.coldStart)return
     Text(if(active)"Запись запуска"else"Последняя запись запуска",style=MaterialTheme.typography.titleSmall)
-    s.coldPhase?.let{Text(it.title()+" · оценка по оборотам",style=MaterialTheme.typography.bodyMedium)}
+    s.coldPhase?.let{Text(it.title()+" (по оборотам)",style=MaterialTheme.typography.bodyMedium)}
     s.coldGlowCoverage?.let { Text(it.title(), style = MaterialTheme.typography.bodySmall) }
     var now by remember { mutableLongStateOf(System.nanoTime()) }
     LaunchedEffect(active) {
@@ -37,7 +37,7 @@ internal fun ColdStartControls(s: DiagnosticState,m: DiagnosticsActions) {
             delay(1000)
         }
     }
-    fun rate(id: String) = s.coldRates[id]?.let{String.format(Locale.US," · %.2f Гц",it)}.orEmpty()
+    fun rate(id: String) = s.coldRates[id]?.let{String.format(Locale.US,", %.2f Гц",it)}.orEmpty()
     TechnicalDetails("cold-sampling", "Частота опроса и время отсчётов") {
         s.kwpReadings.forEach { reading ->
             val age=reading.timing?.receivedNanos?.let{ageText(now,it)}
@@ -49,12 +49,12 @@ internal fun ColdStartControls(s: DiagnosticState,m: DiagnosticsActions) {
     }
     research.forEach { field ->
         val value = field.displayLabel() ?: field.value?.let { "${formatValue(it)} ${field.unit.orEmpty()}" } ?: "нет данных"
-        Text("${field.title} · $value", style = MaterialTheme.typography.bodySmall)
+        Text("${field.title}: $value", style = MaterialTheme.typography.bodySmall)
     }
     s.coldMode01.forEach { (pid,result) ->
         val age=result.reply?.timing?.receivedNanos?.let{ageText(now,it)}.orEmpty()
         val value=result.value?.let{"${formatValue(it)} ${pid.unit}"} ?: pidEvidenceText(result.evidence)
-        Text("${pid.title} · $value${rate(pid.metricId)}$age",style=MaterialTheme.typography.bodySmall)
+        Text("${pid.title}: $value${rate(pid.metricId)}$age",style=MaterialTheme.typography.bodySmall)
     }
     s.rpmMinStep?.let {
         Text("Шаг между наблюдавшимися значениями Mode 01: ${formatValue(it)} об/мин. "+
@@ -65,14 +65,14 @@ internal fun ColdStartControls(s: DiagnosticState,m: DiagnosticsActions) {
 }
 
 internal fun ColdGlowCoverage.title(): String = when (this) {
-    ColdGlowCoverage.NOT_REQUESTED -> "Накал · запись B2 выключена"
-    ColdGlowCoverage.NO_VALID_B2 -> "Накал · нет проверенных отсчётов B2"
-    ColdGlowCoverage.PARTIAL_FROM_FIRST_B2 -> "Накал · частичная запись с первого ответа B2. Начало могло быть раньше."
+    ColdGlowCoverage.NOT_REQUESTED -> "Запись накала по B2 выключена"
+    ColdGlowCoverage.NO_VALID_B2 -> "Нет проверенных отсчётов накала по B2"
+    ColdGlowCoverage.PARTIAL_FROM_FIRST_B2 -> "Накал записан частично, с первого ответа B2. Начало могло быть раньше."
 }
 
 internal fun formatValue(value: Double) = String.format(Locale.US,"%.3f",value).trimEnd('0').trimEnd('.')
 private fun ageText(now: Long, received: Long) =
-    " · "+((now-received).coerceAtLeast(0L)/1_000_000_000L)+" с назад"
+    ", "+((now-received).coerceAtLeast(0L)/1_000_000_000L)+" с назад"
 
 @Composable
 internal fun StartPidControls(s: DiagnosticState,m: DiagnosticsActions) {
@@ -84,13 +84,13 @@ internal fun StartPidControls(s: DiagnosticState,m: DiagnosticsActions) {
     s.startPids.forEach { result ->
         val pid=StartPid.byId[result.pid]
         val label=pid?.title ?: "Карта поддержки"
-        val value=result.value?.let{" · ${formatValue(it)} ${pid?.unit.orEmpty()}"}.orEmpty()
+        val value=result.value?.let{"  ${formatValue(it)} ${pid?.unit.orEmpty()}"}.orEmpty()
         val status=when {
             result.reply==null && result.advertised==false -> "PID не заявлен в карте"
             result.evidence==PidEvidence.SUPPORTED && result.advertised==false -> "Получен ответ на PID вне карты"
             else -> pidEvidenceText(result.evidence)
         }
-        Text("01%02X · %s · %s%s".format(result.pid,label,status,value),
+        Text("01%02X  %s\n%s%s".format(result.pid,label,status,value),
             style=MaterialTheme.typography.bodySmall)
     }
 }

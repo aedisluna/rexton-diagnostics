@@ -34,36 +34,27 @@ internal fun LogReplayDialog(
     onClose: () -> Unit,
     catalog: List<ManualDefinition>, variant: String
 ) {
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text("Воспроизведение лога") },
-        text = {
-            when {
-                state.loading -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
-                    Text("Читаем журнал…")
-                }
-                state.track != null -> LogReplayPlayer(state.track, visible, catalog, variant)
-                else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                    if (state.members.isNotEmpty()) {
-                        Text("Выберите сессию из ZIP")
-                        LazyColumn(Modifier.heightIn(max = 300.dp)) {
-                            items(state.members, key = { it }) { member ->
-                                TextButton(onClick = { onMember(member) }) { Text(member.substringAfterLast('/')) }
-                            }
+    DetailScreen("Воспроизведение", onClose, actions = {
+        if (state.track != null && state.members.size > 1) {
+            TextButton(onClick = onChooseOther) { Text("Другая сессия") }
+        }
+    }) {
+        when {
+            state.loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
+            state.track != null -> LogReplayPlayer(state.track, visible, catalog, variant)
+            else -> {
+                state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                if (state.members.isNotEmpty()) {
+                    Text("Выберите сессию из ZIP")
+                    LazyColumn {
+                        items(state.members, key = { it }) { member ->
+                            ActionRow(member.substringAfterLast('/'), { onMember(member) })
                         }
                     }
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = onClose) { Text("Закрыть") } },
-        dismissButton = {
-            if (state.track != null && state.members.size > 1) {
-                TextButton(onClick = onChooseOther) { Text("Другая сессия") }
-            }
         }
-    )
+    }
 }
 
 @Composable
@@ -94,10 +85,11 @@ private fun LogReplayPlayer(track: LogReplayTrack, visible: Boolean, catalog: Li
         playing = false
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(track.name, style = MaterialTheme.typography.titleSmall)
         track.fuel.takeIf { it.runningMs > 0 }?.let {
-            Text("За запись ≈ ${fuelNumber(it.litres, 3)} л · ${fuelNumber(it.per100)} л/100 км · ${fuelNumber(it.hourly, 2)} л/ч",
+            Text("За запись ≈ ${fuelNumber(it.litres, 3)} л\n${fuelNumber(it.per100)} л/100 км, ${fuelNumber(it.hourly, 2)} л/ч",
                 style = MaterialTheme.typography.bodyMedium)
         }
         val source = when (track.captureSource) {
@@ -106,7 +98,7 @@ private fun LogReplayPlayer(track: LogReplayTrack, visible: Boolean, catalog: Li
             "recording" -> "Тест воспроизведения"
             else -> "Локальная запись"
         }
-        Text("$source · ${replayTime(position)} / ${replayTime(track.durationMs)}",
+        Text("$source\n${replayTime(position)} / ${replayTime(track.durationMs)}",
             style = MaterialTheme.typography.bodySmall)
         if (track.hadClockAdjustments) {
             Text("В записи менялись часы. Порядок событий сохранён.", style = MaterialTheme.typography.bodySmall)
@@ -146,10 +138,7 @@ private fun LogReplayPlayer(track: LogReplayTrack, visible: Boolean, catalog: Li
             }
         }
 
-        Column(Modifier.weight(1f, fill = false).heightIn(max = 290.dp).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ReplayLogSnapshot(point, index, track.points.size, catalog, variant)
-        }
+        ReplayLogSnapshot(point, index, track.points.size, catalog, variant)
     }
 }
 
@@ -161,7 +150,7 @@ internal fun ReplayLogSnapshot(point: LogReplayPoint, index: Int, total: Int, ca
             "kwp_block" -> event.block(point.positionMs)?.status
             "dtc_result" -> event.troubleCodes(point.positionMs)?.status
             LOCAL_DISCOVERY_RESULT -> event.discovery(point.positionMs)?.let { reply ->
-                (listOf(reply.status.name) + reply.negativeCodes.map { "NRC %02X".format(it) }).joinToString(" · ")
+                (listOf(reply.status.name) + reply.negativeCodes.map { "NRC %02X".format(it) }).joinToString("\n")
             }
             else -> null
         }
@@ -177,13 +166,13 @@ internal fun ReplayLogSnapshot(point: LogReplayPoint, index: Int, total: Int, ca
     val b2 = point.kwp[LegacyKwpCommand.BLOCK_B2]
     val b2Fields = remember(b2) { b2?.block(point.positionMs)?.let(KwpFieldInspector::inspect).orEmpty() }
     val dtc = remember(point.dtc) { point.dtc?.troubleCodes(point.positionMs) }
-    Text("Событие ${index + 1} из $total · ${displayTime(event.timestamp)}",
+    Text("Событие ${index + 1} из $total в ${displayTime(event.timestamp)}",
         style = MaterialTheme.typography.titleSmall)
     event.epoch?.let { Text("Соединение $it", style = MaterialTheme.typography.labelMedium) }
-    Text(listOf(event.command, event.label, responseLabel(current ?: event.recordedStatus)).filter(String::isNotBlank).joinToString(" · "),
+    Text(listOf(event.command, event.label, responseLabel(current ?: event.recordedStatus)).filter(String::isNotBlank).distinct().joinToString("\n"),
         style = MaterialTheme.typography.bodySmall)
-    if (current != null && event.recordedStatus.isNotBlank() && current.substringBefore(" ·") != event.recordedStatus) {
-        Text("В исходном логе: ${event.recordedStatus}", style = MaterialTheme.typography.bodySmall)
+    if (current != null && event.recordedStatus.isNotBlank() && current.substringBefore("\n") != event.recordedStatus) {
+        Text("В исходном журнале: ${event.recordedStatus}", style = MaterialTheme.typography.bodySmall)
     }
     if (point.milRise) {
         Text("Сигнал ЭБУ B2[24] изменился с 0 на 1", color = MaterialTheme.colorScheme.primary,
@@ -194,21 +183,23 @@ internal fun ReplayLogSnapshot(point: LogReplayPoint, index: Int, total: Int, ca
         readings.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
     }
     if (dtc != null) {
-        val codes = if (dtc.valid) dtc.codes.joinToString(" · ") { code ->
-            code.code + (code.statusByte?.let { " [%02X]".format(it) } ?: "")
-        }.ifBlank { "нет кодов" } else dtc.status
-        Text("Последнее чтение DTC · $codes", style = MaterialTheme.typography.bodySmall)
-        if (dtc.valid) dtc.codes.forEach { code ->
-            engineReference(catalog, code.code, code.ecu, true, null, variant)?.let {
-                Text("${code.code} · ${it.description}", style = MaterialTheme.typography.bodyMedium)
-                Text(it.scopeLabel(variant), style = MaterialTheme.typography.bodySmall)
+        Text("Последнее чтение DTC", style = MaterialTheme.typography.titleSmall)
+        when {
+            !dtc.valid -> Text(responseLabel(dtc.status))
+            dtc.codes.isEmpty() -> Text("Кодов нет")
+            else -> dtc.codes.forEach { code ->
+                Text(code.code + (code.statusByte?.let { " [%02X]".format(it) } ?: ""),
+                    fontFamily = FontFamily.Monospace)
+                engineReference(catalog, code.code, code.ecu, true, null, variant)?.let {
+                    ManualEntry(it, variant)
+                }
             }
         }
     }
     if (b2Fields.isNotEmpty()) TechnicalDetails("replay-b2", "Поля B2") {
         b2Fields.forEach { field ->
             val raw = field.raw.joinToString(" ") { "%02X".format(it) }
-            Text("B2[${field.byteOffset}] · $raw · ${field.title}", style = MaterialTheme.typography.bodySmall)
+            Text("B2[${field.byteOffset}]  $raw\n${field.title}", style = MaterialTheme.typography.bodySmall)
         }
     }
     if (event.body.isNotBlank()) TechnicalDetails("replay-frame", "Исходный ответ") {

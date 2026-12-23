@@ -17,20 +17,20 @@ import dev.rexton.core.VehicleProfile
     var hw by rememberSaveable{mutableStateOf(p.hardware)}
     var sw by rememberSaveable{mutableStateOf(p.software)}
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        Text("Rexton 2008 · D27DT · АКПП",style=MaterialTheme.typography.titleMedium)
-        Text("Двигатель D27DT указан владельцем. Экологическое исполнение пока не подтверждено.",style=MaterialTheme.typography.bodyMedium)
+        Text("Rexton 2008 с АКПП",style=MaterialTheme.typography.titleMedium)
+        Text("По данным владельца, двигатель D27DT. Экологический класс не подтверждён.",style=MaterialTheme.typography.bodyMedium)
         val matched = s.observedEcu?.let { it.connectionEpoch == s.connectionId && it.profileMatched } == true
         Text(when {
-            s.connected && s.legacyProfile && matched -> "Совпала сигнатура ECU D27DT в текущем соединении"
-            p.hasEcuDetails -> "Сведения ECU внесены вручную"
-            else -> "Модель ECU ещё не установлена"
+            s.connected && s.legacyProfile && matched -> "Совпала сигнатура ЭБУ D27DT в текущем соединении"
+            p.hasEcuDetails -> "Сведения ЭБУ внесены вручную"
+            else -> "Модель ЭБУ ещё не установлена"
         }, style = MaterialTheme.typography.titleSmall)
         s.observedEcu?.takeIf { s.connected && it.connectionEpoch == s.connectionId }?.let { ObservedEcuDetails(it) }
         HorizontalDivider()
         Text("Справочник ошибок двигателя", style = MaterialTheme.typography.titleMedium)
-        Text("При совпадении кода первой показывается выбранная редакция. Выбор сохраняется и не меняет связь с ЭБУ.", style = MaterialTheme.typography.bodySmall)
-        ChoiceOption("Rexton 2.7 XDi · 2004", s.manualVariant == "UNKNOWN") { m.setManualVariant("UNKNOWN") }
-        ChoiceOption("D27DT Euro 4 · 2006", s.manualVariant == "D27DT_EU4") { m.setManualVariant("D27DT_EU4") }
+        Text("Если код есть в обеих редакциях, сначала показываем выбранную.", style = MaterialTheme.typography.bodySmall)
+        ChoiceOption("Rexton 2.7 XDi (2004)", s.manualVariant == "UNKNOWN") { m.setManualVariant("UNKNOWN") }
+        ChoiceOption("D27DT Euro 4 (2006)", s.manualVariant == "D27DT_EU4") { m.setManualVariant("D27DT_EU4") }
         val ecus = (s.support.mapNotNull { it.ecu } + s.dtcs.mapNotNull { it.ecu }).distinct()
         if (!s.legacyProfile && ecus.isNotEmpty()) {
             Text("Адрес двигателя OBD на время соединения")
@@ -38,16 +38,16 @@ import dev.rexton.core.VehicleProfile
                 FilterChip(s.manualEcu == null, { m.setManualEcu(null) }, { Text("Не выбран") })
                 ecus.forEach { ecu -> FilterChip(s.manualEcu == ecu, { m.setManualEcu(ecu) }, { Text(ecu) }) }
             }
-        } else Text("Для K-line описания подставляются автоматически для адреса 10.", style = MaterialTheme.typography.bodySmall)
+        } else if (s.legacyProfile) Text("Для K-line используется адрес 10.", style = MaterialTheme.typography.bodySmall)
         HorizontalDivider()
-        Text("Номера с маркировки или из другой диагностики можно сохранить здесь. Они будут помечены как введённые владельцем. Выбор модели не меняет команды и формулы.",style=MaterialTheme.typography.bodySmall)
-        OutlinedTextField(value=model,onValueChange={model=it.take(120)},label={Text("Модель ECU")},placeholder={Text("Не установлена")},singleLine=true,modifier=Modifier.fillMaxWidth())
-        OutlinedTextField(value=part,onValueChange={part=it.take(120)},label={Text("Номер детали ECU")},singleLine=true,modifier=Modifier.fillMaxWidth())
-        OutlinedTextField(value=hw,onValueChange={hw=it.take(120)},label={Text("HW · аппаратная версия")},singleLine=true,modifier=Modifier.fillMaxWidth())
-        OutlinedTextField(value=sw,onValueChange={sw=it.take(120)},label={Text("SW · версия ПО")},singleLine=true,modifier=Modifier.fillMaxWidth())
-        Button(onClick={m.saveVehicleProfile(model,part,hw,sw)},enabled=!s.profileSaving){Text(if(s.profileSaving)"Сохранение…"else"Сохранить в приложении")}
+        Text("Данные с маркировки ЭБУ сохраняются как введённые вручную. Команды и формулы останутся прежними.",style=MaterialTheme.typography.bodySmall)
+        OutlinedTextField(value=model,onValueChange={model=it.take(120)},label={Text("Модель ЭБУ")},placeholder={Text("Не установлена")},singleLine=true,modifier=Modifier.fillMaxWidth())
+        OutlinedTextField(value=part,onValueChange={part=it.take(120)},label={Text("Номер детали ЭБУ")},singleLine=true,modifier=Modifier.fillMaxWidth())
+        OutlinedTextField(value=hw,onValueChange={hw=it.take(120)},label={Text("Аппаратная версия (HW)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+        OutlinedTextField(value=sw,onValueChange={sw=it.take(120)},label={Text("Версия ПО (SW)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+        Button(onClick={m.saveVehicleProfile(model,part,hw,sw)},enabled=!s.profileSaving){Text(if(s.profileSaving)"Сохранение…"else"Сохранить профиль")}
         s.profileStatus?.let{Text(it,style=MaterialTheme.typography.bodySmall)}
         s.profileError?.let{Text(it,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)}
-        Text("Профиль сохраняется между запусками. Новые сессии получают его снимок; изменение во время записи добавляет отдельное событие. Прежние журналы остаются без изменений.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Профиль попадёт в новые сессии. Изменения во время записи сохранятся отдельным событием.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

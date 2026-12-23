@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -102,8 +103,8 @@ internal fun StartReportDialog(id: String, model: DiagnosticsViewModel, isCurren
                         "recording" -> "Воспроизведение"
                         else -> "Источник неизвестен"
                     }
-                    val snapshot = if (isCurrent) " · снимок записи" else ""
-                    Text("${sessionLabel(id)} · $source$snapshot", style = MaterialTheme.typography.bodyMedium)
+                    val snapshot = if (isCurrent) ", снимок записи" else ""
+                    Text("${sessionLabel(id)}\n$source$snapshot", style = MaterialTheme.typography.bodyMedium)
                     result.glowCoverage?.let { Text(it.title(), style = MaterialTheme.typography.bodySmall) }
                     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (result.attempts.isEmpty()) item {
@@ -111,7 +112,7 @@ internal fun StartReportDialog(id: String, model: DiagnosticsViewModel, isCurren
                                 else "В записи нет наблюдавшихся попыток запуска.")
                         }
                         itemsIndexed(result.attempts, key = { _, attempt -> attempt.attemptId }) { index, attempt ->
-                            StartAttemptCard(index + 1, attempt) {
+                            StartAttemptRow(index + 1, attempt) {
                                 focus = attempt.observed.firstPositive.stamp.timestamp.toEpochMilli()
                             }
                             HorizontalDivider(Modifier.padding(top = 12.dp))
@@ -129,7 +130,7 @@ internal fun StartReportDialog(id: String, model: DiagnosticsViewModel, isCurren
 }
 
 @Composable
-private fun StartAttemptCard(number: Int, attempt: StartReportEntry, openGraph: () -> Unit) {
+private fun StartAttemptRow(number: Int, attempt: StartReportEntry, openGraph: () -> Unit) {
     val start = attempt.observed
     val time = displayTime(start.firstPositive.stamp.timestamp.toString())
     val outcome = when (start.outcome) {
@@ -138,27 +139,27 @@ private fun StartAttemptCard(number: Int, attempt: StartReportEntry, openGraph: 
         StartOutcome.INDETERMINATE -> "Исход неопределён"
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("$number. $outcome · $time", style = MaterialTheme.typography.titleMedium)
+        Text("$number. $outcome в $time", style = MaterialTheme.typography.titleMedium)
         val coolant = displayValue(attempt.temperatures["coolant"]?.value)
         val fuel = displayValue(attempt.temperatures["fuel"]?.value)
         val intake = displayValue(attempt.temperatures["intake_air"]?.value)
-        Text("До попытки, °C · ОЖ $coolant · топливо $fuel · впуск $intake")
+        Text("До запуска\nОЖ $coolant °C, топливо $fuel °C, впуск $intake °C")
         val min = displayValue(attempt.minimumVoltage?.value)
         val baseline = displayValue(attempt.baselineVoltage)
         val drop = attempt.baselineVoltage?.let { before -> attempt.minimumVoltage?.let { before - it.value } }
-        Text("OEM, В · до попытки $baseline · минимум $min · разница ${displayValue(drop)}")
-        Text("Прокрутка, об/мин · медиана ${displayValue(attempt.crankingMedian)} · максимум ${displayValue(attempt.crankingMax)}")
+        Text("Напряжение OEM\nДо запуска $baseline В, минимум $min В, разница ${displayValue(drop)} В")
+        Text("Прокрутка\nМедиана ${displayValue(attempt.crankingMedian)} об/мин, максимум ${displayValue(attempt.crankingMax)} об/мин")
         attempt.durationBounds?.let { (inner, outer) ->
             Text("Интервал по отсчётам ${seconds(inner)}–${seconds(outer)} с")
         }
-        Text("Отсчёты · прокрутка ${attempt.crankCoverage.count} · напряжение ${attempt.voltageCoverage.count}",
+        Text("Отсчётов прокрутки ${attempt.crankCoverage.count}, напряжения ${attempt.voltageCoverage.count}",
             style = MaterialTheme.typography.bodySmall)
         val maxInterval = attempt.crankCoverage.maxInterval
         if (maxInterval != null) {
             Text("Наибольший интервал RPM ${seconds(maxInterval)} с", style = MaterialTheme.typography.bodySmall)
         }
         val gaps = attempt.crankCoverage.gaps + attempt.voltageCoverage.gaps
-        if (gaps > 0) Text("Пропуски отсчётов · $gaps", style = MaterialTheme.typography.bodySmall)
+        if (gaps > 0) Text("Пропущено отсчётов: $gaps", style = MaterialTheme.typography.bodySmall)
         if (attempt.qualityFlags.isNotEmpty()) {
             val reason = when (start.reason) {
                 StartOutcomeReason.COMMUNICATION_GAP -> "Связь или ряд RPM прерваны"
@@ -169,13 +170,13 @@ private fun StartAttemptCard(number: Int, attempt: StartReportEntry, openGraph: 
             }
             Text(reason, color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.bodySmall)
         }
-        Text("DTC до · ${startDtcText(attempt.dtcBefore)}", style = MaterialTheme.typography.bodySmall)
-        Text("DTC после · ${startDtcText(attempt.dtcAfter)}", style = MaterialTheme.typography.bodySmall)
-        Button(onClick = openGraph) { Text("На график") }
+        Text("DTC до запуска: ${startDtcText(attempt.dtcBefore)}", style = MaterialTheme.typography.bodySmall)
+        Text("DTC после запуска: ${startDtcText(attempt.dtcAfter)}", style = MaterialTheme.typography.bodySmall)
+        TextButton(onClick = openGraph) { Text("Открыть график") }
     }
 }
 
 private fun seconds(value: Double) = String.format(Locale.getDefault(), "%.2f", value)
 
 private fun startDtcText(read: StartDtcRead?): String = if (read == null) "нет проверенного чтения"
-else "${displayTime(read.stamp.timestamp.toString())} · " + read.codes.joinToString { it.code }.ifEmpty { "список пуст" }
+else "${displayTime(read.stamp.timestamp.toString())}  " + read.codes.joinToString { it.code }.ifEmpty { "список пуст" }

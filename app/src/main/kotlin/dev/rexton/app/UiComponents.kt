@@ -1,6 +1,7 @@
 package dev.rexton.app
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
@@ -27,6 +28,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 
 private val NightColors=darkColorScheme(
     primary=Color(0xFF84E4B7),onPrimary=Color(0xFF003824),primaryContainer=Color(0xFF005238),onPrimaryContainer=Color(0xFFA4F0CF),
@@ -54,6 +57,49 @@ private val DayColors=lightColorScheme(
 @Composable internal fun ActionGroup(content: @Composable FlowRowScope.()->Unit) {
     FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)
 }
+@Composable
+internal fun DetailScreen(
+    title: String, onClose: () -> Unit, actions: @Composable RowScope.() -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onClose) { Icon(painterResource(R.drawable.ic_back), "Назад") }
+                    Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                    actions()
+                }
+                content()
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ActionRow(title: String, onClick: () -> Unit, enabled: Boolean = true, detail: String? = null) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall,
+                color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+            detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        if (enabled) Icon(painterResource(R.drawable.ic_back), null, Modifier.rotate(180f),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+internal fun ConnectButton(onConnection: () -> Unit) {
+    Button(onClick = onConnection) { Text("Перейти к подключению") }
+}
+
 @Composable internal fun ChoiceOption(label: String, selected: Boolean, enabled: Boolean = true, onClick: ()->Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min=48.dp).selectable(selected=selected,enabled=enabled,role=Role.RadioButton,onClick=onClick).padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically) {
         RadioButton(selected=selected,onClick=null,enabled=enabled)
@@ -126,7 +172,7 @@ private val DayColors=lightColorScheme(
 @Composable internal fun ValueAndUnit(value: Double?, unit: String) {
     val color = if (value?.isFinite() == true) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
     FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(0.dp),itemVerticalAlignment=Alignment.Bottom) {
-        Text(displayValue(value),style=MaterialTheme.typography.headlineMedium,fontFamily=FontFamily.Monospace,color=color,fontWeight=FontWeight.Medium)
+        Text(displayValue(value),style=MaterialTheme.typography.headlineMedium,color=color,fontWeight=FontWeight.Medium)
         Text(unit,Modifier.padding(bottom=4.dp),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

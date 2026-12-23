@@ -100,7 +100,7 @@ internal fun SessionHistoryDialog(id: String, m: DiagnosticsViewModel, initialFo
                         "recording" -> "Воспроизведение"
                         else -> "Источник неизвестен"
                     }
-                    Text("$source · ${if (isOverview) "Вся запись" else "Участок записи"}",
+                    Text(if (isOverview) "$source (вся запись)" else "$source (участок записи)",
                         style = MaterialTheme.typography.labelMedium)
                     Text("${chartTime(h.start)} — ${chartTime(h.end)}")
                     if (h.aggregated) Text("Обзор сохраняет минимумы и максимумы каждого интервала.",
@@ -128,19 +128,15 @@ internal fun SessionHistoryDialog(id: String, m: DiagnosticsViewModel, initialFo
                         if (visibleEvents.any { it.engineState != null }) item {
                             EngineStateLegend()
                         }
-                        item {
+                        if (visibleEvents.isNotEmpty()) item {
                             TechnicalDetails("history-events-$id", "События (${visibleEvents.size})") {
                                 var shown by remember(h.start, h.end) { mutableIntStateOf(32) }
-                                if (visibleEvents.isEmpty()) Text("В этом окне нет событий", style = MaterialTheme.typography.bodySmall)
                                 visibleEvents.take(shown).forEach { event ->
-                                    TextButton(onClick = {
+                                    val mark = event.engineState?.let { "${it.markerSymbol()} " }.orEmpty()
+                                    ActionRow("$mark${event.title}", {
                                         focus = event.time
                                         selectedKey = event.key
-                                    }, enabled = !loading) {
-                                        val mark = event.engineState?.let { "${it.markerSymbol()} " }.orEmpty()
-                                        Text("${chartTime(event.time)} · $mark${event.title}",
-                                            style = MaterialTheme.typography.bodySmall)
-                                    }
+                                    }, enabled = !loading, detail = chartTime(event.time))
                                 }
                                 if (shown < visibleEvents.size) TextButton(onClick = { shown += 32 }) { Text("Ещё события") }
                             }
@@ -148,10 +144,10 @@ internal fun SessionHistoryDialog(id: String, m: DiagnosticsViewModel, initialFo
                         val selected = visibleEvents.firstOrNull { it.key == selectedKey }
                         if (!loading && focus != null && !h.aggregated && selected != null) item { EventComparisonPanel(h, selected) }
                         val attemptFocus = focus?.takeIf { selectedKey == null && focusLabel != null }
-                        if (attemptFocus != null) item { Text("${chartTime(attemptFocus)} · $focusLabel") }
+                        if (attemptFocus != null) item { Text("$focusLabel в ${chartTime(attemptFocus)}") }
                         val displayed = seriesOptions.filter { it.id in active }
                         if (displayed.isEmpty()) item {
-                            Text(if (h.series.isEmpty()) "В этом окне нет показателей K-line" else "Выбери параметры для графика.")
+                            Text(if (h.series.isEmpty()) "В этом окне нет показателей K-line" else "Выберите параметры для графика.")
                         }
                         items(displayed, key = { it.id }) { series ->
                             HistoryPlot(series, h, visibleEvents, selectedKey, attemptFocus,
@@ -192,7 +188,7 @@ private fun chartTime(at: Long): String = displayTime(Instant.ofEpochMilli(at).t
 private fun EngineStateLegend() {
     val colors = MaterialTheme.colorScheme
     Column {
-        Text("Состояния двигателя · кандидат B1[33]", style = MaterialTheme.typography.labelMedium)
+        Text("Состояния двигателя по B1[33] (предварительно)", style = MaterialTheme.typography.labelMedium)
         ActionGroup {
             EngineStateCandidate.entries.filter { it != EngineStateCandidate.UNKNOWN }.forEach { state ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -282,7 +278,10 @@ private fun HistoryPlot(series:HistorySeries,h:SessionHistory,events:List<Histor
                     if(start!=null) {
                         drawLine(color,Offset(x(start.time),y(start.value!!)),location,1.5.dp.toPx())
                     } else if(series.points.getOrNull(index+1)?.let{SessionHistory.connected(point,it)}!=true) {
-                        drawCircle(color,2.dp.toPx(),location)
+                        val side = 4.dp.toPx()
+                        val left = (location.x - side / 2).coerceIn(0f, maxOf(0f, size.width - side))
+                        val top = (location.y - side / 2).coerceIn(0f, maxOf(0f, size.height - side))
+                        drawRect(color, Offset(left, top), Size(side, side))
                     }
                 }
                 events.forEach { event ->

@@ -10,6 +10,8 @@ class DashboardValuesTest {
         assertEquals("Автопауза после остановки двигателя", kwpDashboardSummary(state).status)
         assertEquals("Автопауза после остановки двигателя", RecordingPolicy.notificationText(state))
         val active = state.copy(polling = true, backgroundRequested = true, backgroundActive = true, recording = "drive")
+        assertEquals("Идут опрос и запись", kwpDashboardSummary(active).status)
+        assertEquals("Опрос идёт", kwpDashboardSummary(active.copy(recording=null)).status)
         assertTrue(RecordingPolicy.needsWakeLock(active))
         assertFalse(RecordingPolicy.needsWakeLock(active.copy(polling = false)))
     }
@@ -40,7 +42,7 @@ class DashboardValuesTest {
         val sample = reading(0.0,"CANDIDATE_VALUE")
         val failure = reading(null,"NO_DATA").copy(updated="2026-11-20T00:01:00Z")
         val state = DiagnosticState(connected=true,legacyProfile=true,kwpReadings=listOf(sample,failure))
-        val detail = "Последнее показание · ${displayTime(sample.updated)}"
+        val detail = "Последнее показание в ${displayTime(sample.updated)}"
         assertEquals(detail,kwpDashboardSummary(state).detail)
         assertEquals(KwpDashboardSummary("Запись поездки",detail),
             kwpDashboardSummary(state.copy(connected=false,dataSource="recording")))

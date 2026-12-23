@@ -7,6 +7,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -39,24 +41,37 @@ private val destinations=listOf(
 @Composable internal fun AppHeader(s:DiagnosticState,page:Int,returnPage:Int,onSelect:(Int)->Unit,onBlack:()->Unit) {
     var menu by remember{mutableStateOf(false)}
     var about by remember{mutableStateOf(false)}
-    TopAppBar(title={Text(when(page){3->"Совместимость OBD";4->"Журнал обмена";6->"Автомобиль и ECU";else->"Rexton Diagnostics"},
-        style=MaterialTheme.typography.titleMedium,maxLines=1,overflow=TextOverflow.Ellipsis)},
+    val title = when (page) {
+        0 -> "Подключение"
+        1 -> "Показания двигателя"
+        2 -> "Ошибки двигателя"
+        3 -> "Совместимость OBD"
+        4 -> "Журнал обмена"
+        5 -> "Сессии"
+        6 -> "Автомобиль и ЭБУ"
+        7 -> "Топливо"
+        else -> "Rexton Diagnostics"
+    }
+    TopAppBar(title = {
+        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge,
+            maxLines = 2, overflow = TextOverflow.Ellipsis)
+    },
         navigationIcon={if(page in listOf(3,4,6))IconButton(onClick={onSelect(returnPage)}){Icon(painterResource(R.drawable.ic_back),"Назад")}},
         actions={
-            IconButton(onClick=onBlack,enabled=s.connected&&s.recording!=null){Icon(painterResource(R.drawable.ic_black_screen),"Чёрный экран")}
+            if (s.connected && s.recording != null) IconButton(onClick=onBlack){Icon(painterResource(R.drawable.ic_black_screen),"Чёрный экран")}
             Box {
                 IconButton(onClick={menu=true}){Icon(painterResource(R.drawable.ic_more),"Ещё")}
                 DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
-                    DropdownMenuItem(text={Text("Автомобиль и ECU")},onClick={menu=false;onSelect(6)})
+                    DropdownMenuItem(text={Text("Автомобиль и ЭБУ")},onClick={menu=false;onSelect(6)})
                     DropdownMenuItem(text={Text("Журнал обмена")},onClick={menu=false;onSelect(4)})
                     DropdownMenuItem(text={Text("О приложении")},onClick={menu=false;about=true})
                 }
             }
         })
-    if(about)AlertDialog(onDismissRequest={about=false},title={Text("Rexton Diagnostics")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+    if(about)AlertDialog(onDismissRequest={about=false},title={Text("Rexton Diagnostics")},text={Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Text("Версия ${BuildConfig.VERSION_NAME}")
-        Text("Rexton 2008 · D27DT · АКПП")
-        Text("Показания предварительные. Точная модель ECU и физическая точность формул ещё не подтверждены.")
+        Text("Rexton 2008 с двигателем D27DT и АКПП")
+        Text("Показания предварительные. Модель ЭБУ и точность расчётов пока не подтверждены.")
         Text("Чёрный экран: двойное касание или «Назад» для выхода. Кнопка питания работает как обычно.")
     }},confirmButton={TextButton(onClick={about=false}){Text("Закрыть")}})
 }

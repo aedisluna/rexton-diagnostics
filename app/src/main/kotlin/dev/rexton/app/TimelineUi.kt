@@ -28,8 +28,8 @@ import org.json.JSONObject
     var graphFocus by rememberSaveable{mutableStateOf<Long?>(null)}
     var graphEvent by rememberSaveable{mutableStateOf<String?>(null)}
     ActionGroup {
-        OutlinedButton(onClick={experimentSession=s.recording},enabled=canAddMarker){Text("Метка события")}
-        TextButton(onClick={history=true},enabled=s.markers.isNotEmpty()){Text("События (${s.markers.size})")}
+        if (canAddMarker) OutlinedButton(onClick={experimentSession=s.recording}){Text("Метка события")}
+        if (s.markers.isNotEmpty()) TextButton(onClick={history=true}){Text("События (${s.markers.size})")}
     }
     if (canAddMarker && experimentSession == s.recording) AlertDialog(
         onDismissRequest = { experimentSession = null },
@@ -45,7 +45,7 @@ import org.json.JSONObject
                 Text(group, style = MaterialTheme.typography.titleSmall)
                 ActionGroup {
                     markers.forEach { (kind, title) ->
-                        OutlinedButton(onClick = {
+                        TextButton(onClick = {
                             m.addMarker(kind, title)
                             experimentSession = null
                         }) { Text(title) }
@@ -53,11 +53,15 @@ import org.json.JSONObject
                 }
             }
     }},confirmButton={TextButton(onClick={m.addMarker(if(loss)"power_loss"else"user",note.ifBlank{if(loss)"Потеря тяги"else"Метка пользователя"});experimentSession=null;note="";loss=false}){Text("Сохранить метку")}},dismissButton={TextButton(onClick={experimentSession=null}){Text("Отмена")}})
-    if(history)AlertDialog(onDismissRequest={history=false},title={Text("События текущей сессии")},text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        Text("Последние 50 меток. Полная история сохранена в журнале; список DTC в метке означает последнее известное чтение.",style=MaterialTheme.typography.bodySmall)
-        s.markers.asReversed().forEach { marker -> TextButton(onClick={selected=marker.id}){Text("${displayTime(marker.timestamp)} · ${marker.title}\n${marker.detail}")} }
+    val currentMarker = s.markers.firstOrNull { it.id == selected }
+    if (history && currentMarker == null) AlertDialog(onDismissRequest={history=false},title={Text("События текущей сессии")},text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Text("Последние 50 меток. DTC указаны на момент последнего чтения.", style = MaterialTheme.typography.bodySmall)
+        s.markers.asReversed().forEach { marker ->
+            ActionRow(marker.title, { selected = marker.id }, detail = listOf(displayTime(marker.timestamp), marker.detail.takeUnless { it == marker.title }.orEmpty())
+                .filter(String::isNotBlank).distinct().joinToString("\n"))
+        }
     }},confirmButton={TextButton(onClick={history=false}){Text("Закрыть")}})
-    s.markers.firstOrNull{it.id==selected}?.let { marker ->
+    currentMarker?.let { marker ->
         val data=remember(marker.snapshot){JSONObject(marker.snapshot)}
         val before=s.markers.firstOrNull{it.id==data.optString("related_marker_id")}
         AlertDialog(onDismissRequest={selected=null},title={Text(marker.title)},text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -79,7 +83,7 @@ import org.json.JSONObject
                     Text("Время отсчёта: ${row.optString("timestamp")}",style=MaterialTheme.typography.bodySmall)
                 }
             }
-        }},confirmButton={TextButton(onClick={selected=null}){Text("Закрыть")}})
+        }},confirmButton={TextButton(onClick={selected=null}){Text("К событиям")}})
     }
     graphSession?.let{id->SessionHistoryDialog(id,m,graphFocus,graphEvent){graphSession=null;graphFocus=null;graphEvent=null}}
 }
@@ -95,7 +99,7 @@ import org.json.JSONObject
         }
         if (blocks.isEmpty()) Text("Нет проверенных ответов K-line.")
         blocks.forEach { (wire, bytes) ->
-            Text("$wire · ${bytes.size} байт после SID/ID")
+            Text("$wire (${bytes.size} байт после SID/ID)")
             bytes.chunked(8).forEachIndexed { index, row ->
                 val hex = row.joinToString(" ") { "%02X".format(it) }
                 Text("%02d  %s".format(index * 8, hex), fontFamily = FontFamily.Monospace)
@@ -115,14 +119,14 @@ internal fun LazyGridScope.kwpFieldItems(
 
     item(key = "kwp-field-note", span = { GridItemSpan(maxLineSpan) }) {
         Text(
-            "Предварительные значения. Нажмите на плитку, чтобы увидеть исходные байты, формулу и источник.",
+            "Значения предварительные.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
     val byRequest = fields.groupBy { it.request }
     byRequest.toSortedMap().forEach { (request, group) ->
         item(key = "kwp-group-$request", span = { GridItemSpan(maxLineSpan) }) {
-            val suffix = if (request == LegacyKwpCommand.BLOCK_B2.wire) " · напряжение и состояния" else ""
+            val suffix = if (request == LegacyKwpCommand.BLOCK_B2.wire) " (напряжение и состояния)" else ""
             Text(request + suffix, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall)
         }
         items(group, key = { "kwp-field-${it.id}" }) { field ->
@@ -134,7 +138,7 @@ internal fun LazyGridScope.kwpFieldItems(
     }
     if (LegacyKwpCommand.BLOCK_B2.wire !in byRequest) {
         item(key = "kwp-b2-empty", span = { GridItemSpan(maxLineSpan) }) {
-            Text("21B2 · $b2EmptyMessage", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("21B2\n$b2EmptyMessage", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -162,12 +166,12 @@ private fun fieldPosition(field: KwpFieldCandidate) =
             SelectionContainer {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     KwpFieldValue(field)
-                    Text("${fieldPosition(field)} · ${field.raw.joinToString(" ") { "%02X".format(it) }}", fontFamily = FontFamily.Monospace)
+                    Text("${fieldPosition(field)}  ${field.raw.joinToString(" ") { "%02X".format(it) }}", fontFamily = FontFamily.Monospace)
                     if (field.bigEndian != null) Text("BE ${field.bigEndian} / LE ${field.littleEndian}")
                     field.formula?.let { Text(it, fontFamily = FontFamily.Monospace) }
                     Text(field.confidence.labelRu(), style = MaterialTheme.typography.labelMedium)
                     field.interpretationNote?.let { Text(it) }
-                    field.sourceLine?.let { Text("SsangYongTool · DS_Info, строка $it", style = MaterialTheme.typography.bodySmall) }
+                    field.sourceLine?.let { Text("SsangYongTool DS_Info, строка $it", style = MaterialTheme.typography.bodySmall) }
                     field.sources.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
                 }
             }

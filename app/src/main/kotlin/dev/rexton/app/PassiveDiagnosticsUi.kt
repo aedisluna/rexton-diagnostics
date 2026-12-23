@@ -55,7 +55,7 @@ internal fun PassiveDiagnosticsControls(state: DiagnosticState, actions: Diagnos
                     "RECORDING_ENDED" -> "Запись завершена"
                     else -> status
                 }
-                val detail = if (run.active) listOfNotNull(run.lastRequest, label).joinToString(" · ") else label
+                val detail = if (run.active) listOfNotNull(run.lastRequest, label).joinToString("\n") else label
                 Text(detail, style = MaterialTheme.typography.bodySmall)
             }
         }

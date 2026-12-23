@@ -16,10 +16,10 @@ import dev.rexton.core.*
 
 @Composable internal fun Dashboard(s: DiagnosticState,m: DiagnosticsViewModel,onConnection:()->Unit) {
     if (!s.connected && !s.reconnecting) {
-        Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Показания двигателя", style = MaterialTheme.typography.titleLarge)
-            Text("Подключите адаптер во вкладке «Связь». Записанные поездки доступны в «Сессиях».")
-            Button(onClick = onConnection) { Text("Открыть соединение") }
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Нет связи с адаптером.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            ConnectButton(onConnection)
         }
         return
     }
@@ -31,10 +31,9 @@ import dev.rexton.core.*
     } }
     LazyVerticalGrid(columns=dashboardColumns(),modifier=Modifier.fillMaxSize(),contentPadding=PaddingValues(12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         item(span={GridItemSpan(maxLineSpan)}) { Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
-            Text("Параметры двигателя",style=MaterialTheme.typography.titleMedium)
             if (s.support.isEmpty()) {
-                Text("Для K-line снимите показания во вкладке «Связь». Там же доступна проверка OBD.")
-                TextButton(onClick=onConnection){Text("Открыть соединение")}
+                Text(if (s.reconnecting) "Восстанавливается связь с адаптером…" else "Проверьте K-line или стандартный OBD.")
+                ConnectButton(onConnection)
             } else {
                 OutlinedButton(onClick={m.togglePolling()},enabled=s.connected&&!s.busy){Text(if(s.polling)"Пауза"else"Начать опрос")}
                 TimelineControls(s,m)
@@ -55,11 +54,11 @@ import dev.rexton.core.*
 
 private fun shortTitle(id: String, fallback: String)=when(id) {
     "rpm"->"Обороты";"coolant"->"Темп. ОЖ";"intake_air"->"Темп. впуска";"fuel"->"Темп. топлива"
-    "rail_pressure"->"Рампа · задание";"calculated_torque"->"Момент ECU";else->fallback
+    "rail_pressure"->"Заданное давление в рампе";"calculated_torque"->"Момент ЭБУ";else->fallback
 }
 private fun kwpValueStatus(status: String)=when(status) {
     "CANDIDATE_VALUE"->"Предварительно";"UNRECOGNIZED_LAYOUT"->"Другая разметка блока";"UNVERIFIED_RAW_FF"->"Raw FF: значение не подтверждено"
-    "AWAITING_DATA"->"Ожидание ответа";"STALE_OR_INTERRUPTED"->"Устарело";"NO_DATA"->"Нет данных";"VEHICLE_UNREACHABLE"->"Нет связи с ECU";"NEGATIVE_RESPONSE"->"Отказ ECU";else->"Нет данных: $status"
+    "AWAITING_DATA"->"Ожидание ответа";"STALE_OR_INTERRUPTED"->"Устарело";"NO_DATA"->"Нет данных";"VEHICLE_UNREACHABLE"->"Нет связи с ЭБУ";"NEGATIVE_RESPONSE"->"Отказ ЭБУ";else->"Нет данных: $status"
 }
 
 @Composable private fun KwpDashboard(s: DiagnosticState,m: DiagnosticsViewModel,onConnection:()->Unit) {
@@ -97,12 +96,11 @@ private fun kwpValueStatus(status: String)=when(status) {
             (liveReadings || playback) && reading.status != "AWAITING_DATA" && reading.status != "STALE_OR_INTERRUPTED"
         }
         ReadingDialog(reading.metric.title,kwpTileValue(reading,liveReadings,playback),reading.metric.unit,status,reading.ecu,timestamp,{selected=null}) {
-            Text("${reading.metric.request.wire} · ${reading.metric.formula}",fontFamily=FontFamily.Monospace)
+            Text("${reading.metric.request.wire}\n${reading.metric.formula}",fontFamily=FontFamily.Monospace)
             if(reading.metric.id=="rail_pressure")Text(LegacyKwpDecoder.RAIL_NOTE)
             if (reading.metric.id == "speed") Text("Скорость относится ко времени ответа B0. После остановки двигателя в журнале встречается сохраняющееся значение.")
-            reading.rawByte?.let{Text("Raw %02X · смещение %d".format(it,reading.metric.byteIndex),fontFamily=FontFamily.Monospace)}
+            reading.rawByte?.let{Text("Байт %02X (смещение %d)".format(it,reading.metric.byteIndex),fontFamily=FontFamily.Monospace)}
             reading.rawHex?.let{Text("Кадр: $it",style=MaterialTheme.typography.bodySmall,fontFamily=FontFamily.Monospace)}
-            Text("Формула и исходный кадр сохраняются в CSV и JSON.",style=MaterialTheme.typography.bodySmall)
         }
     }
     LazyVerticalGrid(columns=dashboardColumns(),modifier=Modifier.fillMaxSize(),contentPadding=PaddingValues(12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -110,13 +108,13 @@ private fun kwpValueStatus(status: String)=when(status) {
             val summary = kwpDashboardSummary(s)
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Показания · предварительно",style=MaterialTheme.typography.titleSmall)
+                    Text("Предварительные показания",style=MaterialTheme.typography.titleSmall)
                     Text(summary.status,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if(!playback && s.connected && !s.reconnecting)FilledTonalButton(onClick={m.togglePolling()},enabled=!s.busy || s.ecuRecovering){Text(if(s.polling)"Пауза"else"Начать")}
             }
             summary.detail?.let{Text(it,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)}
-            if(!s.connected && !playback)TextButton(onClick=onConnection){Text("Открыть соединение")}
+            if(!s.connected && !playback)ConnectButton(onConnection)
             if(!playback)ColdStartControls(s,m)
         } }
         items(s.kwpReadings,key={it.metric.id}) { r ->
@@ -131,7 +129,7 @@ private fun kwpValueStatus(status: String)=when(status) {
         }
         measuredRail?.let { rail ->
             item(key = "measured-rail") {
-                MetricTile("Рампа · датчик", rail.value, "бар", "Предварительно") { selectedFieldId = rail.id }
+                MetricTile("Датчик давления в рампе", rail.value, "бар", "Предварительно") { selectedFieldId = rail.id }
             }
         }
         item(span={GridItemSpan(maxLineSpan)}) { TimelineControls(s,m) }
@@ -142,38 +140,32 @@ private fun kwpValueStatus(status: String)=when(status) {
             selectedFieldId = it
         }
         if (showFields) item(key = "kwp-raw-bytes", span = { GridItemSpan(maxLineSpan) }) { KwpRawPanel(s) }
-        item(span={GridItemSpan(maxLineSpan)}) { TechnicalDetails("dashboard-settings","Настройки опроса") {
-            Text("Скорость и блоки опроса сохраняются между запусками.", style = MaterialTheme.typography.bodySmall)
-            if (!playback) {
-                ActionGroup {
-                    listOf(KwpPollingMode.FAST, KwpPollingMode.COMPATIBLE).forEach { mode ->
-                        FilterChip(selected = s.kwpPollingMode == mode, onClick = { m.setKwpPollingMode(mode) },
-                            enabled = !s.busy && !s.polling,
-                            label = { Text(if (mode == KwpPollingMode.FAST) "Быстро" else "Совместимый") })
+        if (!playback) item(span={GridItemSpan(maxLineSpan)}) { TechnicalDetails("dashboard-settings","Настройки опроса") {
+            ActionGroup {
+                KwpPollingMode.entries.forEach { mode ->
+                    val label = when (mode) {
+                        KwpPollingMode.FAST -> "Быстрый"
+                        KwpPollingMode.COMPATIBLE -> "Совместимый"
+                        KwpPollingMode.SLOW -> "С паузой 1 с"
                     }
+                    FilterChip(selected = s.kwpPollingMode == mode, onClick = { m.setKwpPollingMode(mode) },
+                        enabled = !s.busy && !s.polling, label = { Text(label) })
                 }
-                if (s.kwpPollingMode == KwpPollingMode.SLOW) Text("Включена пауза 1 с между циклами")
-                TechnicalDetails("slow-cycle", "Интервал между циклами") {
-                    OutlinedButton(onClick = { m.setKwpPollingMode(KwpPollingMode.SLOW) }, enabled = !s.busy && !s.polling) {
-                        Text("Совместимый с паузой 1 с")
-                    }
-                }
-                Text("Блоки периодического опроса", style = MaterialTheme.typography.titleSmall)
-                ActionGroup {
-                    KwpPollingBlock.entries.forEach { block ->
-                        val enabled = block in s.kwpPollingBlocks
-                        FilterChip(
-                            selected = enabled,
-                            onClick = { m.setKwpPollingBlock(block, !enabled) },
-                            enabled = !s.busy && !s.polling && (!enabled || s.kwpPollingBlocks.size > 1),
-                            label = { Text(block.name) }
-                        )
-                    }
-                }
-                Text("Блоки можно менять на паузе. Показания оборотов и автопауза требуют B1, чтение ошибок по лампе требует B2.",
-                    style = MaterialTheme.typography.bodySmall)
             }
-            Text("Формулы предварительные. Момент рассчитывает ЭБУ. Расшифровки педали, наддува и других полей доступны выше.",style=MaterialTheme.typography.bodySmall)
+            Text("Блоки периодического опроса", style = MaterialTheme.typography.titleSmall)
+            ActionGroup {
+                KwpPollingBlock.entries.forEach { block ->
+                    val enabled = block in s.kwpPollingBlocks
+                    FilterChip(
+                        selected = enabled,
+                        onClick = { m.setKwpPollingBlock(block, !enabled) },
+                        enabled = !s.busy && !s.polling && (!enabled || s.kwpPollingBlocks.size > 1),
+                        label = { Text(block.name) }
+                    )
+                }
+            }
+            Text("Для изменения настроек приостановите опрос. Для оборотов и автопаузы нужен B1, для чтения ошибок по лампе нужен B2.",
+                style = MaterialTheme.typography.bodySmall)
         } }
     }
 }
@@ -182,9 +174,8 @@ private fun kwpValueStatus(status: String)=when(status) {
     AlertDialog(onDismissRequest=onDismiss,title={Text(title)},text={SelectionContainer { Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         ValueAndUnit(value,unit)
         Text(status)
-        val source = ecu?.let { "ECU $it" } ?: "Адрес ECU неизвестен"
-        Text(source + (updated?.let { " · ${displayTime(it)}" } ?: ""))
-        updated?.let{Text(it,style=MaterialTheme.typography.bodySmall)}
+        Text(ecu?.let { "ЭБУ $it" } ?: "Адрес ЭБУ неизвестен")
+        updated?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         details()
     } }},confirmButton={TextButton(onClick=onDismiss){Text("Закрыть")}})
 }
@@ -199,13 +190,12 @@ internal fun DtcWatchMode.title(): String = when (this) {
     ActionGroup { DtcWatchMode.entries.forEach { mode ->
         FilterChip(selected=s.dtcWatchMode==mode, onClick={m.setDtcWatchMode(mode)}, label={Text(mode.title())})
     } }
-    val status = when {
-        s.dtcWatchMode == DtcWatchMode.OFF -> "Авточтение отключено."
-        s.dtcWatchMode == DtcWatchMode.CHECK_ENGINE && KwpPollingBlock.B2 !in s.kwpPollingBlocks ->
-            "Для чтения по лампе включите B2 в настройках опроса."
-        else -> s.dtcWatchStatus
+    if (s.dtcWatchMode == DtcWatchMode.CHECK_ENGINE) {
+        Text(if (KwpPollingBlock.B2 !in s.kwpPollingBlocks) "Включите B2 в настройках опроса."
+            else "DTC читаются один раз при переходе B2[24] из 0 в 1, подтверждённом двумя кадрами.",
+            style = MaterialTheme.typography.bodySmall)
     }
-    Text(status, style = MaterialTheme.typography.bodySmall)
-    Text("Режим по лампе читает DTC один раз при переходе B2[24] из 0 в 1, подтверждённом двумя кадрами.",
-        style=MaterialTheme.typography.bodySmall)
+    if (s.kwpDtcRead?.valid != true && s.dtcWatchMode != DtcWatchMode.OFF) {
+        Text(s.dtcWatchStatus, style = MaterialTheme.typography.bodySmall)
+    }
 }

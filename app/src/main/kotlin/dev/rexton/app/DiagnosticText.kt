@@ -35,5 +35,5 @@ internal fun kwpStatusNeedsAttention(s:DiagnosticState):Boolean = s.connected &&
 internal fun sessionLabel(id:String,zone:ZoneId=ZoneId.systemDefault()):String = runCatching {
     val stamp=id.substringBefore('_')
     val instant=Instant.parse(stamp.take(11)+stamp.substring(11,19).replace('-',':')+stamp.drop(19))
-    DateTimeFormatter.ofPattern("d MMM · HH:mm:ss",Locale.forLanguageTag("ru")).withZone(zone).format(instant)
+    DateTimeFormatter.ofPattern("d MMM, HH:mm:ss",Locale.forLanguageTag("ru")).withZone(zone).format(instant)
 }.getOrDefault(id)
