@@ -2,9 +2,13 @@
 
 Android-приложение для **SsangYong Rexton 2008, 2.7 D27DT, АКПП**. Читает параметры и ошибки двигателя по K-line, сохраняет исходный обмен и воспроизводит поездки без автомобиля.
 
-**Текущая тестовая сборка — 0.23.0. Требуется Android 14 или новее.** [Скачать APK](https://github.com/aedisluna/rexton-diagnostics/releases/download/v0.23.0/RextonDiagnostics-0.23.0-debug.apk) · [Патчноуты и SHA‑256](https://github.com/aedisluna/rexton-diagnostics/releases/tag/v0.23.0)
+**Текущая тестовая сборка — 0.24.0. Требуется Android 14 или новее.** [Скачать APK](https://github.com/aedisluna/rexton-diagnostics/releases/download/v0.24.0/RextonDiagnostics-0.24.0-debug.apk) · [Патчноуты и SHA‑256](https://github.com/aedisluna/rexton-diagnostics/releases/tag/v0.24.0)
 
 [Дорожная карта 2.0](docs/ROADMAP.md) · [История версий](docs/CHANGELOG.md) · [Полевой журнал](docs/FIELD_TESTS.md) · [Разбор Delphi и карта байтов](docs/research/delphi_kwp_audit.md)
+
+## Моторное масло
+
+Вкладка **Панель → Масло** показывает время работы двигателя по записям OBD, включая прогревы и стоянки. Укажите последнюю замену и отдельно введите текущий пробег. Поездки без подключения и паузы связи не учитываются. Срок наступает по первому достигнутому условию. [Настройка, импорт и проверка](docs/OIL_HOURS.md)
 
 ## Топливо и ошибки
 

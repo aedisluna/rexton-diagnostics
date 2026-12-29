@@ -26,6 +26,7 @@ class SessionStore(
     private val observedStatus: (Long) -> String? = { null },
     private val vehicleProfile: () -> VehicleProfile = { VehicleProfile() }
 ) {
+    internal var oilObserver: ((JSONObject) -> Unit)? = null
     private val lock = Any()
     private val archiveLock=Any()
     private var exporters=0
@@ -81,6 +82,7 @@ class SessionStore(
         event.stripTransportAddress()
         output.write(event.put("session_id",id).toString());output.newLine()
         output.flush() // Keep each complete event readable after a process stop; no per-packet file reopen.
+        if (OilAccumulator.relevant(event)) oilObserver?.invoke(event)
         if (event.optString("type") in SessionSummaryBuilder.types) {
             currentSummary.accept(event, block)
             val info = currentSummary.result()
@@ -168,6 +170,20 @@ class SessionStore(
             eachEvent(source, SessionHistory.historyTypes, check, consume = consume)
         }
     }
+    internal fun oilHistory(id: String, check: () -> Unit): OilObservations = withSnapshots(listOf(id)) { files ->
+        require(id != active)
+        val counter = OilAccumulator()
+        var opened = false
+        var closed = false
+        eachEvent(files.single(), OilAccumulator.types, check) { row ->
+            if (row.optString("type") == "session_start") opened = row.optString("session_id") == id
+            closed = opened && row.optString("type") == "session_end" && row.optString("session_id") == id
+            counter.accept(row)
+        }
+        counter.endPoll()
+        counter.snapshot(id, closed)
+    }
+
     internal fun replay(id: String, check: () -> Unit): LogReplayTrack = withSnapshots(listOf(id)) { sources ->
         require(id != active) { "Сначала завершите запись сессии" }
         val builder = LogReplayBuilder(sessionLabel(id))

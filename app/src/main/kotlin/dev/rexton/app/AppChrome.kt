@@ -50,18 +50,20 @@ private val destinations=listOf(
         5 -> "Сессии"
         6 -> "Автомобиль и ЭБУ"
         7 -> "Топливо"
+        8 -> "Моторное масло"
         else -> "Rexton Diagnostics"
     }
     TopAppBar(title = {
         Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge,
             maxLines = 2, overflow = TextOverflow.Ellipsis)
     },
-        navigationIcon={if(page in listOf(3,4,6))IconButton(onClick={onSelect(returnPage)}){Icon(painterResource(R.drawable.ic_back),"Назад")}},
+        navigationIcon={if(page in listOf(3,4,6,8))IconButton(onClick={onSelect(returnPage)}){Icon(painterResource(R.drawable.ic_back),"Назад")}},
         actions={
             if (s.connected && s.recording != null) IconButton(onClick=onBlack){Icon(painterResource(R.drawable.ic_black_screen),"Чёрный экран")}
             Box {
                 IconButton(onClick={menu=true}){Icon(painterResource(R.drawable.ic_more),"Ещё")}
                 DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
+                    if (page != 8) DropdownMenuItem(text={Text("Моторное масло")},onClick={menu=false;onSelect(8)})
                     DropdownMenuItem(text={Text("Автомобиль и ЭБУ")},onClick={menu=false;onSelect(6)})
                     DropdownMenuItem(text={Text("Журнал обмена")},onClick={menu=false;onSelect(4)})
                     DropdownMenuItem(text={Text("О приложении")},onClick={menu=false;about=true})

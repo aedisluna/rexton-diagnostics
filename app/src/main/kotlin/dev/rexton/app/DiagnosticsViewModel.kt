@@ -83,6 +83,14 @@ class DiagnosticsViewModel(application: Application) : AndroidViewModel(applicat
     DiagnosticsActions by (application as RextonApplication).diagnostics {
     private val session get() = getApplication<RextonApplication>().diagnostics
     private var offeredStartupConnection = false
+    internal val oil get() = session.oil
+    internal fun importOil(uri: Uri) {
+        val app = getApplication<Application>()
+        oil.importArchive(app.cacheDir) {
+            app.contentResolver.openInputStream(uri) ?: error("Не удалось открыть журнал")
+        }
+    }
+
     internal val summaries get() = session.summaries
     internal suspend fun indexSessions(ids: List<String>) = session.indexSessions(ids)
     internal val catalog get() = session.manualEntries

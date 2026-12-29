@@ -1,7 +1,7 @@
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.plugin.compose") }
 android {
  namespace = "dev.rexton.app"; compileSdk = 36
- defaultConfig { applicationId = "dev.rexton.diagnostics"; minSdk = 34; targetSdk = 36; versionCode = 46; versionName = "0.23.0" }
+ defaultConfig { applicationId = "dev.rexton.diagnostics"; minSdk = 34; targetSdk = 36; versionCode = 47; versionName = "0.24.0" }
  compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
  buildFeatures { compose = true; buildConfig = true }
 }

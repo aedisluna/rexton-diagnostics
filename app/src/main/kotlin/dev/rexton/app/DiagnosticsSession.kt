@@ -50,6 +50,7 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
         snapshot.observedEcu?.takeIf { snapshot.connected && snapshot.legacyProfile && it.connectionEpoch == owner }
             ?.identificationStatus
     }) { profileStore.current }
+    internal val oil = OilRepository(File(application.filesDir, "oil-d27dt"), store, sessionScope)
     internal val summaries get() = store.summaries
     internal suspend fun indexSessions(ids: List<String>) = withContext(Dispatchers.IO) {
         val context = currentCoroutineContext()
@@ -1119,6 +1120,8 @@ class DiagnosticsSession(private val application: Application) : DiagnosticsActi
                         timing?.receivedAt?.let { transition.put("timestamp", it) }
                         store.append(transition, owner)
                     }
+                    // Consume the completed detector result only. No transport work or disk I/O here.
+                    if (b1ForState != null) oil.completed(store.active, owner, b1ForState.reply.commandId, engineState)
                     dtcFollowup?.let { followup ->
                         dtcFollowup=null
                         if(followup.epoch==owner && System.nanoTime()<=followup.deadline)marker("dtc_followup","Первый полный цикл телеметрии после DTC",followup.marker)

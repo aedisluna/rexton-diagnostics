@@ -67,6 +67,9 @@ private val sessionIdsSaver=listSaver<List<String>,String>(save={it},restore={it
     val jsonExport=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")){ export(it,true) }
     val csvExport=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")){ export(it,false) }
     val zipExport=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")){ export(it,zipJson,true) }
+    val oilImport = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) model.importOil(uri)
+    }
     val replayImport = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) model.openLogFile(uri)
     }
@@ -114,12 +117,12 @@ private val sessionIdsSaver=listSaver<List<String>,String>(save={it},restore={it
         }
     }
     fun selectPage(value:Int) {
-        if (page !in listOf(3,4,6)) returnPage = page
+        if (page !in listOf(3,4,6,8)) returnPage = page
         page = value
         if (value == 5 || value == 7) model.refreshSessions()
     }
-    BackHandler(enabled=page in listOf(3,4,6)){selectPage(returnPage)}
-    val mainPage = if (page in listOf(3,4,6)) returnPage else page
+    BackHandler(enabled=page in listOf(3,4,6,8)){selectPage(returnPage)}
+    val mainPage = if (page in listOf(3,4,6,8)) returnPage else page
     DiagnosticTheme {
         logReplay?.let { player ->
             LogReplayDialog(player, state.appVisible, model::chooseLogMember, model::showLogMembers, model::closeLogReplay, model.catalog, state.manualVariant)
@@ -151,7 +154,11 @@ private val sessionIdsSaver=listSaver<List<String>,String>(save={it},restore={it
                                         onSettings={runCatching{context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))}.onFailure{model.exportResult("Настройки Bluetooth недоступны: ${it.message}")}},
                                         onBackground={enabled -> if (enabled) enableBackground() else model.setBackgroundRecording(false)},
                                         onRetryBackground=::enableBackground,onCompatibility={selectPage(3)})
-                                    1 -> Dashboard(state,model){selectPage(0)}
+                                    1 -> Column(Modifier.fillMaxSize()) {
+                                        OilRow(model) { selectPage(8) }
+                                        Box(Modifier.weight(1f)) { Dashboard(state,model){selectPage(0)} }
+                                    }
+                                    8 -> OilScreen(model) { oilImport.launch(arrayOf("*/*")) }
                                     2 -> DtcScreen(state,model,{selectPage(6)}){selectPage(0)}
                                     3 -> PidScreen(state,model){selectPage(0)}
                                     4 -> LogScreen(state)
